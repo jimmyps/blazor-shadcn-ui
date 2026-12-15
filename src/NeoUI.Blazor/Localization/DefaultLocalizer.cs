@@ -94,6 +94,12 @@ public class DefaultLocalizer : ILocalizer
 
         // ── DateRangePicker ──────────────────────────────────────────────────
         ["DateRangePicker.Placeholder"] = "Pick a date range",
+        ["DateRangePicker.Title"] = "Select date range",
+        ["DateRangePicker.RangeDescription"] = "Choose a start date and an end date.",
+        ["DateRangePicker.From"] = "From",
+        ["DateRangePicker.To"] = "To",
+        ["DateRangePicker.EarlierMonths"] = "Earlier months",
+        ["DateRangePicker.LaterMonths"] = "Later months",
         ["DateRangePicker.Apply"] = "Apply",
         ["DateRangePicker.Clear"] = "Clear",
         ["DateRangePicker.Today"] = "Today",

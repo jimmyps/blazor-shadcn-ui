@@ -1,0 +1,152 @@
+@namespace NeoUI.Blazor
+@implements IAsyncDisposable
+@using NeoUI.Icons.Lucide
+@inject IJSRuntime JS
+@inject IFocusManager FocusManager
+@inject ILocalizer Localizer
+@{ _renderOpen = _owned ? _frozenOpen : Open; }
+
+<button type="button" class="@TriggerClass" @attributes="TriggerAttributes"
+        data-neo-sheet-trigger="@_id" aria-haspopup="dialog" aria-controls="@_id"
+        aria-expanded="@(_renderOpen ? "true" : "false")" @onclick="@(_owned ? default(EventCallback<MouseEventArgs>) : EventCallback.Factory.Create<MouseEventArgs>(this, ToggleAsync))">
+    @TriggerContent
+</button>
+<Sheet Side="SheetSide.Bottom">
+    <SheetPortal ForceMount="true">
+        <BrowserStateHost Enabled="true" Kind="mobile-sheet" Values="@(Open ? ["open"] : [])"
+                          Revision="@Revision" Changed="ObserveAsync" Preparing="PrepareAsync"
+                          Ready="TakeOwnership" InitializationFailed="RetainFallback">
+            <div data-neo-sheet-owner="@_id" data-neo-sheet-local-trigger="true" style="display:contents">
+                <button type="button" tabindex="-1" aria-label="@Localizer["Dialog.Close"]"
+                        data-neo-sheet-overlay @onclick="@(_owned ? default(EventCallback<MouseEventArgs>) : EventCallback.Factory.Create<MouseEventArgs>(this, DismissAsync))" hidden="@(!_renderOpen)" inert="@(!_renderOpen)"
+                        style="@(_renderOpen ? null : "display:none")" data-state="@(_renderOpen ? "open" : "closed")"
+                        class="fixed inset-0 z-50 cursor-pointer bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"></button>
+                <div id="@_id" role="dialog" aria-modal="true" aria-label="@Localizer["DateRangePicker.Title"]"
+                     aria-hidden="@(_renderOpen ? "false" : "true")" tabindex="-1" @ref="_panel"
+                     data-neo-sheet-panel data-neo-date-range-sheet data-side="bottom"
+                     @onkeydown="@(_owned ? default(EventCallback<KeyboardEventArgs>) : EventCallback.Factory.Create<KeyboardEventArgs>(this, HandleEscapeAsync))" hidden="@(!_renderOpen)" inert="@(!_renderOpen)"
+                     style="@(_renderOpen ? null : "display:none")" data-state="@(_renderOpen ? "open" : "closed")"
+                     class="@PanelClass">
+                    <CascadingValue Name="NeoUIDateRangeCalendarBrowser" Value="@_owned">
+                        @ChildContent
+                    </CascadingValue>
+                    <button type="button" data-neo-sheet-close @onclick="@(_owned ? default(EventCallback<MouseEventArgs>) : EventCallback.Factory.Create<MouseEventArgs>(this, DismissAsync))"
+                            class="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2">
+                        <LucideIcon Name="x" Class="h-4 w-4" />
+                        <span class="sr-only">@Localizer["Dialog.Close"]</span>
+                    </button>
+                </div>
+            </div>
+        </BrowserStateHost>
+    </SheetPortal>
+</Sheet>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+    [Parameter] public long Revision { get; set; }
+    [Parameter] public string? TriggerClass { get; set; }
+    [Parameter] public Dictionary<string, object>? TriggerAttributes { get; set; }
+    [Parameter] public RenderFragment? TriggerContent { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [CascadingParameter(Name = "StyleVariant")] private StyleVariant StyleVariant { get; set; } = StyleVariant.Default;
+
+    private readonly string _id = $"neo-date-range-sheet-{Guid.NewGuid():N}";
+    private readonly SemaphoreSlim _fallbackGate = new(1, 1);
+    private ElementReference _panel;
+    private IAsyncDisposable? _focusTrap;
+    private IJSObjectReference? _portalModule;
+    private IJSObjectReference? _scrollLock;
+    private bool _owned, _preparing, _renderOpen, _frozenOpen, _disposed;
+
+    private string PanelClass => ClassNames.cn(
+        "fixed z-50 bg-background shadow-lg inset-x-0 bottom-0 border-t transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:duration-500 data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
+        StyleVariant.GetClasses("Sheet.Content"), Class);
+
+    private Task ToggleAsync() => _owned ? Task.CompletedTask : OpenChanged.InvokeAsync(!Open);
+    private Task DismissAsync() => _owned ? Task.CompletedTask : OpenChanged.InvokeAsync(false);
+    private Task HandleEscapeAsync(KeyboardEventArgs args) =>
+        args.Key == "Escape" ? DismissAsync() : Task.CompletedTask;
+
+    private void TakeOwnership()
+    {
+        if (_disposed || _owned) return;
+        _frozenOpen = _renderOpen;
+        _owned = true;
+    }
+
+    private void RetainFallback()
+    {
+        _preparing = _owned = false;
+    }
+
+    private Task ObserveAsync(string[] values)
+    {
+        if (_disposed) return Task.CompletedTask;
+        TakeOwnership();
+        return OpenChanged.InvokeAsync(values.Contains("open"));
+    }
+
+    private async Task PrepareAsync()
+    {
+        _preparing = true;
+        await _fallbackGate.WaitAsync();
+        try { await ReleaseFallbackAsync(); }
+        finally { _fallbackGate.Release(); }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_owned || _preparing || _disposed) return;
+
+        await _fallbackGate.WaitAsync();
+        try
+        {
+            if (_owned || _preparing || _disposed) return;
+            if (!_renderOpen)
+            {
+                await ReleaseFallbackAsync();
+                return;
+            }
+
+            _focusTrap ??= await FocusManager.TrapFocus(_panel);
+            if (_preparing || _disposed) return;
+            _portalModule ??= await JS.InvokeAsync<IJSObjectReference>("import",
+                "./_content/NeoUI.Blazor.Primitives/js/primitives/portal.js");
+            if (!_preparing && !_disposed)
+                _scrollLock ??= await _portalModule.InvokeAsync<IJSObjectReference>("lockBodyScroll");
+        }
+        catch (Exception ex) when (ex is JSException or OperationCanceledException or ObjectDisposedException) { }
+        finally { _fallbackGate.Release(); }
+    }
+
+    private async Task ReleaseFallbackAsync()
+    {
+        if (_focusTrap is not null)
+        {
+            await _focusTrap.DisposeAsync();
+            _focusTrap = null;
+        }
+
+        if (_scrollLock is not null)
+        {
+            await _scrollLock.InvokeVoidAsync("apply");
+            await _scrollLock.DisposeAsync();
+            _scrollLock = null;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        await _fallbackGate.WaitAsync();
+        try
+        {
+            await ReleaseFallbackAsync();
+            if (_portalModule is not null) await _portalModule.DisposeAsync();
+        }
+        catch (Exception ex) when (ex is JSException or OperationCanceledException or ObjectDisposedException) { }
+        finally { _fallbackGate.Release(); }
+    }
+}

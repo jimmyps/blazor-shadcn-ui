@@ -121,7 +121,7 @@ focus behavior on reopening. Application value resets remain declarative.
 The Interaction Mode gallery includes live DatePicker, TimePicker, Combobox, and MultiSelect
 examples under one Browser provider, with bound-value summaries and a shared reset.
 `TimePicker`, `DateRangePicker` and `ColorPicker` accept nullable `InteractionMode` for their
-Selection-family floating shells. They also accept `InteractionRevision` for controlled shell resets. Their native time fields and Apply/Cancel actions remain Blazor handlers.
+Selection-family floating shells. DateRangePicker uses the same resolved policy for its mobile bottom sheet. In Browser mode the mobile sheet opens, dismisses, traps focus, and locks scrolling locally. Keyboard focus within each mounted calendar month is also local. Selecting dates, applying the range, and loading earlier or later months still use the renderer. These controls also accept `InteractionRevision` for controlled shell resets.
 
 ### Local item interaction audit
 

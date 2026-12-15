@@ -4,105 +4,120 @@
 @inject ILocalizer Localizer
 @* DateRangePicker - Date range selection with two dates *@
 
-<Popover InteractionRevision="@InteractionRevision" InteractionMode="@InteractionDefaults.Value.Resolve(InteractionMode, InteractionPolicy, NeoUI.Blazor.Primitives.InteractionFamily.Selection)" @bind-Open="_isOpen">
-    <PopoverTrigger Class="@GetButtonClass()" @attributes="@GetTriggerAttributes()">
-        @if (ShowIcon)
-        {
-            <LucideIcon Name="calendar" Class="@GetIconClass()" />
-        }
-        <span>@GetDisplayText()</span>
-        @if (ShowDropdownIcon)
-        {
-            <LucideIcon Name="chevron-down" Class="ml-auto h-4 w-4 opacity-50" />
-        }
-    </PopoverTrigger>
-    <PopoverContent Class="@GetPopoverContentClass()" Align="@Align">
-        <div class="@ContentPanelClass">
-            @if (ShowPresets)
-            {
-                <div class="flex flex-col gap-1 p-3 border-r min-w-[140px]">
-                    <span class="text-xs font-medium text-muted-foreground mb-1">@Localizer["DateRangePicker.QuickSelect"]</span>
-                    @foreach (var preset in GetAvailablePresets())
-                    {
-                        var capturedPreset = preset;
-                        <button type="button"
-                                class="@GetPresetButtonClass(capturedPreset)"
-                                @onclick="@(() => ApplyPreset(capturedPreset))">
-                            @GetPresetLabel(capturedPreset)
-                        </button>
-                    }
-                </div>
-            }
-            
-            <div class="flex flex-col">
-                <div class="flex gap-0 p-3">
-                    <div class="space-y-2 flex-1">
-                        <div class="text-sm font-medium px-3">
-                            @(StartDateLabel ?? "From")
-                        </div>
-                        <Calendar @ref="_firstCalendar" @bind-SelectedDate="_startDate"
-                                  InitialMonth="@_firstCalendarMonth"
-                                  MinDate="@MinDate"
-                                  MaxDate="@(_endDate ?? MaxDate)"
-                                  IsDateDisabled="@GetStartDateDisabled"
-                                  Culture="@EffectiveCulture"
-                                  CaptionLayout="@CaptionLayout"
-                                  RangeStart="@_startDate"
-                                  RangeEnd="@_endDate"
-                                  DisplayedMonthChanged="@OnFirstCalendarMonthChanged"
-                                  Class="@GetFirstCalendarClass()"
-                                  RowClass="!mt-0" />
-                    </div>
-                    <div class="border-l mx-3"></div>
-                    <div class="space-y-2 flex-1">
-                        <div class="text-sm font-medium px-3">
-                            @(EndDateLabel ?? "To")
-                        </div>
-                        <Calendar CloseOnSelect="@(!ShowButtons && _startDate.HasValue)" @ref="_secondCalendar" @bind-SelectedDate="_endDate"
-                                  InitialMonth="@_secondCalendarMonth"
-                                  MinDate="@(_startDate ?? MinDate)"
-                                  MaxDate="@MaxDate"
-                                  IsDateDisabled="@GetEndDateDisabled"
-                                  Culture="@EffectiveCulture"
-                                  CaptionLayout="@CaptionLayout"
-                                  RangeStart="@_startDate"
-                                  RangeEnd="@_endDate"
-                                  DisplayedMonthChanged="@OnSecondCalendarMonthChanged"
-                                  Class="@GetSecondCalendarClass()"
-                                  RowClass="!mt-0" />
-                    </div>
-                </div>
-                
-                @if (ShowButtons)
+@if (_isMobile && EffectiveInteractionMode == NeoUI.Blazor.Primitives.InteractionMode.Browser)
+{
+    <DateRangeBrowserSheet Open="@_mobileOpen" OpenChanged="SetMobileOpen" Revision="@InteractionRevision"
+                           Class="@MobileSheetClass" TriggerClass="@GetButtonClass()"
+                           TriggerAttributes="@GetTriggerAttributes()" TriggerContent="@TriggerContent">
+        @MobilePanel
+    </DateRangeBrowserSheet>
+}
+else if (_isMobile)
+{
+    <Sheet Open="@_mobileOpen" OpenChanged="SetMobileOpen" Side="SheetSide.Bottom">
+        <SheetTrigger class="@GetButtonClass()" @attributes="GetTriggerAttributes()">
+            @TriggerContent
+        </SheetTrigger>
+        <SheetContent Class="@MobileSheetClass" data-neo-date-range-sheet>
+            @MobilePanel
+        </SheetContent>
+    </Sheet>
+}
+
+else
+{
+    <Popover InteractionRevision="@InteractionRevision" InteractionMode="@EffectiveInteractionMode" Open="@_isOpen" OpenChanged="SetDesktopOpen">
+        <PopoverTrigger Class="@GetButtonClass()" @attributes="@GetTriggerAttributes()">
+            @TriggerContent
+        </PopoverTrigger>
+        <PopoverContent Class="@GetPopoverContentClass()" Align="@Align">
+            <div class="@ContentPanelClass">
+                @if (ShowPresets)
                 {
-                    <div class="flex items-center justify-between p-3 border-t">
-                        <div class="text-sm text-muted-foreground">
-                            @if (_startDate.HasValue && _endDate.HasValue)
-                            {
-                                var days = (_endDate.Value.DayNumber - _startDate.Value.DayNumber) + 1;
-                                <span>@Localizer["DateRangePicker.DaysSelected", days]</span>
-                            }
-                        </div>
-                        <div class="flex gap-2">
-                            <Button Variant="ButtonVariant.Ghost" 
-                                    Size="ButtonSize.Small" 
-                                    Disabled="@(!_startDate.HasValue && !_endDate.HasValue)"
-                                    @onclick="ClearSelection">
-                                @Localizer["DateRangePicker.Clear"]
-                            </Button>
-                            <Button data-neo-close="true" Variant="ButtonVariant.Default"
-                                    Size="ButtonSize.Small" 
-                                    Disabled="@(!_startDate.HasValue || !_endDate.HasValue)"
-                                    @onclick="ApplySelection">
-                                @Localizer["DateRangePicker.Apply"]
-                            </Button>
-                        </div>
+                    <div class="flex flex-col gap-1 p-3 border-r min-w-[140px]">
+                        <span class="text-xs font-medium text-muted-foreground mb-1">@Localizer["DateRangePicker.QuickSelect"]</span>
+                        @foreach (var preset in GetAvailablePresets())
+                        {
+                            var capturedPreset = preset;
+                            <button type="button"
+                                    class="@GetPresetButtonClass(capturedPreset)"
+                                    @onclick="@(() => ApplyPreset(capturedPreset))">
+                                @GetPresetLabel(capturedPreset)
+                            </button>
+                        }
                     </div>
                 }
+
+                <div class="flex flex-col">
+                    <div class="flex gap-0 p-3">
+                        <div class="space-y-2 flex-1">
+                            <div class="text-sm font-medium px-3">
+                                @FromLabel
+                            </div>
+                            <Calendar @ref="_firstCalendar" @bind-SelectedDate="_startDate"
+                                      InitialMonth="@_firstCalendarMonth"
+                                      MinDate="@MinDate"
+                                      MaxDate="@(_endDate ?? MaxDate)"
+                                      IsDateDisabled="@GetStartDateDisabled"
+                                      Culture="@EffectiveCulture"
+                                      CaptionLayout="@CaptionLayout"
+                                      RangeStart="@_startDate"
+                                      RangeEnd="@_endDate"
+                                      DisplayedMonthChanged="@OnFirstCalendarMonthChanged"
+                                      Class="@GetFirstCalendarClass()"
+                                      RowClass="!mt-0" />
+                        </div>
+                        <div class="border-l mx-3"></div>
+                        <div class="space-y-2 flex-1">
+                            <div class="text-sm font-medium px-3">
+                                @ToLabel
+                            </div>
+                            <Calendar CloseOnSelect="@(!ShowButtons && _startDate.HasValue)" @ref="_secondCalendar" @bind-SelectedDate="_endDate"
+                                      InitialMonth="@_secondCalendarMonth"
+                                      MinDate="@(_startDate ?? MinDate)"
+                                      MaxDate="@MaxDate"
+                                      IsDateDisabled="@GetEndDateDisabled"
+                                      Culture="@EffectiveCulture"
+                                      CaptionLayout="@CaptionLayout"
+                                      RangeStart="@_startDate"
+                                      RangeEnd="@_endDate"
+                                      DisplayedMonthChanged="@OnSecondCalendarMonthChanged"
+                                      Class="@GetSecondCalendarClass()"
+                                      RowClass="!mt-0" />
+                        </div>
+                    </div>
+
+                    @if (ShowButtons)
+                    {
+                        <div class="flex items-center justify-between p-3 border-t">
+                            <div class="text-sm text-muted-foreground">
+                                @if (_startDate.HasValue && _endDate.HasValue)
+                                {
+                                    var days = (_endDate.Value.DayNumber - _startDate.Value.DayNumber) + 1;
+                                    <span>@Localizer["DateRangePicker.DaysSelected", days]</span>
+                                }
+                            </div>
+                            <div class="flex gap-2">
+                                <Button Variant="ButtonVariant.Ghost"
+                                        Size="ButtonSize.Small"
+                                        Disabled="@(!_startDate.HasValue && !_endDate.HasValue)"
+                                        @onclick="ClearSelection">
+                                    @Localizer["DateRangePicker.Clear"]
+                                </Button>
+                                <Button data-neo-close="true" Variant="ButtonVariant.Default"
+                                        Size="ButtonSize.Small"
+                                        Disabled="@(!_startDate.HasValue || !_endDate.HasValue)"
+                                        @onclick="ApplySelection">
+                                    @Localizer["DateRangePicker.Apply"]
+                                </Button>
+                            </div>
+                        </div>
+                    }
+                </div>
             </div>
-        </div>
-    </PopoverContent>
-</Popover>
+        </PopoverContent>
+    </Popover>
+}
 
 @code {
     private bool _isOpen;
@@ -310,6 +325,7 @@
 
         // Initialize calendar months to show contiguous months
         UpdateCalendarMonths();
+        if (_isMobile && !_mobileOpen) ResetMobileDraft();
     }
 
     private void UpdateCalendarMonths()
@@ -329,9 +345,13 @@
     {
         await base.OnAfterRenderAsync(firstRender);
 
-        // Don't auto-notify or auto-close when ShowButtons is true
-        if (ShowButtons)
-            return;
+        if (firstRender)
+        {
+            _viewportInitialization = ObserveViewportAsync();
+            await _viewportInitialization;
+        }
+
+        if (_isMobile || ShowButtons) return;
 
         var startChanged = _startDate != _lastNotifiedStartDate;
         var endChanged = _endDate != _lastNotifiedEndDate;
@@ -357,6 +377,96 @@
         }
     }
 
+    private RenderFragment MobilePanel => @<text>
+        <div class="shrink-0 border-b px-4 pb-3 pt-4">
+            <SheetTitle>@Localizer["DateRangePicker.Title"]</SheetTitle>
+            <SheetDescription Class="sr-only">@Localizer["DateRangePicker.RangeDescription"]</SheetDescription>
+            <div class="mt-3 grid grid-cols-2 gap-2 pr-1" aria-live="polite">
+                <div class="min-w-0 rounded-lg border px-3 py-2">
+                    <div class="text-xs text-muted-foreground">@FromLabel</div>
+                    <div class="text-sm font-medium" data-neo-date-range-from>@FormatMobileDate(_mobileStart)</div>
+                </div>
+                <div class="min-w-0 rounded-lg border px-3 py-2">
+                    <div class="text-xs text-muted-foreground">@ToLabel</div>
+                    <div class="text-sm font-medium" data-neo-date-range-to>@FormatMobileDate(_mobileEnd)</div>
+                </div>
+            </div>
+        </div>
+        <div class="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-4 py-3" data-neo-date-range-months>
+            @if (ShowPresets)
+            {
+                <div class="flex flex-wrap gap-1.5 pb-2" role="group" aria-label="@Localizer["DateRangePicker.QuickSelect"]">
+                    @foreach (var preset in GetAvailablePresets())
+                    {
+                        var (start, end) = GetPresetRange(preset);
+                        var selected = _mobileStart == start && _mobileEnd == end;
+                        <Button Variant="@(selected ? ButtonVariant.Secondary : ButtonVariant.Outline)"
+                                Size="ButtonSize.Small" aria-pressed="@(selected ? "true" : "false")"
+                                Disabled="@(!IsSelectable(start) || !IsSelectable(end))"
+                                OnClick="@(() => SelectMobilePresetAsync(start, end))">
+                            @GetPresetLabel(preset)
+                        </Button>
+                    }
+                </div>
+            }
+            @if (_mobileFirstMonth > FirstSelectableMonth)
+            {
+                <Button Class="w-full" Variant="ButtonVariant.Ghost" Size="ButtonSize.Small"
+                        OnClick="ShowEarlierMonths">@Localizer["DateRangePicker.EarlierMonths"]</Button>
+            }
+            @foreach (var month in GetMobileMonths())
+            {
+                var firstDay = MinDate is { } minimum && minimum > month ? minimum : month;
+                var lastDay = new DateOnly(month.Year, month.Month, DateTime.DaysInMonth(month.Year, month.Month));
+                if (MaxDate is { } maximum && maximum < lastDay)
+                {
+                    lastDay = maximum;
+                }
+
+                <Calendar @key="month" InitialMonth="@month" MinDate="@firstDay" MaxDate="@lastDay"
+                          SelectedDate="@GetMobileMonthSelection(month)" SelectedDateChanged="SelectMobileDateAsync"
+                          Culture="@EffectiveCulture" IsDateDisabled="@IsDateDisabled" ShowMonthNavigation="false"
+                          RangeStart="@_mobileStart" RangeEnd="@_mobileEnd" RowClass="!mt-0"
+                          Class="@GetMobileCalendarClass()" />
+            }
+            @if (_mobileLastMonth < LastSelectableMonth)
+            {
+                <Button Class="w-full" Variant="ButtonVariant.Ghost" Size="ButtonSize.Small"
+                        OnClick="ShowLaterMonths">@Localizer["DateRangePicker.LaterMonths"]</Button>
+            }
+        </div>
+        @if (ShowButtons)
+        {
+            <div class="flex shrink-0 items-center justify-between gap-2 border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                <span class="text-sm text-muted-foreground" aria-live="polite">
+                    @if (_mobileStart is { } start && _mobileEnd is { } end)
+                    {
+                        @Localizer["DateRangePicker.DaysSelected", end.DayNumber - start.DayNumber + 1]
+                    }
+                </span>
+                <div class="flex shrink-0 gap-2">
+                    <Button Variant="ButtonVariant.Ghost" Disabled="@(!_mobileStart.HasValue && !_mobileEnd.HasValue)"
+                            OnClick="ClearMobileAsync">@Localizer["DateRangePicker.Clear"]</Button>
+                    <Button data-neo-sheet-commit Variant="ButtonVariant.Default" Disabled="@(!CanApplyMobile)"
+                            OnClick="ApplyMobileAsync">@Localizer["DateRangePicker.Apply"]</Button>
+                </div>
+            </div>
+        }
+    </text>;
+
+    private RenderFragment TriggerContent => @<text>
+        @if (ShowIcon)
+        {
+            <LucideIcon Name="calendar" Class="@GetIconClass()" />
+        }
+        <span class="min-w-0 truncate">@GetDisplayText()</span>
+        @if (ShowDropdownIcon)
+        {
+            <LucideIcon Name="chevron-down" Class="ml-auto h-4 w-4 shrink-0 opacity-50" />
+        }
+    </text>;
+
+
     private string GetDisplayText()
     {
         var culture = EffectiveCulture;
@@ -376,7 +486,7 @@
 
     private string GetButtonClass()
     {
-        var classes = new List<string> { "w-[300px] justify-start text-left font-normal" };
+        var classes = new List<string> { "w-[300px] max-w-full justify-start text-left font-normal" };
 
         if (_startDate == null && _endDate == null)
             classes.Add("text-muted-foreground");
@@ -500,32 +610,21 @@
         StateHasChanged();
     }
 
-    private async Task ClearSelection()
-    {
-        _startDate = null;
-        _endDate = null;
-        _lastNotifiedStartDate = null;
-        _lastNotifiedEndDate = null;
-        
-        await StartDateChanged.InvokeAsync(null);
-        await EndDateChanged.InvokeAsync(null);
-        
-        StateHasChanged();
-    }
+    private Task ClearSelection() => PublishDatesAsync(null, null);
 
     private async Task ApplySelection()
     {
-        if (_startDate.HasValue && _endDate.HasValue)
-        {
-            _lastNotifiedStartDate = _startDate;
-            _lastNotifiedEndDate = _endDate;
-            
-            await StartDateChanged.InvokeAsync(_startDate);
-            await EndDateChanged.InvokeAsync(_endDate);
-            
-            _isOpen = false;
-            StateHasChanged();
-        }
+        if (_startDate is not { } start || _endDate is not { } end) return;
+        await PublishDatesAsync(start, end);
+        _isOpen = false;
+    }
+
+    private async Task PublishDatesAsync(DateOnly? start, DateOnly? end)
+    {
+        _desktopStartOnOpen = _lastNotifiedStartDate = _startDate = start;
+        _desktopEndOnOpen = _lastNotifiedEndDate = _endDate = end;
+        await StartDateChanged.InvokeAsync(start);
+        await EndDateChanged.InvokeAsync(end);
     }
 
     private void ApplyPreset(DateRangePreset preset)
@@ -533,10 +632,10 @@
         var (start, end) = GetPresetRange(preset);
         _startDate = start;
         _endDate = end;
-        
+
         _firstCalendarMonth = new DateOnly(start.Year, start.Month, 1);
         _secondCalendarMonth = _firstCalendarMonth.Value.AddMonths(1);
-        
+
         StateHasChanged();
     }
 

@@ -743,3 +743,115 @@ test('iPhone informational Tooltip and summary HoverCard taps retain late-render
         assert.deepEqual(errors, []);
     } finally { await browser.close(); }
 });
+
+test('mobile DateRangePicker owns sheet and mounted calendar focus in Browser mode', {
+    skip: process.env.NEOUI_EXPECT_DEFAULT !== 'Browser'
+}, async () => {
+    const browser = await (process.env.NEOUI_BROWSER_ENGINE === 'webkit'
+        ? webkit.launch({ headless: true })
+        : chromium.launch({ headless: true, channel: process.env.NEOUI_BROWSER_CHANNEL ?? 'msedge' }));
+    const page = await browser.newPage({ ...devices['iPhone 13'] });
+    const errors = [];
+    page.on('pageerror', error => errors.push(String(error)));
+    try {
+        await page.goto(new URL('/components/date-range-picker', url).href);
+        const trigger = page.locator('button[data-neo-sheet-trigger]').first();
+        await trigger.waitFor();
+        const id = await trigger.getAttribute('data-neo-sheet-trigger');
+        const panel = page.locator('[data-neo-date-range-sheet][id="' + id + '"]');
+        const calendar = panel.locator('[data-neo-calendar-ready="true"]').first();
+        await calendar.waitFor({ state: 'attached' });
+        await panel.locator('xpath=ancestor::*[@data-neo-state-ready="true"]').waitFor({ state: 'attached' });
+
+        const holdTransport = () => page.evaluate(() => {
+            const send = WebSocket.prototype.send;
+            const held = [];
+            WebSocket.prototype.send = function (data) { held.push([this, data]); };
+            window.resumeDateRangeTransport = () => {
+                WebSocket.prototype.send = send;
+                for (const [socket, data] of held) send.call(socket, data);
+            };
+        });
+        const resumeTransport = () => page.evaluate(() => window.resumeDateRangeTransport());
+        await holdTransport();
+        await trigger.tap();
+        await panel.waitFor();
+        assert.equal(await page.evaluate(() => document.body.style.overflow), 'hidden');
+        await calendar.focus();
+        await page.keyboard.press('Home');
+        const firstDay = await calendar.getAttribute('aria-activedescendant');
+        await page.keyboard.press('ArrowRight');
+        const nextDay = await calendar.getAttribute('aria-activedescendant');
+        assert.ok(firstDay && nextDay && nextDay !== firstDay);
+
+        await page.keyboard.press('Escape');
+        await panel.waitFor({ state: 'hidden' });
+        assert.equal(await trigger.evaluate(element => element === document.activeElement), true);
+        assert.equal(await page.evaluate(() => document.body.style.overflow), '');
+        await trigger.tap();
+        await panel.waitFor();
+        await panel.getByRole('button', { name: 'Close', exact: true }).tap();
+        await panel.waitFor({ state: 'hidden' });
+        await resumeTransport();
+
+        await trigger.tap();
+        await panel.waitFor();
+        const months = panel.locator('[data-neo-calendar-month]');
+        await months.nth(0).locator('[data-neo-calendar-day]').nth(18).tap();
+        await eventually(async () => assert.notEqual(await panel.locator('[data-neo-date-range-from]').textContent(), '—'));
+        await months.nth(1).locator('[data-neo-calendar-day]').nth(4).tap();
+        await eventually(async () => assert.notEqual(await panel.locator('[data-neo-date-range-to]').textContent(), '—'));
+        const from = (await panel.locator('[data-neo-date-range-from]').textContent()).trim();
+        const to = (await panel.locator('[data-neo-date-range-to]').textContent()).trim();
+        await holdTransport();
+        await panel.getByRole('button', { name: 'Apply', exact: true }).tap();
+        await panel.waitFor({ state: 'hidden' });
+        assert.equal((await trigger.textContent()).trim(), 'Pick a date range');
+        await resumeTransport();
+        await eventually(async () => assert.equal((await trigger.textContent()).trim(), from + ' - ' + to));
+        await trigger.tap();
+        await panel.waitFor();
+        assert.equal((await panel.locator('[data-neo-date-range-from]').textContent()).trim(), from);
+        assert.equal((await panel.locator('[data-neo-date-range-to]').textContent()).trim(), to);
+        await panel.getByRole('button', { name: 'Clear', exact: true }).tap();
+        await eventually(async () => assert.equal((await trigger.textContent()).trim(), 'Pick a date range'));
+        await panel.getByRole('button', { name: 'Close', exact: true }).tap();
+        await panel.waitFor({ state: 'hidden' });
+        assert.deepEqual(errors, []);
+    } finally {
+        await browser.close();
+    }
+});
+
+test('mobile DateRangePicker retains Blazor interaction if the browser sheet fails to load', {
+    skip: process.env.NEOUI_EXPECT_DEFAULT !== 'Browser'
+}, async () => {
+    const browser = await (process.env.NEOUI_BROWSER_ENGINE === 'webkit'
+        ? webkit.launch({ headless: true })
+        : chromium.launch({ headless: true, channel: process.env.NEOUI_BROWSER_CHANNEL ?? 'msedge' }));
+    const page = await browser.newPage({ ...devices['iPhone 13'] });
+    const errors = [];
+    page.on('pageerror', error => errors.push(String(error)));
+    try {
+        await page.route('**/browser-sheet*.js', route => route.abort());
+        await page.goto(new URL('/components/date-range-picker', url).href);
+        const trigger = page.locator('button[data-neo-sheet-trigger]').first();
+        await trigger.waitFor();
+        const id = await trigger.getAttribute('data-neo-sheet-trigger');
+        const panel = page.locator('[data-neo-date-range-sheet][id="' + id + '"]');
+        await panel.locator('xpath=ancestor::*[@data-neo-state-failed="true"]').waitFor({ state: 'attached' });
+        await trigger.click();
+        await panel.waitFor({ timeout: 10000 });
+        const month = panel.locator('[data-neo-calendar-month]').first();
+        await month.locator('[data-neo-calendar-day]').nth(13).tap();
+        await eventually(async () => assert.notEqual(await panel.locator('[data-neo-date-range-from]').textContent(), '—'));
+        await month.locator('[data-neo-calendar-day]').nth(14).tap();
+        await eventually(async () => assert.notEqual(await panel.locator('[data-neo-date-range-to]').textContent(), '—'));
+        await panel.getByRole('button', { name: 'Apply', exact: true }).tap();
+        await panel.waitFor({ state: 'hidden' });
+        await eventually(async () => assert.match(await trigger.textContent(), /\d.+ - .+\d/));
+        assert.deepEqual(errors, []);
+    } finally {
+        await browser.close();
+    }
+});
