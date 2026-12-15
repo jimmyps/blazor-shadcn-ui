@@ -744,6 +744,21 @@ test('iPhone informational Tooltip and summary HoverCard taps retain late-render
     } finally { await browser.close(); }
 });
 
+async function waitForMobileDateRangePicker(page, fallback = false) {
+    const trigger = page.locator('button[data-neo-sheet-trigger]:visible').first();
+    await trigger.waitFor();
+    await page.waitForFunction(fallback => {
+        const button = [...document.querySelectorAll('button[data-neo-sheet-trigger]')]
+            .find(element => element.getClientRects().length > 0 && getComputedStyle(element).visibility === 'visible');
+        const panel = document.getElementById(button?.dataset.neoSheetTrigger ?? '');
+        if (fallback) return !!panel?.closest('[data-neo-state-failed="true"]');
+        return !!panel?.closest('[data-neo-state-ready="true"]') &&
+            !!panel.querySelector('[data-neo-calendar-ready="true"]');
+    }, fallback);
+    // The gallery can recreate the trigger during hydration. Follow the open sheet
+    // instead of retaining the portal ID from a prior render of the trigger.
+    return { trigger, panel: page.getByRole('dialog', { name: 'Select date range', exact: true }) };
+}
 test('mobile DateRangePicker owns sheet and mounted calendar focus in Browser mode', {
     skip: process.env.NEOUI_EXPECT_DEFAULT !== 'Browser'
 }, async () => {
@@ -755,13 +770,8 @@ test('mobile DateRangePicker owns sheet and mounted calendar focus in Browser mo
     page.on('pageerror', error => errors.push(String(error)));
     try {
         await page.goto(new URL('/components/date-range-picker', url).href);
-        const trigger = page.locator('button[data-neo-sheet-trigger]').first();
-        await trigger.waitFor();
-        const id = await trigger.getAttribute('data-neo-sheet-trigger');
-        const panel = page.locator('[data-neo-date-range-sheet][id="' + id + '"]');
+        const { trigger, panel } = await waitForMobileDateRangePicker(page);
         const calendar = panel.locator('[data-neo-calendar-ready="true"]').first();
-        await calendar.waitFor({ state: 'attached' });
-        await panel.locator('xpath=ancestor::*[@data-neo-state-ready="true"]').waitFor({ state: 'attached' });
 
         const holdTransport = () => page.evaluate(() => {
             const send = WebSocket.prototype.send;
@@ -835,11 +845,7 @@ test('mobile DateRangePicker retains Blazor interaction if the browser sheet fai
     try {
         await page.route('**/browser-sheet*.js', route => route.abort());
         await page.goto(new URL('/components/date-range-picker', url).href);
-        const trigger = page.locator('button[data-neo-sheet-trigger]').first();
-        await trigger.waitFor();
-        const id = await trigger.getAttribute('data-neo-sheet-trigger');
-        const panel = page.locator('[data-neo-date-range-sheet][id="' + id + '"]');
-        await panel.locator('xpath=ancestor::*[@data-neo-state-failed="true"]').waitFor({ state: 'attached' });
+        const { trigger, panel } = await waitForMobileDateRangePicker(page, true);
         await trigger.click();
         await panel.waitFor({ timeout: 10000 });
         const month = panel.locator('[data-neo-calendar-month]').first();
