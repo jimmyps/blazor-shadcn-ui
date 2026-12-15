@@ -26,7 +26,7 @@ export async function initialize(root, bridge) {
     let open = false, disposed = false, sequence = 0, generation = 0, presence = 0;
     let focusTrap, scrollLock, previousFocus, awaitingOpen, notifications = Promise.resolve();
     const paintTriggers = () => { for (const trigger of triggers()) { trigger.setAttribute('aria-controls',panel.id); trigger.setAttribute('aria-expanded',String(open)); trigger.setAttribute('aria-haspopup','dialog'); } };
-    const paint = next => {
+    const paint = (next, opener) => {
         if (disposed) return;
         const changed = next !== open; open = next; paintTriggers();
         if (!changed) return;
@@ -38,7 +38,7 @@ export async function initialize(root, bridge) {
             element.dataset.state = open ? 'open' : 'closed';
         }
         if (open) {
-            previousFocus = panel.contains(doc.activeElement) ? triggers().find(el=>!panel.contains(el)) : doc.activeElement;
+            previousFocus = opener ?? (panel.contains(doc.activeElement) ? triggers().find(el=>!panel.contains(el)) : doc.activeElement);
             scrollLock = lockBodyScroll(); focusTrap = createFocusTrap(panel);
             if (!panel.contains(doc.activeElement)) panel.focus({preventScroll:true});
         } else {
@@ -59,9 +59,9 @@ export async function initialize(root, bridge) {
         });
         return notifications;
     };
-    const set = next => {
+    const set = (next, opener) => {
         if (next === open) return;
-        paint(next);
+        paint(next, opener);
         const pending = notify();
         if (localTrigger) {
             awaitingOpen = next ? pending : null;
@@ -76,7 +76,7 @@ export async function initialize(root, bridge) {
         if (triggers().includes(trigger) && !trigger.matches(':disabled,[aria-disabled="true"]')) {
             event.preventDefault();
             if (localTrigger) event.stopPropagation();
-            set(!open); return;
+            set(!open, localTrigger ? trigger : undefined); return;
         }
         if (!open) return;
         if (event.target === overlay || panel.contains(event.target.closest?.('[data-neo-sheet-close]'))) {
