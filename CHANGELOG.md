@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-16 — v4.5.6 — Responsive date range picker
+
+> Components and Primitives: `4.5.6`. Publish Primitives first. Components requires Primitives `4.5.6`.
+
+- On narrow screens, DateRangePicker opens a bottom sheet with vertically scrolling months. Range endpoints and the standard Clear and Apply controls stay visible while scrolling. The desktop picker keeps two side-by-side calendars.
+- The mobile sheet follows the Selection interaction policy. Browser mode owns the sheet, focus, scrolling and keyboard navigation of rendered days. Date validation, range application and loading additional months use the renderer.
+- Added mobile regression coverage for paused transport, rapid reopening with a pending callback, local Apply dismissal and Blazor fallback when the browser module fails to load.
+
 ## 2026-11-21 — v4.5.5 — Browser mobile navigation and translucent portal clipping
 
 > Components and Primitives: `4.5.5`. Publish Primitives first; Components requires Primitives `4.5.5`.
@@ -8075,4 +8083,3 @@ All merged components, refactors, and fixes are production-ready and thoroughly 
 ---
 
 **Note:** This changelog is based on git commit history. For a complete view of all commits, [visit the repository's commit history](https://github.com/jimmyps/blazor-shadcn-ui/commits/main).
-

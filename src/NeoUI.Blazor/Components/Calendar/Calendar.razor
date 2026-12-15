@@ -21,16 +21,19 @@
         <div class="space-y-4">
             @* Month navigation *@
             <div class="relative flex w-full items-center justify-center pt-1">
-                <button type="button"
-                        @onclick="PreviousMonth"
-                        disabled="@(!CanNavigatePrevious)"
-                        class="@GetPrevNavButtonClass()"
-                        aria-label="@Localizer["Calendar.GoToPreviousMonth"]">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="m15 18-6-6 6-6"/>
-                    </svg>
-                </button>
-                @if (CaptionLayout == CalendarCaptionLayout.Dropdown)
+                @if (ShowMonthNavigation)
+                {
+                    <button type="button"
+                            @onclick="PreviousMonth"
+                            disabled="@(!CanNavigatePrevious)"
+                            class="@GetPrevNavButtonClass()"
+                            aria-label="@Localizer["Calendar.GoToPreviousMonth"]">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m15 18-6-6 6-6"/>
+                        </svg>
+                    </button>
+                }
+                @if (ShowMonthNavigation && CaptionLayout == CalendarCaptionLayout.Dropdown)
                 {
                     <div class="flex items-center gap-1">
                         <select @bind="SelectedMonth" class="@GetDropdownClass()" aria-label="@Localizer["Calendar.SelectMonth"]"
@@ -55,15 +58,18 @@
                         @DisplayedMonth.ToString("MMMM yyyy", Culture)
                     </div>
                 }
-                <button type="button"
-                        @onclick="NextMonth"
-                        disabled="@(!CanNavigateNext)"
-                        class="@GetNextNavButtonClass()"
-                        aria-label="@Localizer["Calendar.GoToNextMonth"]">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="m9 18 6-6-6-6"/>
-                    </svg>
-                </button>
+                @if (ShowMonthNavigation)
+                {
+                    <button type="button"
+                            @onclick="NextMonth"
+                            disabled="@(!CanNavigateNext)"
+                            class="@GetNextNavButtonClass()"
+                            aria-label="@Localizer["Calendar.GoToNextMonth"]">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m9 18 6-6-6-6"/>
+                        </svg>
+                    </button>
+                }
             </div>
 
             @* Day grid *@
@@ -97,6 +103,7 @@
                                                 class="@GetDayClass(day.Value)"
                                                 data-focused="@(BrowserInteraction ? (bool?)null : IsFocused(day.Value))"
                                                 aria-label="@day.Value.ToString("D", Culture)"
+                                                aria-pressed="@(ShowMonthNavigation ? null : (IsRangeStart(day.Value) || IsRangeEnd(day.Value) ? "true" : "false"))"
                                                 aria-selected="@IsSelected(day.Value)">
                                             @day.Value.Day
                                         </button>
@@ -117,7 +124,8 @@
 
 @code {
     [CascadingParameter] private PopoverContext? PopoverContext { get; set; }
-    private bool BrowserInteraction => PopoverContext?.InteractionMode == InteractionMode.Browser;
+    [CascadingParameter(Name = "NeoUIDateRangeCalendarBrowser")] private bool DateRangeSheetBrowser { get; set; }
+    private bool BrowserInteraction => DateRangeSheetBrowser || PopoverContext?.InteractionMode == InteractionMode.Browser;
     private readonly string browserCalendarId = "calendar-" + Guid.NewGuid().ToString("N");
     private IJSObjectReference? browserModule, browserController;
     private readonly SemaphoreSlim browserGate = new(1, 1);
@@ -243,6 +251,13 @@
     public CalendarCaptionLayout CaptionLayout { get; set; } = CalendarCaptionLayout.Label;
 
     /// <summary>
+    /// Whether to show controls for navigating between months. Disable with month-specific bounds
+    /// when presenting this calendar alongside other months.
+    /// </summary>
+    [Parameter]
+    public bool ShowMonthNavigation { get; set; } = true;
+
+    /// <summary>
     /// The number of years to show before and after the current year in dropdown mode.
     /// Default is 20 years in each direction.
     /// </summary>
@@ -324,6 +339,7 @@
         _displayedMonth = InitialMonth ?? SelectedDate ?? DateOnly.FromDateTime(DateTime.Today);
         _displayedMonth = new DateOnly(_displayedMonth.Year, _displayedMonth.Month, 1);
         _focusedDate = SelectedDate ?? DateOnly.FromDateTime(DateTime.Today);
+        if (!ShowMonthNavigation) ClampFocusedDateToRange();
     }
 
     protected override void OnParametersSet()
@@ -451,7 +467,7 @@
                 ClampFocusedDateToRange();
                 EnsureVisibleMonth();
                 break;
-            case "PageUp":
+            case "PageUp" when ShowMonthNavigation:
                 _shouldPreventDefault = true;
                 _focusedDate = e.ShiftKey
                     ? _focusedDate.AddYears(-1)
@@ -459,7 +475,7 @@
                 ClampFocusedDateToRange();
                 EnsureVisibleMonth();
                 break;
-            case "PageDown":
+            case "PageDown" when ShowMonthNavigation:
                 _shouldPreventDefault = true;
                 _focusedDate = e.ShiftKey
                     ? _focusedDate.AddYears(1)
@@ -476,7 +492,7 @@
     /// </summary>
     private void MoveFocus(int days)
     {
-        _focusedDate = _focusedDate.AddDays(days);
+        _focusedDate = DateOnly.FromDayNumber(Math.Clamp(_focusedDate.DayNumber + days, DateOnly.MinValue.DayNumber, DateOnly.MaxValue.DayNumber));
         ClampFocusedDateToRange();
         EnsureVisibleMonth();
     }

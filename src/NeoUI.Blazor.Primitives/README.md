@@ -2,6 +2,10 @@
 
 Headless, unstyled Blazor primitive components with full accessibility support. Build your own component library using these composable primitives.
 
+## v4.5.6: Responsive date range picker
+
+DateRangePicker opens a scrolling bottom sheet on mobile and keeps its two-calendar desktop popover. The mobile sheet follows NeoUI’s Selection interaction policy. Install Primitives 4.5.6 before upgrading Components to 4.5.6.
+
 ## v4.5.5: Browser mobile navigation and translucent portal clipping
 
 Components 4.5.5 requires Primitives **4.5.5**; upgrade Primitives first. Existing global Browser or Menus Browser defaults automatically enable the mobile SidebarProvider adapter, keeping navigation content mounted while closed. Set `SidebarProvider InteractionMode="InteractionMode.Blazor"` to retain mount-on-open behavior. Visibility becomes local once the adapter is ready; delayed or failed initialization retains a server-controlled fallback. Direct provider mode changes require recreation with `@key`.
@@ -481,11 +485,9 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 ## 📊 Version Information
 
-- **Current Release**: 4.5.5 (Components and Primitives aligned)
+- **Current Release**: 4.5.6 (Components and Primitives aligned)
 - **Target Framework**: .NET 10
 - **Package ID**: NeoUI.Blazor.Primitives
 - **Assembly Name**: NeoUI.Blazor.Primitives
 
 ---
-
-

@@ -12,6 +12,17 @@ NeoUI uses a **monorepo with independent package versioning**. Each of the five 
 - **NeoUI.Icons.Heroicons** - Heroicons library
 - **NeoUI.Icons.Feather** - Feather icon library
 
+## v4.5.6 patch coordination
+
+Publish **4.5.6 for both NeoUI.Blazor.Primitives and NeoUI.Blazor**. Components needs the new shared browser sheet support in Primitives. Tag the merged, verified main commit for both packages. Publish Primitives and verify it is available on NuGet before tagging Components.
+
+```bash
+./scripts/release-primitives.sh 4.5.6
+./scripts/release-components.sh 4.5.6
+```
+
+The tags are `primitives/v4.5.6` and `components/v4.5.6`. Icon packages keep their existing versions.
+
 ## v4.5.3 Components patch
 
 Publish **NeoUI.Blazor 4.5.3** for pristine delayed input binding and its demo.
