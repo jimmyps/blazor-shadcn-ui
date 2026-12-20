@@ -2,6 +2,7 @@
 
 This directory contains technical documentation, architectural decisions, implementation guides, and best practices for the NeoUI component library.
 
+- [Materials experiment](materials.md) and [roadmap](materials-roadmap.md)
 ## v4.5.0 release and Interaction Mode
 
 Components and Primitives both target **4.5.0** (unreleased); icon packages remain independent.
