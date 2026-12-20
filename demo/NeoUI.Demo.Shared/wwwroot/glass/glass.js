@@ -29,7 +29,8 @@ SOFTWARE.
  */
 import { createPictureLens } from './picture.js';
 import { mountButtonPress } from './press.js';
-import { createFrameFollower } from './frames.js';
+import { packedMap } from './packed.js';
+import { createFrameTask } from './frames.js';
 import { createSelection } from './selection.js';
 import { createContentRefraction, createLabelRefraction } from './content.js';
 import { drawsLens, createDrawnLens } from './upstream/drawn.js';
@@ -51,6 +52,8 @@ function appearance(state, options) {
     state.bend = bounded(options.bend, 1.7, -1, 3);
     state.depth = bounded(options.depth, .55, .05, 1);
     state.dispersion = bounded(options.dispersion, 1.4, 0, 3);
+    state.packed = options.quality === 'standard' || state.dispersion === 0;
+    if (state.packed) state.dispersion = 0;
     state.zoom = bounded(options.zoom, 1.29, 1, 2);
     // Navigation stays a capsule in both materials; shape tuning belongs to the inspector.
     state.squircle = options.inspector ? bounded(options.squircle, 0, 0, 1) : 0;
@@ -141,8 +144,7 @@ function removeOptics(state) {
     state.surface.style.removeProperty('clip-path');
     state.surface.style.removeProperty('border-radius');
 }
-function backdropFor(element, overlap=false) {
-    const box=element.getBoundingClientRect();
+function backdropFor(element, overlap=false, box=element.getBoundingClientRect()) {
     for (const image of document.querySelectorAll('img[data-glass-backdrop]')) {
         if (!image.complete || !image.naturalWidth) continue;
         const at=image.getBoundingClientRect();
@@ -184,22 +186,29 @@ function makeOptics(state,w,h) {
     const defs=svg('defs');
     const graph=svg('filter',{id,x:-w/2,y:-h/2,width:2*w,height:2*h,filterUnits:'userSpaceOnUse','color-interpolation-filters':'sRGB'});
     const fields=maps(w,h,state.depth,exponent);
-    for (let c=0;c<3;c++) {
-        for (const axis of ['X','Y']) {
-            graph.append(svg('feImage',{x:0,y:0,width:w,height:h,preserveAspectRatio:'none',result:`raw-${axis}-${c}`,'data-map':`${c}-${axis}`}));
-            const transfer=svg('feComponentTransfer',{in:`raw-${axis}-${c}`,result:`pull-${axis}-${c}`});
-            for(const channel of ['R','G','B']) transfer.append(svg(`feFunc${channel}`,{type:'linear',slope:255/256}));
-            transfer.append(svg('feFuncA',{type:'linear',slope:0,intercept:.5}));graph.append(transfer);
+    if (state.packed) {
+        graph.append(svg('feImage',{x:0,y:0,width:w,height:h,preserveAspectRatio:'none',result:'xy','data-map':'xy'}),
+            svg('feDisplacementMap',{in:'SourceGraphic',in2:'xy',xChannelSelector:'R',yChannelSelector:'G',result:'restored'}));
+    } else {
+        for (let c=0;c<3;c++) {
+            for (const axis of ['X','Y']) {
+                graph.append(svg('feImage',{x:0,y:0,width:w,height:h,preserveAspectRatio:'none',result:`raw-${axis}-${c}`,'data-map':`${c}-${axis}`}));
+                const transfer=svg('feComponentTransfer',{in:`raw-${axis}-${c}`,result:`pull-${axis}-${c}`});
+                for(const channel of ['R','G','B']) transfer.append(svg(`feFunc${channel}`,{type:'linear',slope:255/256}));
+                transfer.append(svg('feFuncA',{type:'linear',slope:0,intercept:.5}));graph.append(transfer);
+            }
+            graph.append(svg('feDisplacementMap',{in:'SourceGraphic',in2:`pull-X-${c}`,scale:w,xChannelSelector:'R',yChannelSelector:'A',result:`across-${c}`}));
+            graph.append(svg('feDisplacementMap',{in:`across-${c}`,in2:`pull-Y-${c}`,scale:h,xChannelSelector:'A',yChannelSelector:'R',result:`ray-${c}`}));
+            // Glisse's RGB recombination: sum premultiplied thirds, then restore colour.
+            const rows=[0,1,2].map(row=>[0,1,2].map(col=>row===c && col===c?1:0).join(' ')+' 0 0').join(' ');
+            graph.append(svg('feColorMatrix',{in:`ray-${c}`,type:'matrix',values:rows+' 0 0 0 0.333333 0',result:`colour-${c}`}));
         }
-        graph.append(svg('feDisplacementMap',{in:'SourceGraphic',in2:`pull-X-${c}`,scale:w,xChannelSelector:'R',yChannelSelector:'A',result:`across-${c}`}));
-        graph.append(svg('feDisplacementMap',{in:`across-${c}`,in2:`pull-Y-${c}`,scale:h,xChannelSelector:'A',yChannelSelector:'R',result:`ray-${c}`}));
-        // Glisse's RGB recombination: sum premultiplied thirds, then restore colour.
-        const rows=[0,1,2].map(row=>[0,1,2].map(col=>row===c && col===c?1:0).join(' ')+' 0 0').join(' ');
-        graph.append(svg('feColorMatrix',{in:`ray-${c}`,type:'matrix',values:rows+' 0 0 0 0.333333 0',result:`colour-${c}`}));
+        graph.append(svg('feComposite',{in:'colour-0',in2:'colour-1',operator:'arithmetic',k2:1,k3:1,result:'rg'}),
+            svg('feComposite',{in:'rg',in2:'colour-2',operator:'arithmetic',k2:1,k3:1,result:'rgb'}),
+            svg('feColorMatrix',{in:'rgb',type:'matrix',values:'3 0 0 0 0 0 3 0 0 0 0 0 3 0 0 0 0 0 1 0',result:'restored'})
+        );
     }
-    graph.append(svg('feComposite',{in:'colour-0',in2:'colour-1',operator:'arithmetic',k2:1,k3:1,result:'rg'}),
-        svg('feComposite',{in:'rg',in2:'colour-2',operator:'arithmetic',k2:1,k3:1,result:'rgb'}),
-        svg('feColorMatrix',{in:'rgb',type:'matrix',values:'3 0 0 0 0 0 3 0 0 0 0 0 3 0 0 0 0 0 1 0',result:'restored'}),
+    graph.append(
         svg('feColorMatrix',{in:'restored',type:'saturate',values:1.2,result:'saturated','data-saturation':''}),
         svg('feGaussianBlur',{in:'saturated',stdDeviation:0,'data-frost':''}));
     defs.append(graph); optics.append(defs);
@@ -214,7 +223,7 @@ function makeOptics(state,w,h) {
         registry.style.cssText='position:absolute;pointer-events:none';registry.append(defs);document.body.append(registry);
         state.registry=registry;group.style.display='none';
     }
-    Object.assign(state,{optics,filter:graph,group,picture,rim,fields,mapTuning:"",size:`${w}:${h}:${state.depth}:${state.squircle}`});
+    Object.assign(state,{optics,filter:graph,group,picture,rim,fields,mapTuning:"",size:`${w}:${h}:${state.depth}:${state.squircle}:${state.packed}`});
     state.surface.style.clipPath=state.inspector?`path('${shape}')`:'inset(0 round 999px)';
     state.surface.style.borderRadius=state.inspector?'0':'999px';
 }
@@ -229,15 +238,19 @@ function paint(state) {
     render(state);
     state.labelLens?.refreshLayout();
     state.selectionController?.update(state);
-    followPicture(state);
 }
-function followPicture(state) {
-    // Fixed media lenses follow the browser frame, as Glisse's picture optics
-    // do. GPU draws are still skipped when relative geometry is unchanged.
-    state.follower?.setActive(!state.inspector && state.enhanced && !state.webglFailed &&
-        !state.transparency.matches && !state.contrast.matches && !state.forced.matches && !document.hidden);
+
+function pictureLoaded(event) {
+    if (event.target.matches?.('img[data-glass-backdrop]')) invalidateScene();
 }
-function render(state) {
+
+function invalidateScene() {
+    for (const state of instances.values()) {
+        if (state.enhanced && !state.inspector && state.visible !== false) state.task.wake();
+    }
+}
+
+function render(state, geometry) {
     if (!state.element.isConnected) return;
     const {element,surface}=state;
     if(state.inspector) {
@@ -253,7 +266,7 @@ function render(state) {
         const source=element.parentElement.querySelector(':scope > [data-glass-content]');
         renderCompound(state,solid,source);return;
     }
-    const artwork=state.enhanced && !solid && backdropFor(element,!state.inspector);
+    const artwork=state.enhanced && !solid && (geometry ? geometry.source : backdropFor(element,!state.inspector));
     if(!artwork && !state.inspector && !state.useNative && state.enhanced && !solid && !document.hidden){
         const marked=contentBehind(state);
         if(marked){
@@ -264,7 +277,7 @@ function render(state) {
     if(state.contentLens){releaseContent(state);removeOptics(state);}
     const source=artwork && (artwork.contained || !state.webglFailed) ? artwork : null;
     if(state.pictureLens && state.pictureLens.canvas.hidden!==!source)state.pictureLens.canvas.hidden=!source;
-    const {width,height}=element.getBoundingClientRect(),w=Math.round(width),h=Math.round(height);
+    const {width,height}=geometry?.box ?? element.getBoundingClientRect(),w=Math.round(width),h=Math.round(height);
     // Native backdrops follow browser scrolling. Other engines retain the
     // small artwork SVG fallback; neither path invokes .NET while scrolling.
     if (!state.enhanced || solid || (!source && !state.useNative) || w<1 || h<1 || w>800 || h>260 || w*h>180000) {
@@ -301,13 +314,19 @@ function render(state) {
         removeOptics(state);status(state,'frost','CSS frost · outside the artwork');return;
     }
     try {
-        if (state.size!==`${w}:${h}:${state.depth}:${state.squircle}`) makeOptics(state,w,h);
+        if (state.size!==`${w}:${h}:${state.depth}:${state.squircle}:${state.packed}`) makeOptics(state,w,h);
         const tuning=[state.bend,state.zoom,state.dispersion,state.lensBlur,state.saturation].join(':');
         if (state.tuning!==tuning) {
             const mapTuning=[state.bend,state.zoom,state.dispersion].join(':');
             if(state.mapTuning!==mapTuning) {
-                const pictures=rasterMaps(state.fields,w,h,state.bend,state.zoom,state.dispersion);
-                state.filter.querySelectorAll('[data-map]').forEach((node,k)=>node.setAttribute('href',pictures[k]));
+                if (state.packed) {
+                    const map = packedMap(state.size+':'+mapTuning,state.fields,w,h,state.bend,state.zoom);
+                    attribute(state.filter.querySelector('[data-map]'),'href',map.url);
+                    attribute(state.filter.querySelector('feDisplacementMap'),'scale',map.scale);
+                } else {
+                    const pictures=rasterMaps(state.fields,w,h,state.bend,state.zoom,state.dispersion);
+                    state.filter.querySelectorAll('[data-map]').forEach((node,k)=>attribute(node,'href',pictures[k]));
+                }
                 state.mapTuning=mapTuning;
             }
             state.filter.querySelector('[data-saturation]').setAttribute('values',state.saturation/100);
@@ -393,11 +412,15 @@ export function mount(element, options={}) {
     appearance(state,options);state.useNative=!state.inspector && nativeBackdrop();instances.set(id,state);
     if (options.interactive) state.releasePress = mountButtonPress(element.closest('button'), element);
     state.changed=()=>paint(state);
-    state.follower=createFrameFollower(()=>{
-        // Scrolling only changes the sampled artwork. Tab layout and appearance
-        // refresh on component, resize and theme updates.
-        render(state);
-        followPicture(state);
+    state.task=createFrameTask(()=>{
+        if (!element.isConnected || document.hidden) return;
+        if (state.layoutDirty || state.inspector) {
+            state.layoutDirty=false;
+            return () => paint(state);
+        }
+        const box=element.getBoundingClientRect();
+        const source=backdropFor(element,true,box);
+        return () => render(state,{box,source});
     });
     if(!state.inspector && !state.selection && !options.surfaceOnly) {
         state.labelLens=createLabelRefraction(element,element.querySelector('.neo-glass-active'));
@@ -416,17 +439,13 @@ export function mount(element, options={}) {
     }
     state.visibility=()=>paint(state);document.addEventListener('visibilitychange',state.visibility);
     state.resize=new ResizeObserver(state.changed);state.resize.observe(element);
-    state.scroll=()=>{
-        if (state.frame) return;
-        state.frame=requestAnimationFrame(()=>{state.frame=0;paint(state);});
-    };
-    if(state.compound && typeof IntersectionObserver!=='undefined'){
-        state.compoundVisible=false;
+    state.scroll=()=>{ state.layoutDirty=true; state.task.wake(); };
+    if (typeof IntersectionObserver!=='undefined') {
         state.intersection=new IntersectionObserver(entries=>{
             const visible=entries[entries.length-1].isIntersecting;
-            if(!instances.has(id)||visible===state.compoundVisible)return;
-            state.compoundVisible=visible;
-            paint(state);
+            if (!instances.has(id) || visible===state.visible) return;
+            state.visible=state.compoundVisible=visible;
+            if (visible || state.compound) state.scroll();
         });
         state.intersection.observe(element);
     }
@@ -452,18 +471,39 @@ export function mount(element, options={}) {
     }
     state.theme=new MutationObserver(state.scroll);
     state.theme.observe(element.closest('.glass-demo') || document.documentElement,{attributes:true,attributeFilter:['data-palette','class']});
-    // The inspector moves with its artwork. GPU navigation follows browser
-    // frames; only a non-GPU fallback needs scroll-event alignment.
-    state.onScroll=()=>{if(!state.inspector && state.webglFailed && !state.useNative)render(state);};
-    if(!state.inspector)window.addEventListener('scroll',state.onScroll,{passive:true,capture:true});
     window.addEventListener('resize',state.scroll,{passive:true});
-    for (const image of document.querySelectorAll('img[data-glass-backdrop]')) {
-        state.resize.observe(image);image.addEventListener('load',state.changed);
-    }
     for (const media of [state.transparency,state.contrast,state.forced]) media.addEventListener('change',state.changed);
     if (!detachObserver) {
-        detachObserver=new MutationObserver(()=>{for(const current of instances.values())if(!current.element.isConnected)cleanup(current.id);});
-        detachObserver.observe(document.body,{childList:true,subtree:true});
+        window.addEventListener('scroll',invalidateScene,{passive:true,capture:true});
+        document.addEventListener('load',pictureLoaded,true);
+        const sources=new ResizeObserver(invalidateScene);
+        const observed=new Set();
+        const refresh=()=>{
+            const images=new Set(document.querySelectorAll('img[data-glass-backdrop]'));
+            for (const image of observed) if (!images.has(image)) {
+                sources.unobserve(image);
+                observed.delete(image);
+            }
+            for (const image of images) if (!observed.has(image)) {
+                sources.observe(image);
+                observed.add(image);
+            }
+            invalidateScene();
+        };
+        const changes=new MutationObserver(records=>{
+            for (const current of instances.values()) if (!current.element.isConnected) cleanup(current.id);
+            if (instances.size && records.some(r=>r.type==='attributes' ||
+                [...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1 &&
+                    (n.matches('img[data-glass-backdrop]') || n.querySelector('img[data-glass-backdrop]'))))) refresh();
+        });
+        changes.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-glass-backdrop']});
+        detachObserver={disconnect(){
+            changes.disconnect();
+            sources.disconnect();
+            window.removeEventListener('scroll',invalidateScene,true);
+            document.removeEventListener('load',pictureLoaded,true);
+        }};
+        refresh();
     }
     paint(state);return id;
 }
@@ -478,15 +518,14 @@ export function cleanup(id) {
     state.labelLens?.destroy();releaseContent(state);
     if(state.selectionHandle!=null)cleanup(state.selectionHandle);
     state.selectionSurface?.remove();
-    state.follower.destroy();document.removeEventListener('visibilitychange',state.visibility);
-    state.intersection?.disconnect();state.resize.disconnect();state.theme.disconnect();cancelAnimationFrame(state.frame);
+    state.task.destroy();document.removeEventListener('visibilitychange',state.visibility);
+    state.intersection?.disconnect();state.resize.disconnect();state.theme.disconnect();
     if(state.down) {
         for(const [name,handler]of [['pointerdown',state.down],['pointermove',state.move],['pointerup',state.up],['pointercancel',state.up],['lostpointercapture',state.up],['keydown',state.key]])state.element.removeEventListener(name,handler);
         if(state.grab && state.element.hasPointerCapture(state.grab.id))state.element.releasePointerCapture(state.grab.id);
         state.element.style.removeProperty('translate');delete state.element.dataset.dragging;
     }
-    window.removeEventListener('scroll',state.onScroll,true);window.removeEventListener('resize',state.scroll);
-    for (const image of document.querySelectorAll('img[data-glass-backdrop]')) image.removeEventListener('load',state.changed);
+    window.removeEventListener('resize',state.scroll);
     for(const media of [state.transparency,state.contrast,state.forced])media.removeEventListener('change',state.changed);
     removePicture(state);removeOptics(state);
     state.element.style.removeProperty('--active-left');state.element.style.removeProperty('--active-width');

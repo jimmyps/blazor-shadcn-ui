@@ -27,3 +27,19 @@ Blazor owns values, navigation, selection, and event callbacks. NeoUI's existing
 ## Evaluation
 
 Compare equal-sized fixtures at the same pixel ratio. Record presentation gaps, idle animation callbacks, CPU, contexts and uploads separately. A smoothly scrolling document can reuse an old canvas. Recheck reflection alignment on hardware. Compare screenshots against the richer path before setting defaults. Keep the [upstream MIT notice](../demo/NeoUI.Demo.Shared/wwwroot/glass/GLISSE-LICENSE.txt) with adapted Glisse assets.
+
+## Repeat the rendering benchmark
+
+Use Linux Chromium with the repository's browser test dependencies and a working tree containing the baseline commit. The script serves only the fixture and local glass assets on loopback. It writes screenshots and raw measurements to the current directory. Set `GLASS_BASE` if you rebased the original snapshot.
+
+```sh
+npm ci --prefix tests/browser
+runner="$PWD/tests/browser/materials-bench.mjs"
+export CHROMIUM=/usr/bin/chromium
+mkdir -p /tmp/neoui-materials
+cd /tmp/neoui-materials
+node "$runner" probe
+node "$runner"
+```
+
+The fixture uses the original 1200 × 800 viewport at 2× density. Eight 208 × 52 fixed pills cover live text and a scrolling SVG landscape. Each case gets a new browser, warm-up, 1.6 seconds idle, a 480 px gesture at 240 px/s, then the same gesture with Chromium benchmark tracing. Frame rate comes from unique ScrollJankV4 presentation timestamps. CPU seconds per second include the software graphics process. The benchmark rotates order across three rounds and reports medians, including the median of run-level p95 values. It checks that both packed channels contain displacement and the renderer has the expected graph. The synthetic test excludes Blazor and portal costs.
