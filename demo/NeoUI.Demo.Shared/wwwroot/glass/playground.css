@@ -74,3 +74,37 @@
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
     .material-popup.material-popup,.material-flight,.material-lab .lab-composer { background:Canvas;color:CanvasText;box-shadow:none;backdrop-filter:none;border:2px solid CanvasText; }
 }
+
+/* Presets keep one component tree and the same hit targets. */
+.lab-presets { padding:4px;gap:0;border-radius:40px;background:color-mix(in srgb,var(--ink) 6%,transparent); }
+.lab-presets button { font-size:14px;padding:9px 18px;border-radius:99px;font-weight:560; }
+.lab-presets button[aria-pressed=true] { background:var(--ink);color:var(--paper); }
+.lab-presets button[aria-pressed=false]:hover { background:color-mix(in srgb,var(--ink) 8%,transparent); }
+.lab-row { display:flex;justify-content:space-between;align-items:center;margin-bottom:10px; }
+.lab-row button { padding:10px;border-radius:99px;background:color-mix(in srgb,var(--ink) 6%,transparent); }
+.lab-row h2 { margin:0; }
+.lab-adjust label.lab-range { display:grid;grid-template-columns:74px 1fr 43px;gap:6px;margin:9px 0;font-size:13px; }
+.lab-range input { width:100%;height:24px;min-width:0; }
+.lab-range output { text-align:right;font-variant-numeric:tabular-nums;font-size:12px; }
+.lab-adjust summary { font-size:13px;color:var(--accent);cursor:pointer;margin-top:12px; }
+.lab-adjust .lab-check { margin-bottom:0; }
+.lab-adjust .lab-range:has(input[aria-label^="Shadow"]) { grid-template-columns:98px 1fr 43px; }
+.material-lab .lab-glass-face,.material-lab .neo-glass-pill,.material-lab .neo-glass-inspector { --glass-tint:var(--lab-tint); }
+.material-lab:is([data-preset=Classic],[data-preset=Sculpted]) .neo-glass-surface { background:var(--paper);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:inset 0 0 0 1px var(--line); }
+.material-lab:not([data-preset=Liquid]) .neo-glass-active { display:none; }
+.material-lab:not([data-preset=Liquid]) .neo-glass-pill a[aria-current] { background:var(--selected); }
+.material-lab:not([data-preset=Liquid]) .neo-glass-inspector { cursor:default;touch-action:auto; }
+.material-lab:not([data-preset=Liquid]) .material-trigger:active .lab-glass-face::after { opacity:.8; }
+.material-lab[data-preset=Classic][data-neo-lit=false] :is(.neo-glass-inspector,.material-trigger,.neo-glass-pill) { box-shadow:none; }
+.material-lab :is(a,button,textarea,select,input):focus-visible { outline:3px solid var(--accent);outline-offset:3px;box-shadow:0 0 0 3px var(--paper); }
+@media(max-width:850px) {
+    .lab-top { flex-wrap:wrap;gap:14px; }
+    .lab-presets { order:3;width:100%; }
+    .lab-presets button { flex:1;padding:10px 3px;font-size:13px; }
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+    .material-lab .lab-glass-face .neo-glass-surface::after,.material-lab .lab-glass-face::after { display:none; }
+    .material-lab .neo-glass-surface,.material-lab .lab-composer,.material-popup.material-popup { background:Canvas!important;color:CanvasText!important;box-shadow:none!important;border:1px solid CanvasText; }
+    .material-lab .material-trigger,.material-lab .neo-glass-pill a,.material-lab .lab-composer textarea { color:CanvasText; }
+    .material-lab .neo-glass-pill a[aria-current] { outline:2px solid CanvasText; }
+}
