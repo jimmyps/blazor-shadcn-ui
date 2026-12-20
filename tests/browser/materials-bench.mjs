@@ -22,6 +22,7 @@ body .plate {position:fixed;display:block;isolation:isolate;box-sizing:border-bo
 const [name,mode,count]=location.search.slice(1).split('-');
 const scene=document.getElementById("scene");
 const picture=scene.firstElementChild;
+if(mode==='image')picture.dataset.glassBackdrop='';
 
 if(mode!=='image') {
  for(let i=0;i<14;i++){
@@ -161,10 +162,60 @@ async function run(test,round) {
  return {test,round,info,idle,scroll,pss,fps,p95,intervals,errs};
  }finally{await b.close()}
 }
+async function testPool() {
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM || undefined,args:['--enable-unsafe-swiftshader']});
+ try {
+    const page=await browser.newPage({viewport:{width:1200,height:800},deviceScaleFactor:2});
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.addInitScript(monitor);
+    await page.goto(server+'?standard-image-8');
+    await page.waitForFunction(()=>window.ready);
+    const stats=()=>page.evaluate(()=>({
+        ...m, clients:document.querySelectorAll('.plate canvas').length,
+        samples:hosts.map(h=>h.querySelector('canvas')?.dataset.draws)
+    }));
+    const first=await stats();
+    assert.equal(first.clients,8);
+    assert.equal(first.contexts,1);
+    assert.equal(first.uploads,1);
+    assert.equal(await page.evaluate(()=>hosts.every(h=>{
+        const canvas=h.querySelector('canvas');
+        return canvas.getContext('2d').getImageData(208,52,1,1).data[3]>0;
+    })),true);
+    await page.evaluate(()=>scrollTo(0,150));
+    await page.waitForFunction(()=>hosts.every(h=>+h.querySelector('canvas').dataset.draws>1));
+    const moved=await stats();
+    assert.equal(moved.uploads,1);
+    await wait(500);
+    assert.equal((await stats()).draws,moved.draws);
+    await page.evaluate(()=>hosts.slice(1).forEach(h=>h.remove()));
+    await page.evaluate(()=>scrollTo(0,250));
+    await page.waitForFunction(()=>+hosts[0].querySelector('canvas').dataset.draws>2);
+    assert.equal((await stats()).uploads,1);
+    await page.evaluate(()=>hosts[0].remove());
+    await page.waitForFunction(()=>hosts.every(h=>!h.querySelector('canvas')));
+    await page.evaluate(async()=>{
+        document.body.append(hosts[0]);
+        const {mount}=await import('/live/glass.js');
+        mount(hosts[0],{surfaceOnly:true,enhanced:true});
+    });
+    const remounted=await stats();
+    assert.equal(remounted.contexts,2);
+    assert.equal(remounted.uploads,2);
+    assert.equal(remounted.clients,1);
+    assert.deepEqual(errors,[]);
+    console.log({first,moved,remounted});
+    writeFileSync('pool.json',JSON.stringify({first,moved,remounted},null,2));
+ } finally {await browser.close()}
+}
+
+const pool=process.argv[2]==='pool';
 const output='runs.json';
 const rows=[];
 try {
-for(let round=0;round<(probe?1:3);round++){
+if(pool) await testPool();
+else for(let round=0;round<(probe?1:3);round++){
  for(let i=0;i<cases.length;i++){
   const name=cases[(i+round)%cases.length];
   const row=await run(name,round+1);
@@ -173,7 +224,7 @@ for(let round=0;round<(probe?1:3);round++){
 }
 
 } finally {http.close()}
-if(!probe) {
+if(!probe && !pool) {
  const median=values=>values.sort((a,b)=>a-b)[1];
  const results=cases.map(test=>{
     const group=rows.filter(r=>r.test===test);

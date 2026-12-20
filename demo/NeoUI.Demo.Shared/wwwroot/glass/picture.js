@@ -186,20 +186,28 @@ void main() {
 // Framework-independent adapter for the local still-artwork lens. Shader above
 // is Glisse optics.ts, pinned to 91ea5e93786588b57c952ba28add1a4192caecc0.
 // No React wrapper, DOM capture, render loop, or .NET callbacks.
-export function createPictureLens(surface, image, changed) {
-    const canvas=document.createElement('canvas');
-    canvas.className='neo-glass-webgl';canvas.setAttribute('aria-hidden','true');
-    const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:false,stencil:false,premultipliedAlpha:true});
-    if(!gl){surface.dataset.webglFallback='WebGL 2 unavailable';return null;}
-    let program,texture,lost=false,gone=false,last='',uploaded='',uploads=0,draws=0;
-    const shaders=[];
-    const destroy=()=>{
-        if(gone)return;gone=true;canvas.removeEventListener('webglcontextlost',onLost);canvas.remove();
-        if(texture)gl.deleteTexture(texture);if(program)gl.deleteProgram(program);
+
+// Share the stage, program and immutable source textures. Copy each completed
+// frame synchronously before the next lens can reuse the drawing buffer.
+let shared;
+function createStage() {
+    const stage=document.createElement('canvas');
+    const gl=stage.getContext('webgl2',{alpha:true,antialias:false,depth:false,stencil:false,premultipliedAlpha:true});
+    if(!gl) throw new Error('WebGL 2 unavailable');
+    const clients=new Set(), textures=new Map(), shaders=[];
+    let program;
+    const lost=event=>{
+        event.preventDefault();
+        for(const client of [...clients]) client.changed();
+    };
+    const dispose=()=>{
+        stage.removeEventListener('webglcontextlost',lost);
+        for(const {texture} of textures.values()) gl.deleteTexture(texture);
+        textures.clear();
+        if(program)gl.deleteProgram(program);
         for(const shader of shaders)gl.deleteShader(shader);
         gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
-    const onLost=event=>{event.preventDefault();lost=true;changed();};
     try {
         program=gl.createProgram();
         for(const [type,code]of [[gl.VERTEX_SHADER,VERTEX],[gl.FRAGMENT_SHADER,FRAGMENT]]) {
@@ -210,57 +218,127 @@ export function createPictureLens(surface, image, changed) {
         gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error('Glass shader link failed: '+gl.getProgramInfoLog(program));
         gl.useProgram(program);gl.uniform1i(gl.getUniformLocation(program,'under'),0);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
-        texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);
-        for(const [name,value]of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,name,value);
-        canvas.addEventListener('webglcontextlost',onLost);
         const uniform=name=>gl.getUniformLocation(program,name);
         const at=Object.fromEntries(['size','radius','curve','turn','depth','bend','split','zoom','soft','finest','origin','span','saturation','gain','light','tint','backed','count'].map(n=>[n,uniform(n)]));
-        const paper=document.createElement('canvas'),pen=paper.getContext('2d');
-        if(!pen)throw new Error('Glass texture canvas unavailable');
-        let tw=0,th=0;
-        return {
-            canvas,
-            draw(options, source) {
-                if(gone||lost||gl.isContextLost())return false;
-                const {box,at:scene}=source,css=getComputedStyle(image);
-                const own=[image.naturalWidth,image.naturalHeight];
-                if(!image.complete||!own[0]||!own[1])return false;
-                const textureKey=[image.currentSrc||image.src,...own,css.filter].join('|');
-                const density=Math.min(devicePixelRatio||1,2),width=Math.round(box.width*density),height=Math.round(box.height*density);
-                const fit=Math.max(scene.width/own[0],scene.height/own[1]);
-                const iw=own[0]*fit,ih=own[1]*fit,position=css.objectPosition.split(' ').map(v=>parseFloat(v)/100);
-                const x=scene.left+(scene.width-iw)*(position[0]??.5),y=scene.top+(scene.height-ih)*(position[1]??.5);
-                const look=getComputedStyle(surface.parentElement),rim=(parseFloat(look.getPropertyValue('--glass-rim'))||0)/100;
-                const key=[textureKey,width,height,(box.left-x).toFixed(3),(box.top-y).toFixed(3),iw,ih,options.depth,options.bend,options.dispersion,options.zoom,options.lensBlur,options.squircle,options.saturation,rim].join('|');
-                if(last===key)return true;
+
+        stage.addEventListener('webglcontextlost',lost);
+        const maximum=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),8192);
+        function acquire(key,image,filter) {
+            let entry=textures.get(key);
+            if (!entry) {
+                const scale=Math.min(1,maximum/image.naturalWidth,maximum/image.naturalHeight);
+                const paper=document.createElement('canvas');
+                const tw=paper.width=Math.max(1,Math.floor(image.naturalWidth*scale));
+                const th=paper.height=Math.max(1,Math.floor(image.naturalHeight*scale));
+                const pen=paper.getContext('2d');
+                pen.filter=filter;
+                pen.drawImage(image,0,0,tw,th);
+                const texture=gl.createTexture();
                 try {
                     gl.bindTexture(gl.TEXTURE_2D,texture);
-                    if(uploaded!==textureKey) {
-                        const maximum=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),8192),scale=Math.min(1,maximum/own[0],maximum/own[1]);
-                        tw=paper.width=Math.max(1,Math.floor(own[0]*scale));th=paper.height=Math.max(1,Math.floor(own[1]*scale));
-                        // Bake only the source's CSS colour treatment, once per theme/source.
-                        pen.filter=css.filter;pen.drawImage(image,0,0,tw,th);
-                        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,paper);gl.generateMipmap(gl.TEXTURE_2D);
-                        uploaded=textureKey;uploads++;canvas.dataset.textureUploads=String(uploads);
-                    }
-                    if(canvas.width!==width)canvas.width=width;if(canvas.height!==height)canvas.height=height;
-                    gl.viewport(0,0,width,height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-                    const short=Math.min(width,height),depth=options.depth*short/2,radius=short/2;
-                    gl.uniform2f(at.size,width,height);gl.uniform1f(at.radius,radius);gl.uniform1f(at.curve,2+2*options.squircle);gl.uniform1f(at.turn,radius);
-                    gl.uniform1f(at.depth,depth);gl.uniform1f(at.bend,options.bend*depth);gl.uniform1f(at.split,.2*options.dispersion);gl.uniform1f(at.zoom,options.zoom);
-                    gl.uniform2f(at.origin,(box.left-x)*density,(box.top-y)*density);gl.uniform2f(at.span,iw*density,ih*density);
-                    gl.uniform1f(at.finest,Math.log2(Math.max(tw/(iw*density),th/(ih*density),1e-3)));
-                    gl.uniform1f(at.soft,Math.log2(Math.max(1,2.5*options.lensBlur*density)));
-                    gl.uniform1f(at.saturation,options.saturation/100);gl.uniform1f(at.gain,1);
-                    gl.uniform3f(at.light,1.5*density,rim,Math.max(1.5*density,.07*short));
-                    // NeoUI's independent CSS tint plate sits above this canvas.
-                    gl.uniform4f(at.tint,0,0,0,0);gl.uniform1f(at.backed,1);gl.uniform1i(at.count,0);
-                    gl.drawArrays(gl.TRIANGLES,0,3);if(gl.getError()!==gl.NO_ERROR)throw new Error('Glass drawing unavailable');
-                    if(canvas.parentElement!==surface)surface.append(canvas);
-                    last=key;canvas.dataset.draws=String(++draws);return true;
-                }catch(error){surface.dataset.webglFallback=String(error.message);lost=true;return false;}
-            },
-            destroy
-        };
-    }catch(error){surface.dataset.webglFallback=String(error.message);destroy();return null;}
+                    for(const [name,value] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])
+                        gl.texParameteri(gl.TEXTURE_2D,name,value);
+                    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,paper);
+                    gl.generateMipmap(gl.TEXTURE_2D);
+                    if(gl.getError()!==gl.NO_ERROR) throw new Error('Glass texture upload failed');
+                } catch(error) {
+                    gl.deleteTexture(texture);
+                    throw error;
+                }
+                entry={key,texture,tw,th,refs:0};
+                textures.set(key,entry);
+            }
+            entry.refs++;
+            return entry;
+        }
+        function release(entry) {
+            if(entry && --entry.refs===0) {
+                gl.deleteTexture(entry.texture);
+                textures.delete(entry.key);
+            }
+        }
+        return {gl,stage,at,clients,acquire,release,dispose};
+    } catch(error) {
+        dispose();
+        throw error;
+    }
+}
+
+export function createPictureLens(surface,image,changed) {
+    const canvas=document.createElement('canvas');
+    canvas.className='neo-glass-webgl';
+    canvas.setAttribute('aria-hidden','true');
+    const output=canvas.getContext('2d',{alpha:true});
+    if (!output) return null;
+    try { shared ??= createStage(); }
+    catch(error) {surface.dataset.webglFallback=error.message;return null;}
+    const pool=shared;
+    const {gl,stage,at,clients}=pool;
+    const client={changed};
+    clients.add(client);
+    let entry,last='',uploads=0,draws=0;
+    return {
+        canvas,
+        destroy() {
+            if(!clients.delete(client))return;
+            canvas.remove();
+            pool.release(entry);
+            if(!clients.size) {
+                pool.dispose();
+                shared=null;
+            }
+        },
+        draw(options,source) {
+            if(!clients.has(client)||gl.isContextLost())return false;
+            const {box,at:scene}=source,css=getComputedStyle(image);
+            const own=[image.naturalWidth,image.naturalHeight];
+            if(!image.complete||!own[0]||!own[1])return false;
+            const textureKey=[image.currentSrc||image.src,...own,css.filter].join('|');
+            const density=Math.min(devicePixelRatio||1,2),width=Math.round(box.width*density),height=Math.round(box.height*density);
+            const fit=Math.max(scene.width/own[0],scene.height/own[1]);
+            const iw=own[0]*fit,ih=own[1]*fit,position=css.objectPosition.split(' ').map(v=>parseFloat(v)/100);
+            const x=scene.left+(scene.width-iw)*(position[0]??.5),y=scene.top+(scene.height-ih)*(position[1]??.5);
+            const look=getComputedStyle(surface.parentElement),rim=(parseFloat(look.getPropertyValue('--glass-rim'))||0)/100;
+            const key=[textureKey,width,height,(box.left-x).toFixed(3),(box.top-y).toFixed(3),iw,ih,options.depth,options.bend,options.dispersion,options.zoom,options.lensBlur,options.squircle,options.saturation,rim].join('|');
+            if(last===key)return true;
+
+            try {
+                if (entry?.key!==textureKey) {
+                    const next=pool.acquire(textureKey,image,css.filter);
+                    pool.release(entry);
+                    entry=next;
+                    if(entry.refs===1) uploads++;
+                    canvas.dataset.textureUploads=String(uploads);
+                }
+                const {tw,th,texture}=entry;
+                gl.bindTexture(gl.TEXTURE_2D,texture);
+                if(stage.width!==width)stage.width=width;
+                if(stage.height!==height)stage.height=height;
+                if(canvas.width!==width)canvas.width=width;
+                if(canvas.height!==height)canvas.height=height;
+                gl.viewport(0,0,width,height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+                const short=Math.min(width,height),depth=options.depth*short/2,radius=short/2;
+                gl.uniform2f(at.size,width,height);gl.uniform1f(at.radius,radius);gl.uniform1f(at.curve,2+2*options.squircle);gl.uniform1f(at.turn,radius);
+                gl.uniform1f(at.depth,depth);gl.uniform1f(at.bend,options.bend*depth);gl.uniform1f(at.split,.2*options.dispersion);gl.uniform1f(at.zoom,options.zoom);
+                gl.uniform2f(at.origin,(box.left-x)*density,(box.top-y)*density);gl.uniform2f(at.span,iw*density,ih*density);
+                gl.uniform1f(at.finest,Math.log2(Math.max(tw/(iw*density),th/(ih*density),1e-3)));
+                gl.uniform1f(at.soft,Math.log2(Math.max(1,2.5*options.lensBlur*density)));
+                gl.uniform1f(at.saturation,options.saturation/100);gl.uniform1f(at.gain,1);
+                gl.uniform3f(at.light,1.5*density,rim,Math.max(1.5*density,.07*short));
+                // NeoUI's independent CSS tint plate sits above this canvas.
+                gl.uniform4f(at.tint,0,0,0,0);gl.uniform1f(at.backed,1);gl.uniform1i(at.count,0);
+
+                gl.drawArrays(gl.TRIANGLES,0,3);
+                output.globalCompositeOperation='copy';
+                output.drawImage(stage,0,0);
+                if(canvas.parentElement!==surface)surface.append(canvas);
+                last=key;
+                canvas.dataset.draws=String(++draws);
+                return true;
+            } catch(error) {
+                surface.dataset.webglFallback=String(error.message);
+                return false;
+            }
+        }
+    };
 }
