@@ -1,11 +1,19 @@
 # NeoUI Glass Lab
 
 An opt-in, demo-scoped Blazor experiment at `/experiments/glass`. Open **Glass
-Lab** from the gallery. The public Site runs the same components through the
-existing WebAssembly host. Main, package sources/references, theme defaults and
+Lab** from the gallery. The last public Site is the earlier v26 experiment. These branch changes run locally on both Server and WebAssembly. Main, package sources/references, theme defaults and
 release configuration are unchanged.
 
 [Roadmap](glass-roadmap.md) · [Live material switching and component architecture](glass-material.md)
+
+## Entry points
+
+- `/experiments/glass` opens Field Notes with the original navigation, artwork, compound lens and optical quality selector.
+- `/experiments/glass/material` opens the four-preset live switcher with real NeoUI buttons.
+- `/experiments/glass/materials` opens the coastal popup playground, journal, theme settings and picture lens.
+- `/experiments/glass/lighting` opens the accepted bar and composer study.
+
+The recovered v26 Site source at `72b5e3f0` records the original local `feat/neoui-glass-poc` at `00ffe0f41cac12da3782e08f427a25bd747025a5`. The development branch was reconstructed on upstream `0f063ee0`. The Site archive retained Razor files, provider, router, docs and renderer assets. It omitted the layout, test suite and the original Git history. The restored layout, gallery entry and focused tests were recreated here.
 
 ## Run and build
 
@@ -81,14 +89,14 @@ manual scrolling is not scrollspy.
 - `update(handle, options)`
 - `cleanup(handle)`
 
-Options include `enhanced`, `depth`, `bend`, `dispersion`, `zoom`, `lensBlur`,
+Options include `enhanced`, `quality`, `depth`, `bend`, `dispersion`, `zoom`, `lensBlur`,
 `squircle`, `saturation` and an optional `statusId`. Inputs are bounded. Tint and
 rim are CSS variables. Static assets ship at
 `/_content/NeoUI.Demo.Shared/glass/`; consumers need no React, npm or bundler.
 The existing gallery uses its usual development tools.
 
 The renderer computes signed edge normals and a normalized quartic/Snell bezel
-profile. Separate greyscale displacement maps for X/Y avoid wide-gamut drift.
+profile. Standard quality and zero dispersion pack X and Y into the red and green channels of a single displacement map. The peak signed pixel offset sets its scale. Cache keys include dimensions, shape, depth, bend and zoom. The encoded map cache is bounded to 40 entries and 2 MiB of estimated string data. In Advanced, separate greyscale displacement maps for X/Y avoid wide-gamut drift.
 Three RGB rays share the same centre zoom, bend by different amounts, and are
 recombined using Glisse's premultiplied-thirds method. Frost and saturation are
 applied after recombination on the SVG fallback.
@@ -104,13 +112,7 @@ Only the pill and inspection lens are rendered, not a page-sized filter.
 Geometric fields are cached until dimensions/depth/corner shape change. Optical
 maps regenerate for bend/zoom/dispersion changes, while tint, blur, saturation and
 rim changes reuse them. The inspection lens moves with its artwork and needs no
-scroll alignment. A WebGL fixed pill follows browser animation frames, reusing
-its texture and skipping GPU draws when relative geometry is unchanged. The
-follower stops in frost/solid mode, while hidden, after GPU failure, and on
-disposal. The native backdrop needs no JavaScript alignment. The fixed SVG
-artwork fallback aligns directly in its passive scroll handler, without an extra
-queued frame. Unchanged SVG image sources and attributes are not rewritten. Resize and
-theme changes coalesce in a browser animation frame. There is no per-frame or scroll-driven .NET interop.
+scroll alignment. A passive scroll listener and source invalidation wake the shared frame queue. Visible fixed surfaces read their geometry before painting. Native SVG backdrops track scrolling in the compositor. Relative picture geometry determines whether the shared stage needs a fresh draw. Static controls do not schedule another frame. No scroll-driven .NET interop is required.
 
 The user subsequently authorized WebGL for picture-optics parity. `picture.js`
 ships Glisse’s original WebGL 2 vertex/fragment shader, pinned to the attribution
@@ -120,14 +122,9 @@ centre zoom, superellipse normals, saturation and directional rim lighting.
 A still texture uploads once per source/theme; moving or retuning the lens only
 updates uniforms and draws its small canvas. Unchanged relative geometry skips
 drawing, so scrolling artwork and inspector together requires no render loop.
-Context loss falls back to SVG. Switching to frost, unmounting or detaching deletes
-the texture/program/shaders, removes the canvas and releases its WebGL context.
-No React or npm runtime is shipped. This adapter covers the demo’s local still
-artwork, not upstream video/canvas sources, layered controls or all React widgets.
+Context loss falls back to SVG. The shared WebGL2 picture stage copies its result to local 2D canvases. Texture ownership is reference counted by source, size and filter. The last lens releases the program, shaders and context. The general compound lens has its own bounded rendering path.
 
-Each mount owns its SVG, resize observation, image-load/media/scroll listeners
-and pending frame. Explicit disposal, idempotent remount and a shared detach
-observer release all of them. The detach observer disconnects when empty.
+Each mount owns its SVG, resize and media observers and a cancellable scheduler task. The last unmount disconnects shared source and document observers. The renderer also cleans up detached elements.
 Blazor awaits pending rendering when disposing its module reference.
 
 ## Accessibility
@@ -154,21 +151,34 @@ are imported.
 
 ## Verification
 
-The focused browser suite is `tests/browser/glass.spec.mjs`. With a demo host
-running, set `NEOUI_GLASS_URL` (default `http://127.0.0.1:3000`) and run:
+From the repository root, install the browser fixtures and run against a local host. Use the WebAssembly project instead of Server to check the second host.
 
 ```sh
-cd tests/browser
-npm ci
-NEOUI_GLASS_BROWSERS=chromium,firefox,webkit node --test glass.spec.mjs
+npm ci --prefix tests/browser
+CHROMIUM=/usr/bin/chromium NEOUI_DEMO_URL=http://127.0.0.1:3000 node --test --test-concurrency=1 tests/browser/glass-lab.spec.mjs tests/browser/materials*.spec.mjs
 ```
 
-Chromium defaults to `/usr/bin/chromium`; set `NEOUI_CHROMIUM_PATH` if needed.
-The checks cover material rendering, all lens controls, map reuse/invalidation,
-geometry, contrast preferences, native navigation, lifecycle and mobile layout.
-Browser QA for each revision is recorded separately; previous prototype results
-must not be interpreted as qualification of this new renderer. Real Safari/iOS,
-Android hardware and low-end performance need their own verification.
+## Repeat the rendering benchmark
+
+Use Linux Chromium with the repository's browser test dependencies and a working tree containing the baseline commit. The script serves only the fixture and local glass assets on loopback. It writes screenshots and raw measurements to the current directory. Set `GLASS_BASE` if you rebased the original snapshot.
+
+```sh
+npm ci --prefix tests/browser
+runner="$PWD/tests/browser/materials-bench.mjs"
+export CHROMIUM=/usr/bin/chromium
+mkdir -p /tmp/neoui-materials
+cd /tmp/neoui-materials
+node "$runner" pool
+node "$runner" probe
+node "$runner"
+```
+
+The fixture uses the original 1200 × 800 viewport at 2× density. Eight 208 × 52 fixed pills cover live text and a scrolling SVG landscape. Each case gets a new browser, warm-up, 1.6 seconds idle, a 480 px gesture at 240 px/s, then the same gesture with Chromium benchmark tracing. Frame rate comes from unique ScrollJankV4 presentation timestamps. CPU seconds per second include the software graphics process. The benchmark rotates order across three rounds and reports medians, including the median of run-level p95 values. It checks that both packed channels contain displacement and the renderer has the expected graph. The synthetic test excludes Blazor and portal costs.
+
+
+## Archived observations
+
+The following observations apply to earlier builds. They are retained for context. The original multi-browser test script was not in the archived source. Repeat qualification on physical hardware before expanding adoption.
 
 ### Published scroll-path verification (2026-12-02)
 

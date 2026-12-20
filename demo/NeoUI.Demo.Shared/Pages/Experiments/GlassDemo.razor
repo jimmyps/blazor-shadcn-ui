@@ -11,7 +11,7 @@
     <header class="glass-header">
         <a href="/" class="glass-brand"><span class="brand-mark" aria-hidden="true">n.</span>NeoUI <span class="glass-label">LAB / 001</span></a>
         <a href="/experiments/glass/material" class="gallery-link">Live material switcher</a>
-        <a href="/components" class="gallery-link">Back to components <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8" stroke="currentColor" stroke-width="1.5" /></svg></a>
+        <a href="/experiments/glass/materials" class="gallery-link">Popup playground <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8" stroke="currentColor" stroke-width="1.5" /></svg></a>
     </header>
     <main>
         <section id="glass-journey" tabindex="-1" class="glass-hero" aria-labelledby="glass-title">
@@ -30,7 +30,7 @@
             <div class="landscape" role="group" aria-label="Original abstract coastal landscape: coral sun, cobalt arch, lime ribbon and fine topographic contours">
                 <div class="art-caption">FIELD NOTES <span>36° 16′ N / 16° 18′ E</span></div>
                 <img data-glass-backdrop src="_content/NeoUI.Demo.Shared/glass/landscape.svg" alt="" />
-                <GlassPill Inspector="true" ResetKey="_resetKey" Enhanced="_enhanced" Tint="CurrentTint" FrostBlur="_frostBlur" LensBlur="@(_lensBlur / 10.0)" Bend="@(_bend / 100.0)" Depth="@(_depth / 100.0)" Dispersion="@(_dispersion / 100.0)" Zoom="@(_zoom / 100.0)" Squircle="@(_squircle / 100.0)" Size="_size" Rim="_rim" Saturation="_saturation" />
+                <GlassPill Inspector="true" ResetKey="_resetKey" Enhanced="_enhanced" Quality="@_quality" Tint="CurrentTint" FrostBlur="_frostBlur" LensBlur="@(_lensBlur / 10.0)" Bend="@(_bend / 100.0)" Depth="@(_depth / 100.0)" Dispersion="@(_dispersion / 100.0)" Zoom="@(_zoom / 100.0)" Squircle="@(_squircle / 100.0)" Size="_size" Rim="_rim" Saturation="_saturation" />
                 <div class="inspection-caption">INSPECTION LENS · DRAG OR USE ARROW KEYS</div>
                 <div class="art-bottom"><span>THE QUIET COAST</span><span>VOL. 01 — A STUDY IN COLOUR</span></div>
             </div>
@@ -48,7 +48,7 @@
                     <p>Text, image, colour.<br />One composition.</p>
                     <span class="compound-detail" aria-hidden="true">✳</span>
                 </div>
-                <GlassPill Inspector="true" Compound="true" ResetKey="_resetKey" Enhanced="_enhanced" Tint="CurrentTint" FrostBlur="_frostBlur" LensBlur="@(_lensBlur / 10.0)" Bend="@(_bend / 100.0)" Depth="@(_depth / 100.0)" Dispersion="@(_dispersion / 100.0)" Zoom="@(_zoom / 100.0)" Squircle="@(_squircle / 100.0)" Size="_size" Rim="_rim" Saturation="_saturation" />
+                <GlassPill Inspector="true" Compound="true" ResetKey="_resetKey" Enhanced="_enhanced" Quality="@_quality" Tint="CurrentTint" FrostBlur="_frostBlur" LensBlur="@(_lensBlur / 10.0)" Bend="@(_bend / 100.0)" Depth="@(_depth / 100.0)" Dispersion="@(_dispersion / 100.0)" Zoom="@(_zoom / 100.0)" Squircle="@(_squircle / 100.0)" Size="_size" Rim="_rim" Saturation="_saturation" />
             </div>
             <p id="glass-compound-status" class="compound-status" role="status" aria-live="polite">CSS frost · compound content unfiltered</p>
             <p class="compound-explanation">Bend, depth, dispersion, optical frost and shape affect this lens. Zoom applies to the artwork. Saturation also affects the WebGL content lens.</p>
@@ -80,6 +80,11 @@
             <div class="settings-heading"><span>MATERIAL EDITOR</span><button @onclick="ResetAppearance">Reset</button></div>
             <div class="settings-mode"><button aria-pressed='@(_enhanced ? "false" : "true")' @onclick="() => _enhanced = false">Use frost</button><button aria-pressed='@(_enhanced ? "true" : "false")' @onclick="() => _enhanced = true">Use enhanced</button></div>
             <p>Compare the inspection lens on the artwork. Optical settings also affect the navigation; its fallback samples the artwork.</p>
+            <label for="glass-quality">Optical quality</label>
+            <select id="glass-quality" @bind="_quality">
+                <option value="advanced">Advanced</option>
+                <option value="standard">Standard</option>
+            </select>
             <label for="glass-tint">Tint opacity <output for="glass-tint">@CurrentTint%</output></label>
             <input id="glass-tint" type="range" min="@(_enhanced ? 0 : 60)" max="95" step="1" @bind="CurrentTint" @bind:event="oninput" />
             <label for="glass-frost-blur">Frost blur <output for="glass-frost-blur">@_frostBlur px</output></label>
@@ -110,12 +115,13 @@
         </div>
     </details>
     <div class="glass-dock">
-        <GlassPill Items="_items" @bind-ActiveId="_active" Enhanced="_enhanced" Tint="CurrentTint" FrostBlur="_frostBlur" LensBlur="@(_lensBlur / 10.0)" Bend="@(_bend / 100.0)" Depth="@(_depth / 100.0)" Dispersion="@(_dispersion / 100.0)" Zoom="@(_zoom / 100.0)" Squircle="@(_squircle / 100.0)" Size="_size" Rim="_rim" Saturation="_saturation" />
+        <GlassPill Items="_items" @bind-ActiveId="_active" Enhanced="_enhanced" Quality="@_quality" Tint="CurrentTint" FrostBlur="_frostBlur" LensBlur="@(_lensBlur / 10.0)" Bend="@(_bend / 100.0)" Depth="@(_depth / 100.0)" Dispersion="@(_dispersion / 100.0)" Zoom="@(_zoom / 100.0)" Squircle="@(_squircle / 100.0)" Size="_size" Rim="_rim" Saturation="_saturation" />
         <div class="dock-caption"><span id="glass-effective-status" role="status" aria-live="polite"></span></div>
     </div>
 </div>
 
 @code {
+    private string _quality = "advanced";
     private bool _dark, _enhanced;
     private int _tint = 72, _clearTint = 12, _frostBlur = 14, _lensBlur = 0, _bend = 170, _rim = 80, _saturation = 120;
     private int _size = 150, _depth = 55, _dispersion = 140, _zoom = 129, _squircle, _resetKey;
@@ -124,6 +130,7 @@
     [CascadingParameter] public LabMaterialProvider Provider { get; set; } = default!;
     private void ResetAppearance()
     {
+        _quality = "advanced";
         Provider.SetLighting(new());
         (_tint, _clearTint, _frostBlur, _lensBlur, _bend, _rim, _saturation) = (72, 12, 14, 0, 170, 80, 120);
         (_size, _depth, _dispersion, _zoom, _squircle) = (150, 55, 140, 129, 0);

@@ -1,27 +1,20 @@
-@page "/experiments/glass"
 @page "/experiments/glass/materials"
-@page "/experiments/glass/lighting"
-@inject NavigationManager Navigation
-@layout MaterialLabLayout
+@using NeoUI.Demo.Shared.Common.Glass
+@layout GlassLayout
 @implements IAsyncDisposable
+@inject NavigationManager Navigation
 @inject IJSRuntime JS
 
 <PageTitle>Materials · NeoUI Lab</PageTitle>
 <HeadContent>
     <link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/glass.css" />
-    <link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/lighting.css" />
     <link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/playground.css" />
 </HeadContent>
 <div @ref="Root" class="glass-demo material-lab" data-preset="@Preset" data-palette="@(Dark ? "dark" : "light")"
-     data-neo-lit="@(Lighting ? "true" : "false")" style="@Variables">
+     data-neo-lit="@Light.EnabledAttribute" style="@Variables">
     <header class="lab-top">
-        <a href="/" class="lab-brand"><LucideIcon Name="layers" Size="22" /> NeoUI <span>/ Materials</span></a>
-        <div class="lab-presets" role="group" aria-label="Material preset">
-            @foreach (var choice in Presets)
-            {
-                <button aria-pressed="@(Preset == choice ? "true" : "false")" @onclick="() => Choose(choice)">@choice</button>
-            }
-        </div>
+        <a href="/experiments/glass" class="lab-brand"><LucideIcon Name="layers" Size="22" /> NeoUI <span>/ Materials</span></a>
+        <LabMaterialSwitcher Class="lab-presets" />
         <button class="lab-palette" aria-label="Dark mode" aria-pressed="@(Dark ? "true":"false")" @onclick="() => Dark = !Dark">
             <LucideIcon Name="@(Dark ? "sun" : "moon")" Size="17" /> @(Dark ? "Light" : "Dark")
         </button>
@@ -66,15 +59,7 @@
                         @Slider("Squircle", Squircle, 0, 100, "%", value => Squircle=value)
                     </details>
                 }
-                <label class="lab-check">Lighting enabled <input type="checkbox" @bind="Lighting" /></label>
-                @if (Lighting)
-                {
-                    @Slider("Direction", Direction, 0, 359, "°", value => Direction=value)
-                    @Slider("Intensity", Intensity, 0, 100, "%", value => Intensity=value)
-                    @Slider("Bevel", Bevel, 0, 20, " px", value => Bevel=value)
-                    @Slider("Shadow depth", DepthPx, 0, 24, " px", value => DepthPx=value)
-                    @Slider("Shadow offset", Offset, 0, 24, " px", value => Offset=value)
-                }
+                <LabLightingControls />
             </aside>
         </section>
         <section class="lab-studies">
@@ -106,7 +91,7 @@
             <span class="neo-glass-active" aria-hidden="true"></span>
             @foreach (var item in Sections)
             {
-                <a href="@("#"+item.Id)" aria-current="@(Current==item.Id?"location":null)" @onclick="() => Current=item.Id">
+                <a href="@($"/experiments/glass/materials#{item.Id}")" aria-current="@(Current==item.Id?"location":null)" @onclick="() => Current=item.Id">
                     <span class="neo-glass-icon"><LucideIcon Name="@item.Icon" Size="18" /></span><span class="neo-glass-label">@item.Text</span>
                 </a>
             }
@@ -117,11 +102,14 @@
 @code {
     private readonly (string Id, string Text, string Icon)[] Sections = [
         ("journey","Journey","house"),("places","Places","compass"),("notes","Notes","square-check"),("about","About","circle-user")];
-    private string Current="journey", Note="", Quality="auto", Preset="Liquid";
-    private bool Lighting, Dark;
-    private static readonly string[] Presets = ["Classic", "Sculpted", "Frosted", "Liquid"];
-    private int Tint, Frost, Bend, Depth, Zoom, Dispersion, Rim, Saturation, Squircle;
-    private int Direction, Intensity, Bevel, DepthPx, Offset;
+    [CascadingParameter] public LabPreset Choice { get; set; }
+    [CascadingParameter] public LabLighting Light { get; set; } = new();
+    [CascadingParameter] public LabMaterialProvider Provider { get; set; } = default!;
+    private string Preset => Choice.ToString();
+    private LabPreset? Applied;
+    private string Current="journey", Note="", Quality="auto";
+    private bool Dark;
+    private int Tint, Frost, Bend=170, Depth=55, Zoom=129, Dispersion=140, Rim=75, Saturation=120, Squircle;
     private string Description => Preset switch
     {
         "Classic" => "Opaque surfaces with crisp borders. Turn on lighting to shape the edges.",
@@ -134,34 +122,45 @@
 
     protected override void OnInitialized()
     {
-        Reset();
-        Choose(Navigation.ToAbsoluteUri(Navigation.Uri).AbsolutePath.EndsWith("/lighting") ? "Sculpted" : "Liquid");
+        SetSection(Navigation.Uri);
+        Navigation.LocationChanged += SectionChanged;
     }
 
-    private void Choose(string choice)
+    private void SectionChanged(object? sender, LocationChangedEventArgs args)
     {
-        Preset = choice;
-        Lighting = choice=="Sculpted";
-        Tint = choice=="Frosted" ? 76 : 55;
-        Frost = choice=="Frosted" ? 12 : 0;
+        if (!new Uri(args.Location).AbsolutePath.EndsWith("/experiments/glass/materials")) return;
+        SetSection(args.Location);
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void SetSection(string location)
+    {
+        var id = new Uri(location).Fragment.TrimStart('#');
+        Current = Sections.Any(item => item.Id == id) ? id : "journey";
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (Applied == Choice) return;
+        ApplyPreset();
+    }
+
+    private void ApplyPreset()
+    {
+        Applied = Choice;
+        Tint = Choice == LabPreset.Frosted ? 76 : 55;
+        Frost = Choice == LabPreset.Frosted ? 12 : 0;
     }
 
     private void Reset()
     {
         Quality="auto";
         (Bend, Depth, Zoom, Dispersion, Rim, Saturation, Squircle) = (170,55,129,140,75,120,0);
-        (Direction, Intensity, Bevel, DepthPx, Offset) = (315,82,6,6,4);
-        Choose(Preset);
+        Provider.SetLighting(new LabLighting(Enabled: Choice==LabPreset.Sculpted));
+        ApplyPreset();
     }
 
-    private string Variables
-    {
-        get
-        {
-            var angle=Direction*Math.PI/180;
-            return FormattableString.Invariant($"--neo-angle:{Direction}deg;--neo-power:{Intensity/100d};--neo-away-x:{-Math.Sin(angle)};--neo-away-y:{Math.Cos(angle)};--neo-depth:{DepthPx}px;--neo-offset:{Offset}px;--neo-bevel:{Bevel}px;--lab-tint:{Tint}%;--glass-frost-blur:{Frost}px;--glass-rim:{Rim}%;");
-        }
-    }
+    private string Variables => Light.CssVariables + $"--lab-tint:{Tint}%;--glass-frost-blur:{Frost}px;--glass-rim:{Rim}%;";
 
     private RenderFragment Slider(string label, int value, int min, int max, string unit, Action<int> change) =>
         @<label class="lab-range">
@@ -175,16 +174,25 @@
     private IJSObjectReference? Module, Lab;
     private string? LastApplied;
     private bool Disposed;
+    private Task Initialization = Task.CompletedTask;
+
+    private async Task InitializeAsync()
+    {
+        try
+        {
+            Module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/glass/playground.js");
+            if (!Disposed) Lab = await Module.InvokeAsync<IJSObjectReference>("start", Root);
+        }
+        catch (JSException) { /* Keep the CSS fallback and native control semantics. */ }
+        catch (TaskCanceledException) { }
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
-        {
-            Module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/glass/playground.js");
-            if (Disposed) { await Module.DisposeAsync(); return; }
-            Lab = await Module.InvokeAsync<IJSObjectReference>("start", Root);
-        }
-        var key = $"{Current}-{Preset}-{Quality}-{Dark}-{Lighting}-{Variables}-{Bend}-{Depth}-{Zoom}-{Dispersion}-{Saturation}-{Squircle}";
+        if (firstRender) Initialization = InitializeAsync();
+        await Initialization;
+        if (Disposed) return;
+        var key = $"{Current}-{Preset}-{Quality}-{Dark}-{Light.Enabled}-{Variables}-{Bend}-{Depth}-{Zoom}-{Dispersion}-{Saturation}-{Squircle}";
         if (Lab is null || key==LastApplied) return;
         LastApplied = key;
         await Lab.InvokeVoidAsync("apply", new
@@ -196,7 +204,9 @@
 
     public async ValueTask DisposeAsync()
     {
+        Navigation.LocationChanged -= SectionChanged;
         Disposed = true;
+        await Initialization;
         try
         {
             if (Lab is not null)

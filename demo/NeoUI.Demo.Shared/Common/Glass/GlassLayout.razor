@@ -1,0 +1,17 @@
+@namespace NeoUI.Demo.Shared.Common.Glass
+@inherits LayoutComponentBase
+
+<HeadContent>
+    <link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/lighting.css" />
+</HeadContent>
+<AppProvider>
+    <div class="lab-lighting-context" data-neo-lit="@Lighting.EnabledAttribute" style="@Lighting.CssVariables">
+        <RenderStateProvider>@Body</RenderStateProvider>
+        <ContainerPortalHost />
+        <OverlayPortalHost />
+    </div>
+</AppProvider>
+
+@code {
+    [CascadingParameter] public LabLighting Lighting { get; set; } = new();
+}

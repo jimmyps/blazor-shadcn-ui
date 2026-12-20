@@ -4,13 +4,13 @@
 
 @if (Inspector)
 {
-    <div @ref="_element" class="neo-glass-inspector" role="img" tabindex="0" aria-label="@(Compound ? "Compound content lens. Drag over the text and image or use arrow keys; Shift moves further." : "Inspection lens. Drag over the artwork or use the arrow keys; Shift moves further.")" data-glass-mode="frost" style="@MaterialStyle">
+    <div @ref="_element" class="neo-glass-inspector" role="img" tabindex="0" aria-label="@(Compound ? "Compound content lens. Drag over the text and image or use arrow keys; Shift moves further." : "Inspection lens. Drag over the artwork or use the arrow keys; Shift moves further.")" data-glass-mode="frost" data-neo-lit="@Lighting?.EnabledAttribute" style="@MaterialStyle">
         <span class="neo-glass-surface" aria-hidden="true"></span>
     </div>
 }
 else
 {
-    <nav @ref="_element" class="neo-glass-pill" aria-label="Field Notes" aria-describedby="glass-effective-status" data-glass-mode="frost" style="@MaterialStyle">
+    <nav @ref="_element" class="neo-glass-pill" aria-label="Field Notes" aria-describedby="glass-effective-status" data-glass-mode="frost" data-neo-lit="@Lighting?.EnabledAttribute" style="@MaterialStyle">
         <span class="neo-glass-surface" aria-hidden="true"></span>
         <span class="neo-glass-active" aria-hidden="true"></span>
         @foreach (var item in Items)
@@ -43,9 +43,11 @@ else
 @code {
     // Links, activation, and state belong to Blazor. The browser module only paints.
     public sealed record Item(string Id, string Label, string Icon);
-    [Parameter, EditorRequired] public IReadOnlyList<Item> Items { get; set; } = [];
+    [Parameter] public IReadOnlyList<Item> Items { get; set; } = [];
     [Parameter] public string ActiveId { get; set; } = "journey";
     [Parameter] public EventCallback<string> ActiveIdChanged { get; set; }
+    [Parameter] public LabLighting? Lighting { get; set; }
+    [Parameter] public string Quality { get; set; } = "advanced";
     [Parameter] public bool Enhanced { get; set; }
     [Parameter] public string HrefPrefix { get; set; } = "/experiments/glass";
     [Parameter] public int Tint { get; set; } = 72;
@@ -62,8 +64,8 @@ else
     [Parameter] public int ResetKey { get; set; }
     [Parameter] public int Rim { get; set; } = 60;
     [Parameter] public int Saturation { get; set; } = 120;
-    private string MaterialStyle => $"--glass-tint:{Tint}%;--glass-frost-blur:{FrostBlur}px;--glass-rim:{Rim}%;--glass-saturation:{Saturation}%;" + (Inspector ? $"width:{Size}px;height:{Size}px;" : "");
-    private object Appearance => new { enhanced = Enhanced, lensBlur = LensBlur, bend = Bend, depth = Depth, dispersion = Dispersion, zoom = Zoom, squircle = Squircle, saturation = Saturation, inspector = Inspector, compound = Compound, resetKey = ResetKey, statusId = Inspector ? (Compound ? "glass-compound-status" : "glass-inspector-status") : "glass-effective-status" };
+    private string MaterialStyle => Lighting?.CssVariables + $"--glass-tint:{Tint}%;--glass-frost-blur:{FrostBlur}px;--glass-rim:{Rim}%;--glass-saturation:{Saturation}%;" + (Inspector ? $"width:{Size}px;height:{Size}px;" : "");
+    private object Appearance => new { enhanced = Enhanced, quality = Quality, lensBlur = LensBlur, bend = Bend, depth = Depth, dispersion = Dispersion, zoom = Zoom, squircle = Squircle, saturation = Saturation, inspector = Inspector, compound = Compound, resetKey = ResetKey, statusId = Inspector ? (Compound ? "glass-compound-status" : "glass-inspector-status") : "glass-effective-status" };
     private ElementReference _element;
     private IJSObjectReference? _module;
     private int? _handle;

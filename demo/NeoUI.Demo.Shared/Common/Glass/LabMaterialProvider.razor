@@ -1,15 +1,31 @@
 @namespace NeoUI.Demo.Shared.Common.Glass
+@inject NavigationManager Navigation
 
 <CascadingValue Value="this" IsFixed="true">
-    <CascadingValue Value="_material">
-        <CascadingValue Value="_lighting">@ChildContent</CascadingValue>
+    <CascadingValue Value="_preset">
+        <CascadingValue Value="Material">
+            <CascadingValue Value="_lighting">@ChildContent</CascadingValue>
+        </CascadingValue>
     </CascadingValue>
 </CascadingValue>
 
 @code {
     [Parameter] public RenderFragment? ChildContent { get; set; }
-    private LabMaterial _material;
+    private LabPreset _preset;
     private LabLighting _lighting = new();
+    private LabMaterial Material => _preset switch
+    {
+        LabPreset.Frosted => LabMaterial.Frost,
+        LabPreset.Liquid => LabMaterial.Glass,
+        _ => LabMaterial.Standard
+    };
+
+    protected override void OnInitialized()
+    {
+        // A direct visit to the comparison starts on the optics under test.
+        if (new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/').EndsWith("/experiments/glass/materials"))
+            _preset = LabPreset.Liquid;
+    }
 
     public void SetLighting(LabLighting lighting)
     {
@@ -18,10 +34,17 @@
         StateHasChanged();
     }
 
-    public void SetMaterial(LabMaterial material)
+    public void SetPreset(LabPreset preset)
     {
-        if (_material == material) return;
-        _material = material;
+        _preset = preset;
+        _lighting = _lighting with { Enabled = preset == LabPreset.Sculpted };
         StateHasChanged();
     }
+
+    public void SetMaterial(LabMaterial material) => SetPreset(material switch
+    {
+        LabMaterial.Frost => LabPreset.Frosted,
+        LabMaterial.Glass => LabPreset.Liquid,
+        _ => LabPreset.Classic
+    });
 }

@@ -108,3 +108,17 @@
     .material-lab .material-trigger,.material-lab .neo-glass-pill a,.material-lab .lab-composer textarea { color:CanvasText; }
     .material-lab .neo-glass-pill a[aria-current] { outline:2px solid CanvasText; }
 }
+.lab-adjust .light-controls { border-top:1px solid var(--line);margin-top:16px;padding:12px 0 0; }
+.lab-adjust .light-heading { border:0;flex-wrap:wrap;padding:0; }
+.lab-adjust .light-heading h2 { display:none; }
+.lab-adjust .light-heading label { margin:0; }
+.lab-adjust .light-controls:has(fieldset:disabled) :is(fieldset,.light-reset) { display:none; }
+.lab-adjust .light-controls fieldset { min-width:0; }
+.lab-adjust .light-controls fieldset label { margin:6px 0; }
+.lab-adjust .light-controls input[type=range] { display:block;height:20px; }
+.lab-work { align-items:start; }
+.lab-work .lab-scene { position:sticky;top:18px; }
+@media(max-width:960px) { .lab-work .lab-scene { position:relative;top:auto; } }
+/* Closed, force-mounted portals retain their last desktop coordinates.
+   Keep their boxes measurable without extending a narrower document. */
+[inert]:has(> .material-popup[data-state=closed]) { left:0!important;top:0!important; }

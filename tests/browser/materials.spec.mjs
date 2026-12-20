@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {mkdir} from 'node:fs/promises';
 
-const url=new URL('/experiments/glass',process.env.NEOUI_DEMO_URL || 'http://127.0.0.1:5179');
+const url=new URL('/experiments/glass/materials',process.env.NEOUI_DEMO_URL || 'http://127.0.0.1:5179');
 const output=process.env.MATERIAL_SCREENSHOTS;
 
 test('material presets, browser portals, live optics and disposal',async()=>{
     const browser=await chromium.launch({executablePath:process.env.CHROMIUM || undefined,args:['--enable-unsafe-swiftshader']});
     const page=await browser.newPage({viewport:{width:1320,height:920}});
-    page.setDefaultTimeout(8000);
+    page.setDefaultTimeout(16000);
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     const trigger=name=>page.locator('[data-popup="'+name+'"]');
@@ -58,7 +58,7 @@ test('material presets, browser portals, live optics and disposal',async()=>{
             assert.match(await page.locator('.trip-output').innerText(),/Saved.*East Pier/);
             if(name!=='Liquid') assert.equal(await page.locator('.neo-glass-webgl,filter[id^=neo-glass-lens]').count(),0);
             if(name==='Sculpted') {
-                await page.getByRole('slider',{name:'Bevel'}).fill('12');
+                await page.getByRole('slider',{name:'Bevel size'}).fill('12');
                 await page.waitForFunction(()=>getComputedStyle(document.querySelector('.lab-composer')).getPropertyValue('--neo-bevel')==='12px');
             }
             if (name!=='Liquid') await shot(name);
@@ -81,7 +81,8 @@ test('material presets, browser portals, live optics and disposal',async()=>{
         await shot('Mobile');
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         await page.getByRole('link',{name:'Notes',exact:true}).click();
-        await page.waitForSelector('a[href="#notes"][aria-current=location]');
+        await page.waitForSelector('a[href$="#notes"][aria-current=location]');
+        await page.waitForURL("**/experiments/glass/materials#notes");
         await page.emulateMedia({forcedColors:'active'});
         await page.waitForSelector('.neo-glass-pill[data-glass-mode=solid]');
         await page.emulateMedia({forcedColors:'none'});

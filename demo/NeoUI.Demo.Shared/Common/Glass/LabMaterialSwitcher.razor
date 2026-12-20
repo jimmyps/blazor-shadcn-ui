@@ -1,14 +1,15 @@
 @namespace NeoUI.Demo.Shared.Common.Glass
 
-<div class="glass-mode-group" role="group" aria-label="App material">
-    @foreach (var choice in Enum.GetValues<LabMaterial>())
+<div class="@Class" role="group" aria-label="App material">
+    @foreach (var choice in Enum.GetValues<LabPreset>())
     {
         <button type="button" aria-pressed="@(Current == choice ? "true" : "false")"
-                @onclick="() => Provider.SetMaterial(choice)">@choice</button>
+                @onclick="() => Provider.SetPreset(choice)">@choice</button>
     }
 </div>
 
 @code {
-    [CascadingParameter] public LabMaterial Current { get; set; }
+    [Parameter] public string Class { get; set; } = "glass-mode-group";
+    [CascadingParameter] public LabPreset Current { get; set; }
     [CascadingParameter] public LabMaterialProvider Provider { get; set; } = default!;
 }

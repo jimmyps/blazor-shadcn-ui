@@ -274,3 +274,22 @@
 .glass-demo .light-controls { --accent:var(--ink); }
 .glass-demo .light-heading h2 { margin:0;line-height:1.35;font-family:inherit;font-size:16px;font-weight:600;letter-spacing:normal; }
 .glass-demo .light-dial { background:var(--paper); }
+
+/* The base button stays mounted. A lit solid face reuses the same bevel
+   variables as the original directional lighting study. */
+.lab-material-page .lab-material-art { margin-top:20px; }
+.lab-material-page .lab-material-button[data-material=Standard] {
+    background-color:var(--paper);color:var(--ink);background-image:var(--neo-wash,none);
+    box-shadow:var(--neo-edge-shadow,none),var(--neo-cast-shadow,0 0 transparent);
+}
+.lab-material-button[data-material=Standard]:active { filter:brightness(.94); }
+.glass-header { gap:14px;flex-wrap:wrap; }
+.glass-settings select { width:100%;padding:7px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px; }
+@media(max-width:600px) {
+    .lab-material-page .glass-mode-group { width:100%; }
+    .lab-material-page .glass-mode-group button { flex:1;padding:10px 2px; }
+    .glass-header .glass-brand { width:100%; }
+}
+@media(forced-colors:active),(prefers-contrast:more),(prefers-reduced-transparency:reduce) {
+    .lab-material-page .lab-material-button[data-material=Standard] { background:Canvas;color:CanvasText;border:1px solid CanvasText;box-shadow:none; }
+}

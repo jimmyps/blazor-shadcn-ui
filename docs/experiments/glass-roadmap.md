@@ -2,7 +2,43 @@
 
 **Next milestone — qualify the floating pill on a physical iPhone.** The WebKit renderer is the newest part of the experiment. Automated checks show that the pill and inspection lens can share one HTML texture and reuse it during movement. A user can still see a late reflection or a dropped frame even when those checks pass.
 
-This plan starts from Glass Lab version 19, source commit `e8f3d3a3`. It proposes milestones in dependency order. Package and release decisions belong after the experiment. [Live Glass Lab](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/glass) · [Implementation and run instructions](glass.md)
+This plan extends the recovered v26 Blazor experiment. The P0 and P1 changes run locally on the feature branch. Package and release decisions belong after the experiment. [Archived public demo (v26)](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/glass) · [Implementation and run instructions](glass.md)
+
+## P0 · Implemented and measured
+
+1. Coalesce demand-driven updates. Remove stationary per-surface polling without losing the first scroll update or the final position.
+2. Add a reusable single displacement map with a scale derived from actual offsets. Preserve the RGB path for high quality.
+3. Gate P1 on a fresh repeat of the original eight-surface Chromium test. Look for zero stationary callbacks, better p95 presentation gaps and improved scrolling over the advanced path. Inspect the optical difference.
+
+## P1 · Implemented in the demo
+
+1. Pool WebGL2 picture contexts, shader and textures. Count contexts and uploads across eight lenses. Test final release and remount.
+2. Share one popup transition across real NeoUI Select, Dropdown Menu and Popover. Verify cancellation, keyboard selection and focus restoration with motion enabled and reduced.
+3. Bring Classic, Sculpted, Frosted and Liquid to the live demo switcher. Keep the same artwork, selections and editable content when switching. Include light and dark and independent lighting adjustment.
+
+## P2 · Before widening adoption
+
+- Measure on integrated graphics, mobile Safari and physical 60/120 Hz displays. Compare energy, frame age and video memory. Profile copy overhead against the direct canvas.
+- Exercise press-drag-release, nested overlays, edge flipping, screen readers and touch. Add hardware-specific visual regression baselines.
+- Extend to segmented controls, tabs, switches and sliders, then floating toolbars, sheets and dialogs. Validate dense screens before any package proposal.
+
+## P0 measurements
+
+Linux Chromium 156 with ANGLE SwiftShader, 4 CPU cores and a virtual display near 60 Hz. These are medians from nine runs of the [eight-pill comparison](glass.md#repeat-the-rendering-benchmark). The baseline uses the archived v26 browser assets. The restored Blazor pages are tested separately because this fixture isolates renderer cost.
+
+| Renderer | Scroll FPS | p95 gap (ms) | Idle callbacks/s | Scroll CPU cores |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline | 18.64 | 76.18 | 484.14 | 1.14 |
+| Advanced | 19.63 | 67.44 | 0.00 | 1.16 |
+| Standard | 56.28 | 23.73 | 0.00 | 0.84 |
+
+The updated Advanced sample was byte-identical to the original still. Standard removes color separation and changes two-axis quantization. At CSS resolution, 4.11% of pixels inside the eight pills differed from the original by over 16 levels in at least one 8-bit channel. This single backdrop cannot establish optical equivalence. These figures do not measure device energy, hardware frame rates or picture-lens latency.
+
+## P1 evidence and remaining questions
+
+Eight lenses on a common picture used one WebGL2 context and one texture upload. All eight redrew after a scroll with no additional upload. One remaining lens kept drawing after seven detached. After the final release, a remount created a new context and uploaded the picture once. This tests sharing and lifetime. It does not establish that copying a shared canvas beats direct rendering on every GPU. Profile this before recommending it for a single high-refresh lens.
+
+The Chromium suite passed on both Blazor Server and WebAssembly. It checks the original routes, preset changes without losing state, interrupted popup motion, focus restoration, mobile width and cleanup. The three popup controls are early prototypes from later waves. They exercise the interaction contract ahead of a package decision. They do not replace the following device qualification, nested controls, accessibility and rollout milestones.
 
 ## 1. Qualify scrolling and touch on real devices
 
@@ -16,7 +52,7 @@ Start with Safari on a physical iPhone and Chrome on Android. Run the same seque
 
 ## 2. Extract one opt-in material contract inside the demo
 
-Start with the real Button live-switch proof and its app-wide material cascade. Exercise Standard → Frost → Glass → Standard, including a switch during module loading. Then make the pill and inspector consume the same small Blazor-facing API for material, appearance and an optional marked backdrop. Keep activation, selected value and keyboard behavior in their NeoUI controls. Keep renderer selection, motion, source caching and disposal in the browser module. Retain CSS frost as the baseline and the existing accessibility preferences.
+Start with the real Button live-switch proof and its app-wide material cascade. Exercise Classic → Sculpted → Frosted → Liquid → Classic, including a switch during module loading. Then make the pill and inspector consume the same small Blazor-facing API for material, appearance and an optional marked backdrop. Keep activation, selected value and keyboard behavior in their NeoUI controls. Keep renderer selection, motion, source caching and disposal in the browser module. Retain CSS frost as the baseline and the existing accessibility preferences.
 
 The proposed integration puts the material default in ThemeService and cascades it through AppProvider. Local overrides are optional. [Architecture and working proof](glass-material.md)
 

@@ -4,7 +4,7 @@ The proposed NeoUI API gives an application one material preference alongside it
 
 ## Consumer contract
 
-The proposed default is `Standard`. The built-in theme switcher would expose `Standard`, `Frost`, and `Glass`. A supported component would default to `Inherit`. Resolve an explicit component choice first, then the nearest optional material scope, then the application default. Accessibility preferences determine what can actually be drawn. An application can set a different material around a toolbar or directly on a control. The app-wide workflow needs only the ordinary provider.
+The proposed default is `Standard`. The switcher presents four presets using three underlying material values, `Standard`, `Frost`, and `Glass`. Sculpted pairs Standard with directional lighting. A supported component would default to `Inherit`. Resolve an explicit component choice first, then the nearest optional material scope, then the application default. Accessibility preferences determine what can actually be drawn. An application can set a different material around a toolbar or directly on a control. The app-wide workflow needs only the ordinary provider.
 
 In the proposed library integration, `ThemeService` owns the selected default and raises its existing theme-change notification. `AppProvider` cascades the material separately from `StyleVariant`. `ThemeSwitcher` writes to the service. Preserve user preference according to the same startup and persistence rules as the other theme choices. Portal hosts must carry the same resolved material as their triggering subtree.
 
@@ -22,19 +22,55 @@ Use the existing component class merge for layout, radius and the caller's class
 
 Keep the interactive element mounted across switches. A change away from Glass disposes its face, stops observers and frame work, and releases its renderer handle. If a pending import completes after disposal it must skip mounting. If the mount itself was already in flight, clean up its returned handle. Keep optical measurements and animation browser-local. Consumers should need no script tag, initialization call, React dependency or npm setup.
 
+## Presets and overrides
+
+| Preset | Base | Directional lighting | Typical use |
+| --- | --- | --- | --- |
+| Classic | Standard (solid) | Off | Conventional controls |
+| Sculpted | Standard (solid) | On | Composer and floating toolbars |
+| Frosted | Frost | Off | Dense lists and small controls |
+| Liquid | Glass | Off by default | Floating navigation and controls |
+
+Lighting is an independent CSS layer. The accepted 3D experiment combines an opaque face, directional edge highlights and an offset shadow. Angle, intensity, bevel, depth and offset also apply to frost and transparent glass. Light and dark palettes supply color. Tint and blur are material parameters. Illuminated Frost and tinted or clear glass are combinations of those settings.
+
+Resolve a preset once on the demo root. Use inherited CSS properties for presentation and copy them to portal surfaces outside the root. Keep control instances, values and keyboard focus through a live switch. A local override may change lighting without changing the base material. The renderer owns only decorative layers. Standard and Frost need no optics. For reduced transparency or increased contrast, prefer an opaque face. Preserve visible focus, and disable spring and popup travel for reduced motion.
+
+## Rendering contract
+
+Blazor owns values, navigation, selection, and event callbacks. NeoUI's existing triggers, lists and portals own focus, positioning and dismissal. The browser owns optics and motion. Mount, update and clean up explicitly and release detached nodes if a circuit goes away. Keep frame work local. Consumers need neither React nor npm.
+
+- Standard uses one XY map for a live SVG backdrop on supporting browsers. Advanced splits color channels for dispersion. Auto should favor the cheaper path for dense controls and reserve richer optics for prominent surfaces. Keep the requested quality independent from capability and accessibility fallbacks.
+- A marked still image can use a WebGL2 lens. Mark only regions where the picture represents the actual backdrop. The browser SVG path sees live text. A bounded content lens can sample explicit compound content. CSS frost remains the fallback.
+- Share frame scheduling, geometry work and picture resources. A screen with static glass should sleep. Wake for input, geometry, scene and visibility changes. Avoid unbounded caches and release resources on the last user.
+- Press, hover, sliding selection and trigger-to-popup motion are behavior. They can be tuned independently of material. Portal motion must follow the final positioned rectangle, leave content interactive and release any decorative exit layer promptly.
+
+## Shared implementation
+
+The provider in `Routes.razor` lives above the router. Its `SetPreset` updates a cascading `LabPreset`, the resolved `LabMaterial` and the lighting enable flag together. Solid is named `LabMaterial.Standard` in the original API. The separate Standard *quality* refers to the packed optical path and only matters for Glass. Switching presets preserves the numeric lighting settings. A component can override its lighting or material directly. The directional study uses a local record.
+
+The shared `LabMaterialSwitcher` is used by both button and popup pages. A direct load of the comparison starts on Liquid. Other direct entries start on Classic. Client-side navigation preserves the choice until a full reload. The original optics page still compares its own Frost and Enhanced settings, and shares the provider’s lighting. The editor and selection stay mounted during a preset switch. No service or preference changes are made in the packages.
+
+### Popup playground
+
+`/experiments/glass/materials` uses NeoUI Select, DropdownMenu and Popover in browser interaction mode. The trigger, focus, dismissal, keyboard events and semantic DOM belong to the existing primitives. The shared transition waits for the positioned popup and interpolates a decorative, inaccessible shell between trigger and panel bounds. If interrupted it takes the current shell bounds as its new starting point. The real list stays mounted in its own portal. Closing never depends on a Blazor timer. Reduced motion and forced colors skip the flight. Classic uses the ordinary stationary surface.
+
+The live controls and pill can refract. The menu body and moving shell use CSS tint and blur for readable rows. Directional lighting is copied into the portal. The proof does not implement a WebGL liquid bridge between shapes. The three transition examples share one recipe. The picture inspector and the live HTML lens remain separate renderer cases.
+
+The demo imports local Floating UI 1.8.0 browser modules from the existing browser-test lockfile via the positioning service’s preloaded global hook. A previously supplied implementation wins. The vendor directory contains the MIT license and `core` and `dom` browser builds with the core import redirected to a sibling file. The renderer itself remains independent of Floating UI.
+
 ## Current branch proof
 
-Open **Live material switcher** in Glass Lab, or visit `/experiments/glass/material` in the Server or WebAssembly demo. The three choices set a demo-wide cascading value owned above the router. The button adapter renders the real NeoUI `Button` once and changes its decorative face. The **Cycle material** action calls the same setter from the focused button, so pressing Space repeatedly exercises the entire sequence without moving focus to the switcher. A deliberate click on the switcher follows ordinary browser focus behavior.
+Open **Live material switcher** in Glass Lab, or visit `/experiments/glass/material` in the Server or WebAssembly demo. The four presets set a demo-wide cascading value owned above the router. The button adapter renders the real NeoUI `Button` once and changes its decorative face. The **Cycle material** action calls the same setter from the focused button, so pressing Space repeatedly exercises the entire sequence without moving focus to the switcher. A deliberate click on the switcher follows ordinary browser focus behavior.
 
 **Record visit** keeps the current material while counting native activations. In Glass mode, hover adds a quiet highlight. A primary press lights the contact point and grows the decorative face slightly, with more travel for touch. Space and Enter light the center. Release springs back to the resting size. The button, label and focus outline keep their bounds, and the press controller never invokes .NET or changes the optical maps. Disabled controls skip the feedback. Reduced motion retains light without growth, and reduced transparency or increased contrast uses a solid face.
 
 Interaction references include [Apple’s interactive Liquid Glass](https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views) and [Glisse’s press behavior](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/src/internal/press.ts).
 
-The demo remembers the choice across client-side route changes during the session. A full reload starts at Standard. The existing Glass Lab optics comparison has its own controls. The API on `ThemeService`, the packaged switcher, local scope and persistence described above are proposals for the library integration. [Roadmap](glass-roadmap.md)
+The button demo starts at Classic on a fresh load. The existing Glass Lab optics comparison has its own controls. The API on `ThemeService`, the packaged switcher, local scope and persistence described above are proposals for the library integration. [Roadmap](glass-roadmap.md)
 
 ### Optional directional lighting
 
-The POC's **Lighting enabled** control is available under **Glass settings** on `/experiments/glass` and below the button preview on `/experiments/glass/material`. Both pages inherit the same session setting from the demo provider. Lighting starts off. When enabled, CSS adds a directional highlight, bevel shading and a cast shadow to Frost and enhanced Glass. Standard uses its ordinary component appearance. The standalone directional lighting study retains its own enabled starting state.
+The POC's **Lighting enabled** control is available under **Glass settings** on `/experiments/glass` and below the button preview on `/experiments/glass/material`. Both pages inherit the same session setting from the demo provider. The Classic preset starts with lighting off. When enabled, CSS adds a directional highlight, bevel shading and a cast shadow to Frost and enhanced Glass. Standard with lighting enabled uses the Sculpted bevel on the demo button. The standalone directional lighting study retains its own enabled starting state.
 
 The floating navigation, lifted selection, artwork and compound inspection lenses, and material buttons reuse the same lighting recipe. The decorative overlay sits on the visual face so native events and focus outlines retain their existing owners. Refraction and the press highlight keep their own layers. Solid accessibility fallbacks suppress the added lighting.
 
