@@ -1,0 +1,266 @@
+/*
+MIT License
+
+Copyright (c) 2026 Kelvin Zhang
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+const VERTEX = `#version 300 es
+out vec2 st;
+void main() {
+  vec2 corner = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
+  st = vec2(corner.x + 1.0, 1.0 - corner.y) * 0.5;
+  gl_Position = vec4(corner, 0.0, 1.0);
+}`;
+
+// Lengths are in the canvas's pixels. `under` is the media, which lies over
+// `span` pixels with the glass's corner `origin` into it, `finest` being how
+// many of its texels a pixel covers, as a level of detail.
+//
+// The colours split as the system's foreground pass splits them: seven
+// readings along the bend, red weighted to the far end, blue to the near,
+// green between.
+const FRAGMENT = `#version 300 es
+precision highp float;
+uniform sampler2D under;
+uniform vec2 size;
+uniform float radius;
+uniform float curve;
+uniform float turn;
+uniform float depth;
+uniform float bend;
+uniform float split;
+uniform float zoom;
+uniform float soft;
+uniform float finest;
+uniform vec2 origin;
+uniform vec2 span;
+uniform float saturation;
+uniform float gain;
+uniform vec3 light;
+uniform vec4 tint;
+uniform float backed;
+uniform int count;
+uniform vec4 boxes[4];
+uniform float rounds[4];
+uniform float curves[4];
+uniform vec4 paints[4];
+in vec2 st;
+out vec4 colour;
+
+// A coarse level read once shows its texels as blocks. Nine readings a texel
+// apart, weighted as a Gaussian, one level finer, are as soft and smooth.
+vec3 media(vec2 point, float level) {
+  vec2 uv = (origin + point) / span;
+  if (level < 0.5) return textureLod(under, uv, level).rgb;
+  float finer = max(level - 1.0, 0.0);
+  vec2 step_ = exp2(finer) / vec2(textureSize(under, 0));
+  vec3 sum = textureLod(under, uv, finer).rgb * 4.0;
+  sum += (textureLod(under, uv + vec2(step_.x, 0.0), finer).rgb + textureLod(under, uv - vec2(step_.x, 0.0), finer).rgb +
+          textureLod(under, uv + vec2(0.0, step_.y), finer).rgb + textureLod(under, uv - vec2(0.0, step_.y), finer).rgb) * 2.0;
+  sum += textureLod(under, uv + step_, finer).rgb + textureLod(under, uv - step_, finer).rgb +
+         textureLod(under, uv + vec2(step_.x, -step_.y), finer).rgb + textureLod(under, uv + vec2(-step_.x, step_.y), finer).rgb;
+  return sum / 16.0;
+}
+
+// The way a corner's curve faces where it passes through a point, the curve
+// being x^e + y^e = 1: e is 2 for a circle's and more for a squarer one, as
+// CSS's corner-shape has it (see lens.ts). The larger of the two is brought
+// to 1 first, as a high power of a small number is nothing at all.
+vec2 facing(vec2 at, float e) {
+  return normalize(pow(at / max(at.x, at.y), vec2(e - 1.0)));
+}
+
+// The point of that curve in line with a point, from the corner's centre.
+vec2 onto(vec2 at, float e) {
+  float most = max(at.x, at.y);
+  return at / (most * pow(pow(at.x / most, e) + pow(at.y / most, e), 1.0 / e));
+}
+
+// How far outside a rounded box's edge a point is, given how far past the
+// centre of its nearest corner it is, the corner being r across. In a corner
+// squarer than a circle's there's no formula for it: from the point of the
+// curve it's in line with, it's a few steps along the curve to the nearest.
+float outside(vec2 corner, float r, float e) {
+  if (e == 2.0 || r <= 0.0 || corner.x <= 0.0 || corner.y <= 0.0)
+    return length(max(corner, 0.0)) + min(max(corner.x, corner.y), 0.0) - r;
+  vec2 at = corner / r;
+  vec2 near = onto(at, e);
+  for (int i = 0; i < 6; i++) {
+    vec2 along = facing(near, e).yx * vec2(-1.0, 1.0);
+    near = onto(max(near + along * dot(at - near, along), 1e-6), e);
+  }
+  return sign(dot(at - near, facing(near, e))) * distance(at, near) * r;
+}
+
+// What's under the glass at a point: the media, if there is any, then each
+// layer over it, a rounded box of one colour, softened as far as the frost.
+vec4 seen(vec2 point, float level) {
+  vec4 shown = backed > 0.5 ? vec4(media(point, level), 1.0) : vec4(0.0);
+  float feather = max(1.0, exp2(soft) * 0.5);
+  for (int i = 0; i < 4; i++) {
+    if (i >= count) break;
+    float away = outside(abs(point - boxes[i].xy) - boxes[i].zw + rounds[i], rounds[i], curves[i]);
+    float cover = clamp(0.5 - away / feather, 0.0, 1.0) * paints[i].a;
+    shown = shown * (1.0 - cover) + vec4(paints[i].rgb * cover, cover);
+  }
+  return shown;
+}
+
+void main() {
+  vec2 point = st * size;
+  vec2 from = point - size * 0.5;
+  float edge = outside(abs(from) - size * 0.5 + radius, radius, curve);
+
+  // The way in from the rim, turned smoothly round each corner.
+  vec2 round = abs(from) - size * 0.5 + turn;
+  vec2 out_ = round.x > 0.0 && round.y > 0.0
+    ? sign(from) * (curve == 2.0 ? normalize(round) : facing(round, curve))
+    : round.x > round.y ? vec2(sign(from.x), 0.0) : vec2(0.0, sign(from.y));
+
+  float x = clamp(-edge / max(depth, 0.001), 0.0, 1.0);
+  float pull = bend * (1.0 - sqrt((2.0 - x) * x));
+  vec2 base = size * 0.5 + from / zoom - out_ * pull;
+  vec2 spread = out_ * pull * split;
+  // What's bent is also squeezed, so it's read a little softer.
+  float level = max(0.0, finest + soft);
+
+  vec4 shown;
+  if (dot(spread, spread) < 0.04) {
+    shown = seen(base, level);
+  } else {
+    // Read as softly as the readings are apart, so the colours run into each other and don't band.
+    float wide = max(level, finest + log2(max(length(spread) / 3.0, 1.0)));
+    vec4 a = seen(base + spread, wide);
+    vec4 b = seen(base + spread * 0.6667, wide);
+    vec4 c = seen(base + spread * 0.3333, wide);
+    vec4 d = seen(base, wide);
+    vec4 e = seen(base - spread * 0.3333, wide);
+    vec4 f = seen(base - spread * 0.6667, wide);
+    vec4 g = seen(base - spread, wide);
+    shown = vec4(
+      (a.r + b.r * 0.6667 + c.r * 0.3333) * 0.5,
+      (b.g * 0.3333 + c.g * 0.6667 + d.g + e.g * 0.6667 + f.g * 0.3333) / 3.0,
+      (e.b * 0.3333 + f.b * 0.6667 + g.b) * 0.5,
+      (a.a + b.a + c.a + d.a + e.a + f.a + g.a) / 7.0
+    );
+  }
+
+  // Colours are held times their alpha.
+  shown.rgb = min(shown.rgb * gain, shown.a);
+  float grey = dot(shown.rgb, vec3(0.2126, 0.7152, 0.0722));
+  shown.rgb = clamp(mix(vec3(grey), shown.rgb, saturation), 0.0, shown.a);
+  shown = shown * (1.0 - tint.a) + vec4(tint.rgb * tint.a, tint.a);
+
+  // The rim catches the light as the system's key and fill highlights do: a
+  // fine line along the edge and a soft glow inside it, brightest where they
+  // face the light from the upper left and, less, its echo from the lower right.
+  if (light.y > 0.0) {
+    float line = clamp(1.0 + edge / light.x, 0.0, 1.0);
+    float glow = clamp(1.0 + edge / light.z, 0.0, 1.0);
+    float key = clamp(dot(out_, vec2(-0.7071, -0.7071)), 0.0, 1.0);
+    float fill = clamp(dot(out_, vec2(0.7071, 0.7071)), 0.0, 1.0);
+    float lit = light.y * (0.3 + 0.7 * max(key, 0.6 * fill)) * max(line * line, 0.45 * glow * glow);
+    shown = shown * (1.0 - lit) + vec4(lit);
+  }
+  colour = shown * clamp(0.5 - edge, 0.0, 1.0);
+}`;
+
+
+// Framework-independent adapter for the local still-artwork lens. Shader above
+// is Glisse optics.ts, pinned to 91ea5e93786588b57c952ba28add1a4192caecc0.
+// No React wrapper, DOM capture, render loop, or .NET callbacks.
+export function createPictureLens(surface, image, changed) {
+    const canvas=document.createElement('canvas');
+    canvas.className='neo-glass-webgl';canvas.setAttribute('aria-hidden','true');
+    const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:false,stencil:false,premultipliedAlpha:true});
+    if(!gl){surface.dataset.webglFallback='WebGL 2 unavailable';return null;}
+    let program,texture,lost=false,gone=false,last='',uploaded='',uploads=0,draws=0;
+    const shaders=[];
+    const destroy=()=>{
+        if(gone)return;gone=true;canvas.removeEventListener('webglcontextlost',onLost);canvas.remove();
+        if(texture)gl.deleteTexture(texture);if(program)gl.deleteProgram(program);
+        for(const shader of shaders)gl.deleteShader(shader);
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+    };
+    const onLost=event=>{event.preventDefault();lost=true;changed();};
+    try {
+        program=gl.createProgram();
+        for(const [type,code]of [[gl.VERTEX_SHADER,VERTEX],[gl.FRAGMENT_SHADER,FRAGMENT]]) {
+            const shader=gl.createShader(type);shaders.push(shader);gl.shaderSource(shader,code);gl.compileShader(shader);
+            if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw new Error('Glass shader compile failed: '+gl.getShaderInfoLog(shader));
+            gl.attachShader(program,shader);
+        }
+        gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error('Glass shader link failed: '+gl.getProgramInfoLog(program));
+        gl.useProgram(program);gl.uniform1i(gl.getUniformLocation(program,'under'),0);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+        texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);
+        for(const [name,value]of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,name,value);
+        canvas.addEventListener('webglcontextlost',onLost);
+        const uniform=name=>gl.getUniformLocation(program,name);
+        const at=Object.fromEntries(['size','radius','curve','turn','depth','bend','split','zoom','soft','finest','origin','span','saturation','gain','light','tint','backed','count'].map(n=>[n,uniform(n)]));
+        const paper=document.createElement('canvas'),pen=paper.getContext('2d');
+        if(!pen)throw new Error('Glass texture canvas unavailable');
+        let tw=0,th=0;
+        return {
+            canvas,
+            draw(options, source) {
+                if(gone||lost||gl.isContextLost())return false;
+                const {box,at:scene}=source,css=getComputedStyle(image);
+                const own=[image.naturalWidth,image.naturalHeight];
+                if(!image.complete||!own[0]||!own[1])return false;
+                const textureKey=[image.currentSrc||image.src,...own,css.filter].join('|');
+                const density=Math.min(devicePixelRatio||1,2),width=Math.round(box.width*density),height=Math.round(box.height*density);
+                const fit=Math.max(scene.width/own[0],scene.height/own[1]);
+                const iw=own[0]*fit,ih=own[1]*fit,position=css.objectPosition.split(' ').map(v=>parseFloat(v)/100);
+                const x=scene.left+(scene.width-iw)*(position[0]??.5),y=scene.top+(scene.height-ih)*(position[1]??.5);
+                const look=getComputedStyle(surface.parentElement),rim=(parseFloat(look.getPropertyValue('--glass-rim'))||0)/100;
+                const key=[textureKey,width,height,(box.left-x).toFixed(3),(box.top-y).toFixed(3),iw,ih,options.depth,options.bend,options.dispersion,options.zoom,options.lensBlur,options.squircle,options.saturation,rim].join('|');
+                if(last===key)return true;
+                try {
+                    gl.bindTexture(gl.TEXTURE_2D,texture);
+                    if(uploaded!==textureKey) {
+                        const maximum=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),8192),scale=Math.min(1,maximum/own[0],maximum/own[1]);
+                        tw=paper.width=Math.max(1,Math.floor(own[0]*scale));th=paper.height=Math.max(1,Math.floor(own[1]*scale));
+                        // Bake only the source's CSS colour treatment, once per theme/source.
+                        pen.filter=css.filter;pen.drawImage(image,0,0,tw,th);
+                        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,paper);gl.generateMipmap(gl.TEXTURE_2D);
+                        uploaded=textureKey;uploads++;canvas.dataset.textureUploads=String(uploads);
+                    }
+                    if(canvas.width!==width)canvas.width=width;if(canvas.height!==height)canvas.height=height;
+                    gl.viewport(0,0,width,height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+                    const short=Math.min(width,height),depth=options.depth*short/2,radius=short/2;
+                    gl.uniform2f(at.size,width,height);gl.uniform1f(at.radius,radius);gl.uniform1f(at.curve,2+2*options.squircle);gl.uniform1f(at.turn,radius);
+                    gl.uniform1f(at.depth,depth);gl.uniform1f(at.bend,options.bend*depth);gl.uniform1f(at.split,.2*options.dispersion);gl.uniform1f(at.zoom,options.zoom);
+                    gl.uniform2f(at.origin,(box.left-x)*density,(box.top-y)*density);gl.uniform2f(at.span,iw*density,ih*density);
+                    gl.uniform1f(at.finest,Math.log2(Math.max(tw/(iw*density),th/(ih*density),1e-3)));
+                    gl.uniform1f(at.soft,Math.log2(Math.max(1,2.5*options.lensBlur*density)));
+                    gl.uniform1f(at.saturation,options.saturation/100);gl.uniform1f(at.gain,1);
+                    gl.uniform3f(at.light,1.5*density,rim,Math.max(1.5*density,.07*short));
+                    // NeoUI's independent CSS tint plate sits above this canvas.
+                    gl.uniform4f(at.tint,0,0,0,0);gl.uniform1f(at.backed,1);gl.uniform1i(at.count,0);
+                    gl.drawArrays(gl.TRIANGLES,0,3);if(gl.getError()!==gl.NO_ERROR)throw new Error('Glass drawing unavailable');
+                    if(canvas.parentElement!==surface)surface.append(canvas);
+                    last=key;canvas.dataset.draws=String(++draws);return true;
+                }catch(error){surface.dataset.webglFallback=String(error.message);lost=true;return false;}
+            },
+            destroy
+        };
+    }catch(error){surface.dataset.webglFallback=String(error.message);destroy();return null;}
+}

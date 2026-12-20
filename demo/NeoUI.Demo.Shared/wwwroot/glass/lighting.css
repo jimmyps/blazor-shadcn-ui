@@ -1,0 +1,84 @@
+.light-study {
+    --ink:#242e2a; --muted:#5e6862; --line:#d6dad3; --accent:#32614e;
+    min-height:100vh; padding:clamp(24px,5vw,72px) max(5vw,calc((100vw - 1100px)/2));
+    background:#fafbf8; color:var(--ink); font:16px/1.5 system-ui,sans-serif;
+}
+.light-study * { box-sizing:border-box; }
+.light-study header { margin:38px 0 30px; }
+.light-study h1 { margin:0; font-size:clamp(42px,6.2vw,76px); font-weight:500; line-height:1.04; letter-spacing:-.065em; }
+.light-study header p { max-width:62ch; margin:14px 0 0; color:var(--muted); }
+.light-study :is(button,input,textarea) { font:inherit; }
+.light-study button { cursor:pointer; color:inherit; }
+.light-study :is(button,a,input,textarea):focus-visible { outline:3px solid #567fe3; outline-offset:3px; }
+.light-back,.light-tools>span,.light-bar button,.light-reset,.light-switch { display:inline-flex; align-items:center; gap:8px; }
+.light-back { color:var(--muted); font-size:14px; text-decoration:none; }
+.light-workbench { display:grid; grid-template-columns:minmax(0,1fr) 230px; gap:clamp(24px,4vw,54px); align-items:start; }
+.light-preview {
+    --face:#f5f5f0; --edge:#d4d7ce; --text:#28312c; --sub:#60695e;
+    --shine:255 255 255; --shade:61 72 56; --cast:39 46 34; --selected:#dce3d6;
+    background:#e9ebe5; color:var(--text); border:1px solid var(--edge); border-radius:22px;
+    padding:clamp(16px,3vw,34px);
+}
+.light-preview[data-night=true] {
+    --face:#353b3b; --edge:#474f50; --text:#f2f4ef; --sub:#c0c9c1;
+    --shine:207 225 220; --shade:0 8 9; --cast:0 0 0; --selected:#4b5754; background:#262c2d;
+}
+.light-tools,.light-heading,.light-controls fieldset label,.light-footer { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.light-tools>span { font-size:15px; font-weight:600; }
+.light-segment { display:flex; padding:3px; border:1px solid var(--edge); border-radius:99px; }
+.light-segment button { padding:5px 12px; background:transparent; border:0; border-radius:99px; font-size:13px; }
+.light-segment button[aria-pressed=true] { background:var(--text); color:var(--face); }
+.light-samples { display:grid; justify-items:center; gap:24px; padding:clamp(36px,5vw,66px) 0; }
+.lab-lighting-context { display:contents; }
+[data-neo-lit=true] {
+    --neo-light-layer:"";
+    --neo-cast-shadow:calc(var(--neo-away-x) * var(--neo-offset)) calc(var(--neo-away-y) * var(--neo-offset)) calc(var(--neo-depth) * 2.8) rgb(var(--cast,39 46 34) / .16);
+}
+[data-neo-lit=false] { --neo-light-layer:none; --neo-cast-shadow:initial; }
+
+/* Resolve the bevel on each face so local lighting and palette overrides inherit. */
+.lit-surface,.neo-glass-surface,.lab-material-button[data-material=Frost] {
+    --bevel-x:calc(var(--neo-away-x) * var(--neo-bevel));
+    --bevel-y:calc(var(--neo-away-y) * var(--neo-bevel));
+    --neo-wash:linear-gradient(var(--neo-angle),rgb(var(--shade,61 72 56) / calc(.055 * var(--neo-power))),transparent 45%,rgb(var(--shine,255 255 255) / calc(.26 * var(--neo-power))));
+    --neo-edge-shadow:
+        inset calc(var(--bevel-x) * .25) calc(var(--bevel-y) * .25) calc(var(--neo-bevel) * .25) rgb(var(--shine,255 255 255) / var(--neo-power)),
+        inset var(--bevel-x) var(--bevel-y) calc(var(--neo-bevel) * 1.5) calc(var(--neo-bevel) * -.5) rgb(var(--shine,255 255 255) / calc(.86 * var(--neo-power))),
+        inset calc(var(--bevel-x) * -.75) calc(var(--bevel-y) * -.75) calc(var(--neo-bevel) * 1.25) calc(var(--neo-bevel) * -.5) rgb(var(--shade,61 72 56) / calc(.35 * var(--neo-power)));
+}
+.lit-surface { background:var(--face); border:1px solid var(--edge); }
+.light-preview[data-neo-lit=true] .lit-surface {
+    background:var(--neo-wash),var(--face);
+    box-shadow:var(--neo-edge-shadow),var(--neo-cast-shadow);
+}
+.light-bar { display:inline-flex; border-radius:99px; padding:5px; }
+.light-bar button { border:0; background:transparent; border-radius:99px; padding:10px clamp(9px,1.6vw,20px); font-size:14px; }
+.light-bar button[aria-pressed=true] { background:var(--selected); font-weight:650; }
+.light-composer { width:min(100%,535px); padding:18px 22px 14px; border-radius:23px; }
+.light-composer label { display:block; font-size:13px; font-weight:650; color:var(--sub); }
+.light-composer textarea { display:block; width:100%; min-height:70px; resize:vertical; border:0; padding:6px 0; color:var(--text); background:none; line-height:1.45; }
+.light-composer textarea::placeholder { opacity:1; color:var(--sub); }
+.light-footer { margin-top:8px; color:var(--sub); font-size:12px; }
+.light-controls { padding:12px 0; }
+.light-heading { border-bottom:1px solid var(--line); padding-bottom:14px; }
+.light-heading h2 { font-size:19px; margin:0; font-weight:600; }
+.light-switch,.light-reset { font-size:14px; }
+.light-study input { accent-color:var(--accent); }
+.light-controls fieldset { border:0; padding:0; margin:0; min-width:0; }
+.light-controls fieldset:disabled { opacity:.5; }
+.light-controls fieldset label { font-size:14px; font-weight:550; margin-top:12px; }
+.light-controls output { color:var(--muted); font-variant-numeric:tabular-nums; }
+.light-controls input[type=range] { width:100%; height:28px; margin:0; }
+.light-bearing { display:flex; align-items:center; gap:12px; margin:18px 0; color:var(--muted); font-size:14px; }
+.light-dial { display:grid; place-items:center; width:46px; height:46px; border:1px solid var(--line); border-radius:50%; background:#eff2eb; }
+.light-dial i { width:2px; height:17px; position:relative; background:var(--accent); transform-origin:center bottom; transform:translateY(-50%) rotate(var(--bearing)); }
+.light-dial i::before { content:""; position:absolute; left:-3px; top:-1px; width:8px; height:8px; border-radius:50%; background:var(--accent); }
+.light-reset { background:transparent; border:1px solid var(--line); border-radius:8px; padding:7px 11px; margin-top:15px; }
+.light-sr { position:absolute; width:1px; height:1px; padding:0; clip-path:inset(50%); overflow:hidden; white-space:nowrap; }
+@media(max-width:760px) { .light-workbench { grid-template-columns:1fr; } .light-controls { max-width:480px; width:100%; } }
+@media(max-width:400px) { .light-bar button { gap:4px; padding:9px 8px; } .light-tools { flex-wrap:wrap; } }
+@media(forced-colors:active),(prefers-contrast:more) {
+    .light-preview[data-neo-lit=true] .lit-surface { background:Canvas; color:CanvasText; box-shadow:none; border:2px solid CanvasText; }
+    .light-bar button[aria-pressed=true] { outline:2px solid currentColor; outline-offset:-3px; }
+    .light-composer :is(label,textarea),.light-footer,.light-bar button { color:CanvasText; }
+}

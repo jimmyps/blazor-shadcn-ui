@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="720" viewBox="0 0 1400 720">
+<defs>
+ <linearGradient id="sky" x2=".8" y2="1"><stop stop-color="#d7e4cd"/><stop offset=".55" stop-color="#a6d0c4"/><stop offset="1" stop-color="#609c9c"/></linearGradient>
+ <linearGradient id="sea" x2="1" y2="1"><stop stop-color="#387e7d"/><stop offset="1" stop-color="#103d4b"/></linearGradient>
+ <linearGradient id="sun" x2=".8" y2="1"><stop stop-color="#ffb454"/><stop offset="1" stop-color="#e85d42"/></linearGradient>
+ <pattern id="grain" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".65" fill="#123f44" opacity=".12"/><circle cx="5" cy="4" r=".5" fill="#fff" opacity=".24"/></pattern>
+ <pattern id="ribs" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#364fc3"/><path d="M2 0v10" stroke="#8191ec" stroke-width="2"/><path d="M7 0v10" stroke="#182f85" stroke-width="2"/></pattern>
+ <clipPath id="arch"><path d="M880 605V310a180 180 0 0 1 360 0v295h-76V310a104 104 0 0 0-208 0v295Z"/></clipPath>
+</defs>
+<path fill="url(#sky)" d="M0 0h1400v720H0z"/>
+<g fill="none" stroke="#477d72" stroke-width="1" opacity=".32">
+<path d="M-100 50C180 -45 300 240 600 120S1050 -60 1500 120"/>
+<path d="M-100 71C180 -24 300 261 600 141S1050 -39 1500 141"/>
+<path d="M-100 92C180 -3 300 282 600 162S1050 -18 1500 162"/>
+<path d="M-100 113C180 18 300 303 600 183S1050 3 1500 183"/>
+<path d="M-100 134C180 39 300 324 600 204S1050 24 1500 204"/>
+<path d="M-100 155C180 60 300 345 600 225S1050 45 1500 225"/>
+<path d="M-100 176C180 81 300 366 600 246S1050 66 1500 246"/>
+<path d="M-100 197C180 102 300 387 600 267S1050 87 1500 267"/>
+<path d="M-100 218C180 123 300 408 600 288S1050 108 1500 288"/>
+<path d="M-100 239C180 144 300 429 600 309S1050 129 1500 309"/>
+<path d="M-100 260C180 165 300 450 600 330S1050 150 1500 330"/>
+<path d="M-100 281C180 186 300 471 600 351S1050 171 1500 351"/>
+<path d="M-100 302C180 207 300 492 600 372S1050 192 1500 372"/>
+<path d="M-100 323C180 228 300 513 600 393S1050 213 1500 393"/>
+<path d="M-100 344C180 249 300 534 600 414S1050 234 1500 414"/>
+<path d="M-100 365C180 270 300 555 600 435S1050 255 1500 435"/>
+<path d="M-100 386C180 291 300 576 600 456S1050 276 1500 456"/>
+</g>
+<circle cx="560" cy="227" r="136" fill="url(#sun)"/>
+<path d="M0 510C240 290 310 410 570 395S1120 260 1400 410v310H0Z" fill="#6b9d90"/>
+<path d="M0 555C200 466 407 551 680 449S1150 389 1400 463v257H0Z" fill="url(#sea)"/>
+<g fill="none" stroke="#aed4bc" stroke-width="1" opacity=".55">
+<path d="M-30 495C210 405 450 580 760 478S1160 425 1440 510"/>
+<path d="M-30 516C210 426 450 601 760 499S1160 446 1440 531"/>
+<path d="M-30 537C210 447 450 622 760 520S1160 467 1440 552"/>
+<path d="M-30 558C210 468 450 643 760 541S1160 488 1440 573"/>
+<path d="M-30 579C210 489 450 664 760 562S1160 509 1440 594"/>
+<path d="M-30 600C210 510 450 685 760 583S1160 530 1440 615"/>
+<path d="M-30 621C210 531 450 706 760 604S1160 551 1440 636"/>
+<path d="M-30 642C210 552 450 727 760 625S1160 572 1440 657"/>
+<path d="M-30 663C210 573 450 748 760 646S1160 593 1440 678"/>
+<path d="M-30 684C210 594 450 769 760 667S1160 614 1440 699"/>
+<path d="M-30 705C210 615 450 790 760 688S1160 635 1440 720"/>
+<path d="M-30 726C210 636 450 811 760 709S1160 656 1440 741"/>
+<path d="M-30 747C210 657 450 832 760 730S1160 677 1440 762"/>
+<path d="M-30 768C210 678 450 853 760 751S1160 698 1440 783"/>
+</g>
+<ellipse cx="1088" cy="625" rx="245" ry="30" fill="#0b333e" opacity=".25"/>
+<path d="M880 605V310a180 180 0 0 1 360 0v295h-76V310a104 104 0 0 0-208 0v295Z" fill="url(#ribs)"/>
+<path d="M880 605V310a180 180 0 0 1 360 0" fill="none" stroke="#a3b6ff" stroke-width="3"/>
+<path d="M875 603h80m210 0h80" stroke="#10265e" stroke-width="6"/>
+<path d="M-40 603C115 700 158 313 304 393S389 663 568 564" fill="none" stroke="#143f45" stroke-width="47" opacity=".25"/>
+<path d="M-40 586C115 683 158 296 304 376S389 646 568 547" fill="none" stroke="#d6e979" stroke-width="45"/>
+<path d="M-40 575C115 672 158 285 304 365S389 635 568 536" fill="none" stroke="#f6f5b1" stroke-width="2"/>
+<g stroke="#e6edcf" fill="none"><circle cx="741" cy="438" r="25"/><path d="M704 438h74m-37-37v74"/><circle cx="132" cy="180" r="7"/><path d="m1307 210 17-30 17 30Z" stroke-width="2"/></g>
+<path d="M0 0h1400v720H0z" fill="url(#grain)"/>
+</svg>
