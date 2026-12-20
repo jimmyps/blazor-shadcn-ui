@@ -1,0 +1,58 @@
+<div class="material-tools" aria-label="Trip controls" role="group">
+    <Select TValue="string" @bind-Value="Destination" InteractionMode="InteractionMode.Browser">
+        <SelectTrigger Class="material-trigger" data-popup="trip-select" aria-label="Destination">
+            @Face
+            <SelectValue Placeholder="Choose a place" />
+        </SelectTrigger>
+        <SelectContent Class="material-popup lit-surface trip-select">
+            @foreach (var place in Places)
+            {
+                <SelectItem TValue="string" Value="@place" Text="@place">@place</SelectItem>
+            }
+        </SelectContent>
+    </Select>
+    <DropdownMenu InteractionMode="InteractionMode.Browser">
+        <DropdownMenuTrigger Class="material-trigger" data-popup="trip-menu">
+            @Face
+            <LucideIcon Name="ellipsis" Size="18" /> Actions
+        </DropdownMenuTrigger>
+        <DropdownMenuContent Class="material-popup lit-surface trip-menu">
+            <DropdownMenuItem OnClick="ToggleBookmark">@(Bookmarked ? "Remove bookmark" : "Bookmark")</DropdownMenuItem>
+            <DropdownMenuItem OnClick="NextPlace">Next stop</DropdownMenuItem>
+            <DropdownMenuItem OnClick="ResetTrip">Reset trip</DropdownMenuItem>
+        </DropdownMenuContent>
+    </DropdownMenu>
+    <Popover InteractionMode="InteractionMode.Browser">
+        <PopoverTrigger class="material-trigger" data-popup="trip-details">
+            @Face
+            <LucideIcon Name="map" Size="16" /> Guide
+        </PopoverTrigger>
+        <PopoverContent Class="material-popup lit-surface trip-details" aria-label="Coast guide">
+            <strong>@Destination</strong>
+            <p>@Guide[Destination]</p>
+            <label><input type="checkbox" @bind="Bookmarked" /> Bookmark this stop</label>
+        </PopoverContent>
+    </Popover>
+</div>
+<output class="trip-output" aria-live="polite">@(Bookmarked ? "Saved · " : "")@Destination · @Guide[Destination]</output>
+
+@code {
+    private static readonly Dictionary<string, string> Guide = new()
+    {
+        ["Cove Beach"] = "Take the steps down to the tide pools.",
+        ["East Pier"] = "Follow the blue railings to the lighthouse.",
+        ["Sunset Hill"] = "Climb the ridge for a view of the bay."
+    };
+    private static readonly string[] Places = Guide.Keys.ToArray();
+    private string Destination = Places[0];
+    private readonly HashSet<string> Saved = new();
+    private bool Bookmarked
+    {
+        get => Saved.Contains(Destination);
+        set { if (value) Saved.Add(Destination); else Saved.Remove(Destination); }
+    }
+    private void ToggleBookmark() => Bookmarked = !Bookmarked;
+    private void NextPlace() => Destination = Places[(Array.IndexOf(Places, Destination) + 1) % Places.Length];
+    private void ResetTrip() { Destination = Places[0]; Saved.Clear(); }
+    private RenderFragment Face => @<span aria-hidden="true" class="lab-glass-face" data-material-face="control"><span class="neo-glass-surface"></span></span>;
+}

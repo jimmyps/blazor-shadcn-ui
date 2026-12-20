@@ -1,0 +1,108 @@
+@page "/experiments/glass"
+@page "/experiments/glass/materials"
+@layout MaterialLabLayout
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<PageTitle>Materials · NeoUI Lab</PageTitle>
+<HeadContent>
+    <link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/glass.css" />
+    <link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/lighting.css" />
+    <link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/playground.css" />
+</HeadContent>
+<div @ref="Root" class="glass-demo material-lab" data-preset="@Preset" data-palette="@(Dark ? "dark" : "light")"
+     data-neo-lit="@(Lighting ? "true" : "false")" style="@Variables">
+    <header class="lab-top">
+        <a href="/" class="lab-brand"><LucideIcon Name="layers" Size="22" /> NeoUI <span>/ Materials</span></a>
+        <button class="lab-palette" aria-label="Dark mode" aria-pressed="@(Dark ? "true":"false")" @onclick="() => Dark = !Dark">
+            <LucideIcon Name="@(Dark ? "sun" : "moon")" Size="17" /> @(Dark ? "Light" : "Dark")
+        </button>
+    </header>
+    <main class="lab-main">
+        <section id="journey" class="lab-work">
+            <div class="lab-scene">
+                <img src="_content/NeoUI.Demo.Shared/glass/landscape.svg" alt="" />
+                <div class="lab-title">
+                    <span>FIELD NOTES &nbsp; / &nbsp; 01</span>
+                    <h1>Along the coast</h1>
+                </div>
+                <PopupPlayground />
+            </div>
+            <aside class="lab-adjust" aria-label="Material settings">
+                <h2>Surface</h2>
+                <label>Quality <select @bind="Quality"><option value="auto">Auto</option><option value="standard">Standard</option><option value="advanced">Advanced</option></select></label>
+                <p>Auto uses a single map on controls and rich optics on the bar and lens.</p>
+                <label class="lab-check">Lighting enabled <input type="checkbox" @bind="Lighting" /></label>
+            </aside>
+        </section>
+        <section class="lab-studies">
+            <div id="notes">
+                <h2>Travel journal</h2>
+                <div class="lit-surface lab-composer">
+                    <textarea aria-label="Trip notes" placeholder="Write a note about your trip…" maxlength="400" @bind="Note" @bind:event="oninput"></textarea>
+                    <div><span>@Note.Length / 400</span><button @onclick="() => Note = string.Empty" disabled="@(Note.Length==0)">Clear</button></div>
+                </div>
+            </div>
+            <div id="places">
+                <h2>Picture lens</h2>
+                <div class="lab-art">
+                    <img data-glass-backdrop src="_content/NeoUI.Demo.Shared/glass/landscape.svg" alt="Striped arch and orange sun above the sea" />
+                    <div class="neo-glass-inspector" tabindex="0" role="group" aria-label="Move lens by dragging or with the arrow keys" data-material-face="lens">
+                        <span class="neo-glass-surface"></span>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section id="about" class="lab-foot"><h2>About the lab</h2>
+            <p>Try a destination, bookmark a stop or open the guide. Scroll behind the navigation bar to compare live text and artwork. Drag the lens on the picture or move it with the arrow keys.</p>
+            <a href="/components/select">Explore NeoUI Select →</a>
+        </section>
+    </main>
+    <div class="glass-dock">
+        <nav class="neo-glass-pill" aria-label="Journal sections" data-material-face="nav">
+            <span class="neo-glass-surface" aria-hidden="true"></span>
+            <span class="neo-glass-active" aria-hidden="true"></span>
+            @foreach (var item in Sections)
+            {
+                <a href="@("#"+item.Id)" aria-current="@(Current==item.Id?"location":null)" @onclick="() => Current=item.Id">
+                    <span class="neo-glass-icon"><LucideIcon Name="@item.Icon" Size="18" /></span><span class="neo-glass-label">@item.Text</span>
+                </a>
+            }
+        </nav>
+    </div>
+</div>
+
+@code {
+    private readonly (string Id, string Text, string Icon)[] Sections = [
+        ("journey","Journey","house"),("places","Places","compass"),("notes","Notes","square-check"),("about","About","circle-user")];
+    private string Current="journey", Note="", Quality="auto", Preset="Liquid";
+    private bool Lighting, Dark;
+    private string Variables => "--neo-angle:315deg;--neo-power:.8;--neo-away-x:.707;--neo-away-y:.707;--neo-depth:6px;--neo-offset:4px;--neo-bevel:5px;";
+    private ElementReference Root;
+    private IJSObjectReference? Module, Lab;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            Module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/glass/playground.js");
+            Lab = await Module.InvokeAsync<IJSObjectReference>("start", Root);
+        }
+        if (Lab is not null)
+            await Lab.InvokeVoidAsync("apply", new { quality = Quality });
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (Lab is not null)
+            {
+                await Lab.InvokeVoidAsync("destroy");
+                await Lab.DisposeAsync();
+            }
+            if (Module is not null) await Module.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+    }
+}
