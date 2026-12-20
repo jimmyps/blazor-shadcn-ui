@@ -1,0 +1,19 @@
+@namespace NeoUI.Demo.Shared.Common.Glass
+
+<Button Variant="ButtonVariant.Secondary" Class="lab-material-button" data-material="@Resolved" data-neo-lit="@Lighting?.EnabledAttribute" style="@Lighting?.CssVariables" OnClick="OnClick" Disabled="Disabled">
+    @if (Resolved == LabMaterial.Glass)
+    {
+        <LabGlassFace />
+    }
+    <span class="lab-material-label">@ChildContent</span>
+</Button>
+
+@code {
+    [CascadingParameter] public LabMaterial AppMaterial { get; set; }
+    [Parameter] public LabLighting? Lighting { get; set; }
+    [Parameter] public LabMaterial? Material { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<MouseEventArgs> OnClick { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    private LabMaterial Resolved => Material ?? AppMaterial;
+}

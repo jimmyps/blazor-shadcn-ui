@@ -1,0 +1,60 @@
+# NeoUI Glass roadmap
+
+**Next milestone — qualify the floating pill on a physical iPhone.** The WebKit renderer is the newest part of the experiment. Automated checks show that the pill and inspection lens can share one HTML texture and reuse it during movement. A user can still see a late reflection or a dropped frame even when those checks pass.
+
+This plan starts from Glass Lab version 19, source commit `e8f3d3a3`. It proposes milestones in dependency order. Package and release decisions belong after the experiment. [Live Glass Lab](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/glass) · [Implementation and run instructions](glass.md)
+
+## 1. Qualify scrolling and touch on real devices
+
+Start with Safari on a physical iPhone and Chrome on Android. Run the same sequence in desktop Chromium, Safari and Firefox to distinguish device limits from renderer-specific behavior.
+
+1. Scroll the artwork past the fixed pill, then scroll the heading and badge in the marked HTML card underneath it. Pause with the pill straddling each boundary. Record which renderer is active and watch whether a letter or contour stays aligned with the page.
+2. Drag the inspector across the heading while the pill overlaps the card. Drag the active tab, release it, and switch tabs with the keyboard. Check the selection, focus ring and destination. Repeat the visual checks in dark mode and check the reduced-motion and solid-surface preferences.
+3. Compare enhanced glass and CSS frost on the same device using three 10-second scrolls per mode. Record the browser, device, observed refresh cadence, a screen recording and a frame trace. Include first entry into the card and steady scrolling as separate measurements. Edit the card text, then leave and revisit the route to check invalidation and cleanup.
+
+**Proposed acceptance target.** At least 95% of steady-scroll frame intervals fall within 1.5 times the device’s observed idle animation interval. Record the frost baseline alongside the result. Also require visually aligned text, one activation per release, and zero additional static-content uploads from movement alone. If the target is missed, use the trace to isolate texture uploads, SVG work or compositing before tuning the effect.
+
+## 2. Extract one opt-in material contract inside the demo
+
+Start with the real Button live-switch proof and its app-wide material cascade. Exercise Standard → Frost → Glass → Standard, including a switch during module loading. Then make the pill and inspector consume the same small Blazor-facing API for material, appearance and an optional marked backdrop. Keep activation, selected value and keyboard behavior in their NeoUI controls. Keep renderer selection, motion, source caching and disposal in the browser module. Retain CSS frost as the baseline and the existing accessibility preferences.
+
+The proposed integration puts the material default in ThemeService and cascades it through AppProvider. Local overrides are optional. [Architecture and working proof](glass-material.md)
+
+**Done when** focus and button identity survive live switching, both existing lens examples use the contract in the Server and WebAssembly hosts, navigating away releases resources, and moving the lens produces no per-frame .NET calls. The advanced optics controls can stay in the lab while ordinary callers get usable defaults.
+
+## 3. Prove reuse with a segmented view switcher
+
+Build one second control in the demo using NeoUI’s single-select ToggleGroup. A **List / Map** switcher is a good test because its buttons change a view and expose a bound value, while the navigation pill uses links. Reuse the lifted selection and material. Compare its movement with the upstream segmented control. [NeoUI ToggleGroup](../../src/NeoUI.Blazor/Components/ToggleGroup/ToggleGroup.razor) · [Glisse segmented control](https://github.com/0kzh/glisse/blob/main/src/segmented-control.tsx)
+
+**Done when** pointer, keyboard and programmatic value changes agree with the displayed selection, disabled choices stay disabled, and the switcher uses the same renderer and cleanup as the pill. Repeat the device scroll check with both controls mounted.
+
+## 4. Decide the experimental release scope
+
+Use the device results and both component integrations to decide whether to offer an opt-in preview in NeoUI. Document verified browser and backdrop combinations, fallback behavior, measured surface sizes, static asset loading and upstream MIT attribution. Include a minimal consumer example that needs no React or npm setup.
+
+**Decision.** Promote the small controls that meet the criteria. A browser or surface that misses them can ship with CSS frost or remain in the lab. Defer larger sheets and panels until they have their own frame and readability measurements.
+
+## After milestone 4 — component rollout
+
+If milestone 4 supports a preview, make glass an opt-in material across NeoUI. Start with the controls that can reuse a proven surface. Give each family one reference implementation, then apply it to its siblings. The order below is a product recommendation. The names refer to the [NeoUI component catalog](../../src/NeoUI.Blazor/Components).
+
+| Priority | Suggested order within the wave | What earns the next wave |
+| --- | --- | --- |
+| **5. Common actions and navigation** | Button → Toggle → ButtonGroup → BottomNav → Tabs. Start with a standalone icon button, then reuse the pill and segmented indicator from milestones 1–3. | A real app header and bottom bar work together over scrolling text. Groups share one glass surface. Focus, disabled, pressed and selected states stay distinct, including when the backdrop changes color. |
+| **6. Small moving controls** | Switch → Slider → RangeSlider → QuantityStepper. Follow with Checkbox, RadioGroup and Rating where a material treatment improves the selected state. | On touch, the lens stays under the finger and the value matches its position. Keyboard and programmatic changes produce the same state. Check both range thumbs at their closest allowed positions. |
+| **7. Floating menus and feedback** | Popover → DropdownMenu → ContextMenu → Menubar. Follow with SplitButton, Tooltip, HoverCard and Toast. Prove one anchored panel before introducing nested panels. | Open a submenu over a scrolling card, flip it at a viewport edge and dismiss it. The glass follows its positioned panel, focus returns correctly, and dismissing a child leaves the parent lens intact. |
+| **8. Forms and pickers** | Input and InputGroup → Select → Combobox → MultiSelect and TagInput → date, time and color pickers. Carry the field treatment into numeric, currency, masked and multiline inputs. | The field and popup reuse the earlier button and panel treatments. The caret, selection, placeholder, validation and option highlight remain readable. Test typing with an IME and opening the mobile keyboard. |
+| **9. App chrome and larger surfaces** | AppBar → NavigationMenu and ResponsiveNav → Sidebar → Dialog and AlertDialog → Sheet and Drawer. Start with a measured header or action strip, then evaluate increasing the glass area. | Record frame pacing at the largest intended size with content scrolling underneath. Verify text contrast, modal focus, dismissal and reduced transparency. Choose the measured glass area or CSS frost for each surface. |
+| **10. Composites and the rest of the catalog** | Apply the proven treatments to Card actions, Pagination, Carousel controls and Calendar navigation. Then integrate them into DataTable, Grid, TreeView, Chart, editors and DynamicForm through their toolbars, filters, navigation and overlays. | A dense page remains readable and its renderer count tracks visible controls and overlays. Adding rows, paragraphs or chart points should add zero glass instances. |
+
+**First delivery after approval.** Put a glass Button, a Toggle and the real BottomNav on one scrolling demo page. This tests the common case of several controls sharing a backdrop and gives adopters a concrete example to copy. Use the milestone 1 device checks on that page before expanding the catalog.
+
+**Catalog coverage.** Components such as Label, Typography, Separator and layout helpers can inherit the enclosing material’s foreground, contrast and spacing. They need no independent renderer. At the end of each wave, record which components expose a glass surface, which inherit one, and which use frost on the tested devices.
+
+## Accepted experiment — directional lighting on larger surfaces
+
+Accepted on 4 December 2026 for a floating bar and a multiline editor. The reference implementation is demo v25 at commit `de42e45c` on `feat/neoui-glass-poc`. The refractive Glass controls have their own v21 baseline. [Open the directional lighting demo](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/glass/lighting/).
+
+The opaque surface uses a CSS highlight on the edge facing the light, shading on the opposite edge, and a subtle cast shadow. Both surfaces share a light direction. Bevel size controls the lit edge, shadow offset sets the distance away from the light, and shadow depth controls softness. Day, Night and the lighting toggle allow comparison while editing.
+
+The v25 starting settings are 315° (upper left), 70% intensity, a 4 px bevel, a 4 px shadow offset and 4 px shadow depth. Bevel and offset are independently adjustable from 0 to 24 px. **Reset lighting** restores these settings.

@@ -1,0 +1,103 @@
+@namespace NeoUI.Demo.Shared.Common.Glass
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@if (Inspector)
+{
+    <div @ref="_element" class="neo-glass-inspector" role="img" tabindex="0" aria-label="@(Compound ? "Compound content lens. Drag over the text and image or use arrow keys; Shift moves further." : "Inspection lens. Drag over the artwork or use the arrow keys; Shift moves further.")" data-glass-mode="frost" style="@MaterialStyle">
+        <span class="neo-glass-surface" aria-hidden="true"></span>
+    </div>
+}
+else
+{
+    <nav @ref="_element" class="neo-glass-pill" aria-label="Field Notes" aria-describedby="glass-effective-status" data-glass-mode="frost" style="@MaterialStyle">
+        <span class="neo-glass-surface" aria-hidden="true"></span>
+        <span class="neo-glass-active" aria-hidden="true"></span>
+        @foreach (var item in Items)
+        {
+            <a @key="item.Id" href="@($"{HrefPrefix}#glass-{item.Id}")" aria-current="@(ActiveId == item.Id ? "location" : null)" @onclick="() => ActiveIdChanged.InvokeAsync(item.Id)">
+                <span aria-hidden="true" class="neo-glass-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                        @switch (item.Id)
+                        {
+                            case "journey":
+                                <path class="glass-house" d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3Z" />
+                                break;
+                            case "places":
+                                <circle cx="12" cy="12" r="9" /><path d="m16 8-2.5 5.5L8 16l2.5-5.5Z" />
+                                break;
+                            case "notes":
+                                <rect x="4" y="3" width="16" height="18" rx="4" /><path d="m8 12 3 3 5-6" />
+                                break;
+                            default:
+                                <circle cx="12" cy="12" r="9" /><circle cx="12" cy="9" r="3" /><path d="M6.5 19c.5-3 2.4-4.5 5.5-4.5s5 1.5 5.5 4.5" />
+                                break;
+                        }
+                    </svg>
+                </span><span class="neo-glass-label">@item.Label</span>
+            </a>
+        }
+    </nav>
+}
+
+@code {
+    // Links, activation, and state belong to Blazor. The browser module only paints.
+    public sealed record Item(string Id, string Label, string Icon);
+    [Parameter, EditorRequired] public IReadOnlyList<Item> Items { get; set; } = [];
+    [Parameter] public string ActiveId { get; set; } = "journey";
+    [Parameter] public EventCallback<string> ActiveIdChanged { get; set; }
+    [Parameter] public bool Enhanced { get; set; }
+    [Parameter] public string HrefPrefix { get; set; } = "/experiments/glass";
+    [Parameter] public int Tint { get; set; } = 72;
+    [Parameter] public int FrostBlur { get; set; } = 14;
+    [Parameter] public double LensBlur { get; set; } = 0;
+    [Parameter] public double Bend { get; set; } = 1.7;
+    [Parameter] public double Depth { get; set; } = .55;
+    [Parameter] public double Dispersion { get; set; } = 1.4;
+    [Parameter] public double Zoom { get; set; } = 1.29;
+    [Parameter] public double Squircle { get; set; }
+    [Parameter] public int Size { get; set; } = 150;
+    [Parameter] public bool Inspector { get; set; }
+    [Parameter] public bool Compound { get; set; }
+    [Parameter] public int ResetKey { get; set; }
+    [Parameter] public int Rim { get; set; } = 60;
+    [Parameter] public int Saturation { get; set; } = 120;
+    private string MaterialStyle => $"--glass-tint:{Tint}%;--glass-frost-blur:{FrostBlur}px;--glass-rim:{Rim}%;--glass-saturation:{Saturation}%;" + (Inspector ? $"width:{Size}px;height:{Size}px;" : "");
+    private object Appearance => new { enhanced = Enhanced, lensBlur = LensBlur, bend = Bend, depth = Depth, dispersion = Dispersion, zoom = Zoom, squircle = Squircle, saturation = Saturation, inspector = Inspector, compound = Compound, resetKey = ResetKey, statusId = Inspector ? (Compound ? "glass-compound-status" : "glass-inspector-status") : "glass-effective-status" };
+    private ElementReference _element;
+    private IJSObjectReference? _module;
+    private int? _handle;
+    private bool _disposed;
+    private Task _renderTask = Task.CompletedTask;
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => _renderTask = PaintAsync();
+
+    private async Task PaintAsync()
+    {
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/glass/glass.js");
+            if (_disposed) return;
+            if (_handle is null)
+                _handle = await _module.InvokeAsync<int>("mount", _element, Appearance);
+            else
+                await _module.InvokeVoidAsync("update", _handle, Appearance);
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { /* Native links and CSS frost remain usable if enhancement cannot load. */ }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        await _renderTask;
+        if (_module is null) return;
+        try
+        {
+            if (_handle is not null) await _module.InvokeVoidAsync("cleanup", _handle);
+            await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+        catch (TaskCanceledException) { }
+    }
+}

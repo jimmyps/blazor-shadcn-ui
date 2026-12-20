@@ -1,0 +1,52 @@
+@page "/experiments/glass/lighting"
+@layout NeoUI.Demo.Shared.Common.Glass.GlassLayout
+@using NeoUI.Demo.Shared.Common.Glass
+
+<PageTitle>Directional lighting · NeoUI Material Lab</PageTitle>
+
+<main class="light-study">
+    <a class="light-back" href="/experiments/glass"><LucideIcon Name="arrow-left" Size="15" /> Glass Lab</a>
+    <header>
+        <h1>Directional lighting</h1>
+        <p>Move the light around a floating bar and a multiline editor. Watch the bright edge turn toward the source and the shadow fall away.</p>
+    </header>
+    <div class="light-workbench">
+        <section class="light-preview" aria-label="Material preview" data-night="@Flag(_night)" data-neo-lit="@_lighting.EnabledAttribute" style="@_lighting.CssVariables">
+            <div class="light-tools">
+                <span><LucideIcon Name="notebook-pen" Size="17" /> Field notebook</span>
+                <div class="light-segment" role="group" aria-label="Backdrop">
+                    <button aria-pressed="@Flag(!_night)" @onclick="() => _night = false">Day</button>
+                    <button aria-pressed="@Flag(_night)" @onclick="() => _night = true">Night</button>
+                </div>
+            </div>
+            <div class="light-samples">
+                <div class="lit-surface light-bar" role="group" aria-label="Notebook">
+                    @for (var i = 0; i < Notebooks.Length; i++)
+                    {
+                        var index = i;
+                        <button aria-pressed="@Flag(_selected == index)" @onclick="() => _selected = index">
+                            <LucideIcon Name="@Notebooks[index].Icon" Size="17" />@Notebooks[index].Name
+                        </button>
+                    }
+                </div>
+                <div class="lit-surface light-composer">
+                    <label for="light-entry">@Notebooks[_selected].Name notebook</label>
+                    <textarea id="light-entry" rows="3" placeholder="Write a field note…" @bind="Draft" @bind:event="oninput"></textarea>
+                    <div class="light-footer"><LucideIcon Name="pencil" Size="14" /><span>@WordCount @(WordCount == 1 ? "word" : "words")</span></div>
+                </div>
+            </div>
+        </section>
+        <LabLightingControls @bind-Value="_lighting" />
+    </div>
+</main>
+
+@code {
+    private static readonly (string Name, string Icon)[] Notebooks = [("Coast", "waves"), ("Studio", "pencil-ruler"), ("Garden", "sprout")];
+    private readonly string[] _drafts = ["", "", ""];
+    private int _selected;
+    private LabLighting _lighting = new(Enabled: true);
+    private bool _night;
+    private string Draft { get => _drafts[_selected]; set => _drafts[_selected] = value; }
+    private int WordCount => Draft.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
+    private static string Flag(bool value) => value ? "true" : "false";
+}

@@ -1,0 +1,153 @@
+@page "/experiments/glass"
+@layout NeoUI.Demo.Shared.Common.Glass.GlassLayout
+@using NeoUI.Demo.Shared.Common.Glass
+@implements IDisposable
+@inject NavigationManager Navigation
+
+<PageTitle>NeoUI Glass — Field Notes</PageTitle>
+<link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/glass.css" />
+
+<div class="glass-demo" data-palette="@(_dark ? "dark" : "light")">
+    <header class="glass-header">
+        <a href="/" class="glass-brand"><span class="brand-mark" aria-hidden="true">n.</span>NeoUI <span class="glass-label">LAB / 001</span></a>
+        <a href="/experiments/glass/material" class="gallery-link">Live material switcher</a>
+        <a href="/components" class="gallery-link">Back to components <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8" stroke="currentColor" stroke-width="1.5" /></svg></a>
+    </header>
+    <main>
+        <section id="glass-journey" tabindex="-1" class="glass-hero" aria-labelledby="glass-title">
+            <div class="glass-eyebrow"><span></span> AN EXPERIMENT IN MATERIAL &amp; MOTION</div>
+            <div class="hero-copy"><h1 id="glass-title">A little more<br /><em>atmosphere.</em></h1>
+                <div class="hero-aside"><p>A field guide to softer interfaces.<br />Real navigation. A different material.</p><a href="/experiments/glass#glass-places" @onclick='() => _active = "places"'>Explore the landscape <span aria-hidden="true">↓</span></a></div>
+            </div>
+            <div class="glass-toolbar" aria-label="Glass appearance">
+                <div class="glass-mode-group" role="group" aria-label="Rendering mode">
+                    <button aria-pressed='@(_enhanced ? "false" : "true")' @onclick="() => _enhanced = false">CSS frost</button>
+                    <button aria-pressed='@(_enhanced ? "true" : "false")' @onclick="() => _enhanced = true">Enhanced glass <span aria-hidden="true">✧</span></button>
+                </div>
+                <button class="palette-button" aria-pressed='@(_dark ? "true" : "false")' @onclick="() => _dark = !_dark">@(_dark ? "☾ Dark" : "☼ Light")</button>
+                <span class="toolbar-hint"><span id="glass-inspector-status" role="status" aria-live="polite">Compare the circular lens and the navigation below.</span></span>
+            </div>
+            <div class="landscape" role="group" aria-label="Original abstract coastal landscape: coral sun, cobalt arch, lime ribbon and fine topographic contours">
+                <div class="art-caption">FIELD NOTES <span>36° 16′ N / 16° 18′ E</span></div>
+                <img data-glass-backdrop src="_content/NeoUI.Demo.Shared/glass/landscape.svg" alt="" />
+                <GlassPill Inspector="true" ResetKey="_resetKey" Enhanced="_enhanced" Tint="CurrentTint" FrostBlur="_frostBlur" LensBlur="@(_lensBlur / 10.0)" Bend="@(_bend / 100.0)" Depth="@(_depth / 100.0)" Dispersion="@(_dispersion / 100.0)" Zoom="@(_zoom / 100.0)" Squircle="@(_squircle / 100.0)" Size="_size" Rim="_rim" Saturation="_saturation" />
+                <div class="inspection-caption">INSPECTION LENS · DRAG OR USE ARROW KEYS</div>
+                <div class="art-bottom"><span>THE QUIET COAST</span><span>VOL. 01 — A STUDY IN COLOUR</span></div>
+            </div>
+            <div class="glass-caption"><span>01 / THE MATERIAL STUDY</span><p>Scroll slowly. Watch the contours pass beneath the floating lens.</p><span aria-hidden="true">↓</span></div>
+        </section>
+        <section class="glass-section compound-study" aria-labelledby="compound-title">
+            <div class="section-kicker">THROUGH THE WHOLE COMPOSITION</div>
+            <h2 id="compound-title">Words belong in the glass, too.</h2>
+            <p class="compound-explanation">Drag the lens across the heading and badge, or scroll the card beneath the floating navigation bar.</p>
+            <div class="compound-stage">
+                <div class="compound-content" data-glass-content>
+                    <img src="_content/NeoUI.Demo.Shared/glass/landscape.svg" alt="" />
+                    <span class="compound-badge">LIVE HTML</span>
+                    <strong>Find your<br />own way.</strong>
+                    <p>Text, image, colour.<br />One composition.</p>
+                    <span class="compound-detail" aria-hidden="true">✳</span>
+                </div>
+                <GlassPill Inspector="true" Compound="true" ResetKey="_resetKey" Enhanced="_enhanced" Tint="CurrentTint" FrostBlur="_frostBlur" LensBlur="@(_lensBlur / 10.0)" Bend="@(_bend / 100.0)" Depth="@(_depth / 100.0)" Dispersion="@(_dispersion / 100.0)" Zoom="@(_zoom / 100.0)" Squircle="@(_squircle / 100.0)" Size="_size" Rim="_rim" Saturation="_saturation" />
+            </div>
+            <p id="glass-compound-status" class="compound-status" role="status" aria-live="polite">CSS frost · compound content unfiltered</p>
+            <p class="compound-explanation">Bend, depth, dispersion, optical frost and shape affect this lens. Zoom applies to the artwork. Saturation also affects the WebGL content lens.</p>
+        </section>
+        <section id="glass-places" tabindex="-1" class="glass-section" aria-labelledby="places-title">
+            <div class="section-kicker">02 / PLACES TO PAUSE</div>
+            <h2 id="places-title">Follow your curiosity.</h2>
+            <div class="place-grid">
+                <article class="place-card coast"><span class="place-number">01</span><div class="place-art"><i></i><b></b></div><h3>The quiet coast</h3><p>Salt air, long shadows, no particular hurry.</p></article>
+                <article class="place-card studio"><span class="place-number">02</span><div class="place-art"><i></i><b></b></div><h3>A room for ideas</h3><p>Space to make something unexpected.</p></article>
+                <article class="place-card garden"><span class="place-number">03</span><div class="place-art"><i></i><b></b></div><h3>The green hour</h3><p>A small detour into a wilder kind of calm.</p></article>
+            </div>
+        </section>
+        <section id="glass-notes" tabindex="-1" class="glass-section material-notes" aria-labelledby="notes-title">
+            <div class="section-kicker">03 / MATERIAL NOTES</div><h2 id="notes-title">Clarity, with character.</h2>
+            <div class="notes-grid"><article><span>01</span><h3>Frost comes first.</h3><p>CSS blur and a tinted surface are the dependable baseline. Switch materials above to compare them over the very same artwork.</p></article>
+            <article><span>02</span><h3>A bend at the edge.</h3><p>Enhanced mode uses Glisse’s WebGL picture optics on the artwork lens, with SVG fallback. Navigation uses native backdrop refraction where supported, and artwork or frost fallback elsewhere.</p></article>
+            <article><span>03</span><h3>Comfort is built in.</h3><p>Reduced motion stops the sliding animation. Reduced transparency, increased contrast, and forced colours use a solid surface.</p></article></div>
+        </section>
+        <section id="glass-about" tabindex="-1" class="glass-section glass-about" aria-labelledby="about-title">
+            <div class="section-kicker">04 / ABOUT THE EXPERIMENT</div><h2 id="about-title">A surface, not a system.</h2><p>An opt-in NeoUI proof of concept. Blazor owns the links and active state; one shared browser module paints the material. No React or frame-by-frame server calls.</p>
+            <a href="/components">Return to the NeoUI gallery</a><small>Local artwork, drawn for this experiment. Lens model informed by <a href="https://github.com/0kzh/glisse">Glisse</a> · <a href="_content/NeoUI.Demo.Shared/glass/GLISSE-LICENSE.txt">MIT notice</a>.</small>
+        </section>
+    </main>
+    <details class="glass-settings">
+        <summary><span aria-hidden="true">☷</span> Glass settings <span class="settings-chevron" aria-hidden="true">+</span></summary>
+        <div class="glass-settings-body">
+            <a class="gallery-link" href="/experiments/glass/lighting">Explore directional lighting →</a>
+            <div class="settings-heading"><span>MATERIAL EDITOR</span><button @onclick="ResetAppearance">Reset</button></div>
+            <div class="settings-mode"><button aria-pressed='@(_enhanced ? "false" : "true")' @onclick="() => _enhanced = false">Use frost</button><button aria-pressed='@(_enhanced ? "true" : "false")' @onclick="() => _enhanced = true">Use enhanced</button></div>
+            <p>Compare the inspection lens on the artwork. Optical settings also affect the navigation; its fallback samples the artwork.</p>
+            <label for="glass-tint">Tint opacity <output for="glass-tint">@CurrentTint%</output></label>
+            <input id="glass-tint" type="range" min="@(_enhanced ? 0 : 60)" max="95" step="1" @bind="CurrentTint" @bind:event="oninput" />
+            <label for="glass-frost-blur">Frost blur <output for="glass-frost-blur">@_frostBlur px</output></label>
+            <input id="glass-frost-blur" type="range" min="0" max="24" step="1" @bind="_frostBlur" @bind:event="oninput" />
+            <label for="glass-saturation">Saturation <output for="glass-saturation">@_saturation%</output></label>
+            <input id="glass-saturation" type="range" min="50" max="180" step="5" @bind="_saturation" @bind:event="oninput" />
+            <label for="glass-rim">Rim light <output for="glass-rim">@_rim%</output></label>
+            <input id="glass-rim" type="range" min="0" max="100" step="5" @bind="_rim" @bind:event="oninput" />
+            <fieldset disabled="@(!_enhanced)">
+                <legend>LENS · GLISSE DEMO CONTROLS</legend>
+                <label for="glass-size">Size <output for="glass-size">@_size px</output></label>
+                <input id="glass-size" type="range" min="80" max="240" step="2" @bind="_size" @bind:event="oninput" />
+                <label for="glass-depth">Depth <output for="glass-depth">@F(_depth / 100.0)</output></label>
+                <input id="glass-depth" type="range" min="5" max="100" step="1" @bind="_depth" @bind:event="oninput" />
+                <label for="glass-bend">Bend <output for="glass-bend">@F(_bend / 100.0)</output></label>
+                <input id="glass-bend" type="range" min="-100" max="300" step="5" @bind="_bend" @bind:event="oninput" />
+                <label for="glass-dispersion">Dispersion <output for="glass-dispersion">@F(_dispersion / 100.0)</output></label>
+                <input id="glass-dispersion" type="range" min="0" max="300" step="5" @bind="_dispersion" @bind:event="oninput" />
+                <label for="glass-zoom">Zoom <output for="glass-zoom">@F(_zoom / 100.0)×</output></label>
+                <input id="glass-zoom" type="range" min="100" max="200" step="1" @bind="_zoom" @bind:event="oninput" />
+                <label for="glass-lens-blur">Frost <output for="glass-lens-blur">@F(_lensBlur / 10.0) px</output></label>
+                <input id="glass-lens-blur" type="range" min="0" max="120" step="5" @bind="_lensBlur" @bind:event="oninput" />
+                <label for="glass-squircle">Squircle <output for="glass-squircle">@F(_squircle / 100.0)</output></label>
+                <input id="glass-squircle" type="range" min="0" max="100" step="5" @bind="_squircle" @bind:event="oninput" />
+            </fieldset>
+            <LabLightingControls />
+            <p class="settings-note">Drag the lens or focus it and use arrow keys. Size changes the inspection lens. Depth sets bevel width; negative bend reverses it. Zoom magnifies the picture, dispersion splits its colours. Accessibility preferences override the material.</p>
+        </div>
+    </details>
+    <div class="glass-dock">
+        <GlassPill Items="_items" @bind-ActiveId="_active" Enhanced="_enhanced" Tint="CurrentTint" FrostBlur="_frostBlur" LensBlur="@(_lensBlur / 10.0)" Bend="@(_bend / 100.0)" Depth="@(_depth / 100.0)" Dispersion="@(_dispersion / 100.0)" Zoom="@(_zoom / 100.0)" Squircle="@(_squircle / 100.0)" Size="_size" Rim="_rim" Saturation="_saturation" />
+        <div class="dock-caption"><span id="glass-effective-status" role="status" aria-live="polite"></span></div>
+    </div>
+</div>
+
+@code {
+    private bool _dark, _enhanced;
+    private int _tint = 72, _clearTint = 12, _frostBlur = 14, _lensBlur = 0, _bend = 170, _rim = 80, _saturation = 120;
+    private int _size = 150, _depth = 55, _dispersion = 140, _zoom = 129, _squircle, _resetKey;
+    private int CurrentTint { get => _enhanced ? _clearTint : _tint; set { if (_enhanced) _clearTint = value; else _tint = Math.Max(60, value); } }
+    private static string F(double value) => value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+    [CascadingParameter] public LabMaterialProvider Provider { get; set; } = default!;
+    private void ResetAppearance()
+    {
+        Provider.SetLighting(new());
+        (_tint, _clearTint, _frostBlur, _lensBlur, _bend, _rim, _saturation) = (72, 12, 14, 0, 170, 80, 120);
+        (_size, _depth, _dispersion, _zoom, _squircle) = (150, 55, 140, 129, 0);
+        _resetKey++;
+    }
+    protected override void OnInitialized()
+    {
+        SetLocation(Navigation.Uri);
+        Navigation.LocationChanged += LocationChanged;
+    }
+    private void SetLocation(string uri)
+    {
+        var fragment = new Uri(uri).Fragment;
+        if (_items.Any(item => fragment == $"#glass-{item.Id}")) _active = fragment[7..];
+        else if (fragment.Length == 0) _active = "journey";
+    }
+    private void LocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        SetLocation(args.Location);
+        _ = InvokeAsync(StateHasChanged);
+    }
+    public void Dispose() => Navigation.LocationChanged -= LocationChanged;
+    private string _active = "journey";
+    private readonly IReadOnlyList<GlassPill.Item> _items = [
+        new("journey", "Journey", "◈"), new("places", "Places", "⌁"),
+        new("notes", "Notes", "≡"), new("about", "About", "○")];
+}

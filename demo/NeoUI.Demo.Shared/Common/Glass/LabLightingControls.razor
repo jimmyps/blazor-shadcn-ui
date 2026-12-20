@@ -1,0 +1,42 @@
+@namespace NeoUI.Demo.Shared.Common.Glass
+
+<section class="light-controls" aria-label="Lighting controls">
+    <div class="light-heading">
+        <h2>Light source</h2>
+        <label class="light-switch"><input type="checkbox" @bind:get="Current.Enabled" @bind:set="v => Set(Current with { Enabled = v })" />Lighting enabled</label>
+    </div>
+    <fieldset disabled="@(!Current.Enabled)">
+        <legend class="light-sr">Light properties</legend>
+        <div class="light-bearing">
+            <span class="light-dial" aria-hidden="true" style="@($"--bearing:{Current.Direction}deg")"><i></i></span>
+            <span>@Directions[(int)Math.Round(Current.Direction / 45.0) % 8]</span>
+        </div>
+        <label for="light-angle">Direction <output for="light-angle">@Current.Direction°</output></label>
+        <input id="light-angle" type="range" min="0" max="359" @bind:get="Current.Direction" @bind:set="v => Set(Current with { Direction = v })" @bind:event="oninput" />
+        <label for="light-strength">Light intensity <output for="light-strength">@Current.Intensity%</output></label>
+        <input id="light-strength" type="range" min="0" max="100" @bind:get="Current.Intensity" @bind:set="v => Set(Current with { Intensity = v })" @bind:event="oninput" />
+        <label for="light-bevel">Bevel size <output for="light-bevel">@Current.BevelSize px</output></label>
+        <input id="light-bevel" type="range" min="0" max="24" step="1" @bind:get="Current.BevelSize" @bind:set="v => Set(Current with { BevelSize = v })" @bind:event="oninput" />
+        <label for="light-offset">Shadow offset <output for="light-offset">@Current.ShadowOffset px</output></label>
+        <input id="light-offset" type="range" min="0" max="24" step="1" @bind:get="Current.ShadowOffset" @bind:set="v => Set(Current with { ShadowOffset = v })" @bind:event="oninput" />
+        <label for="light-depth">Shadow depth <output for="light-depth">@Current.ShadowDepth px</output></label>
+        <input id="light-depth" type="range" min="0" max="16" @bind:get="Current.ShadowDepth" @bind:set="v => Set(Current with { ShadowDepth = v })" @bind:event="oninput" />
+    </fieldset>
+    <button class="light-reset" @onclick="Reset"><LucideIcon Name="rotate-ccw" Size="14" /> Reset lighting</button>
+</section>
+
+@code {
+    private static readonly string[] Directions = ["Above", "Upper right", "Right", "Lower right", "Below", "Lower left", "Left", "Upper left"];
+    [CascadingParameter] public LabLighting AppLighting { get; set; } = new();
+    [CascadingParameter] public LabMaterialProvider Provider { get; set; } = default!;
+    [Parameter] public LabLighting? Value { get; set; }
+    [Parameter] public EventCallback<LabLighting> ValueChanged { get; set; }
+    private LabLighting Current => Value ?? AppLighting;
+    private Task Reset() => Set(new LabLighting(Enabled: Value is not null));
+    private Task Set(LabLighting next)
+    {
+        if (Value is not null) return ValueChanged.InvokeAsync(next);
+        Provider.SetLighting(next);
+        return Task.CompletedTask;
+    }
+}

@@ -1,0 +1,295 @@
+# NeoUI Glass Lab
+
+An opt-in, demo-scoped Blazor experiment at `/experiments/glass`. Open **Glass
+Lab** from the gallery. The public Site runs the same components through the
+existing WebAssembly host. Main, package sources/references, theme defaults and
+release configuration are unchanged.
+
+[Roadmap](glass-roadmap.md) · [Live material switching and component architecture](glass-material.md)
+
+## Run and build
+
+With the repo's .NET 10 SDK and its existing Node/Tailwind development tooling:
+
+```sh
+dotnet run --project demo/NeoUI.Demo.Server --no-launch-profile --urls http://0.0.0.0:3000
+# Static/public build:
+dotnet publish demo/NeoUI.Demo.Wasm -c Release -p:CI=true -p:WasmBuildNative=false -o published
+```
+
+`published/wwwroot` is a static, browser-executed Blazor app. The public Site
+opens the Glass Lab route and includes an HTML entry for direct route reloads.
+There is no visitor authentication or server circuit in the public build.
+
+## Material comparison
+
+CSS frost is the initial baseline. The inspection lens samples the explicitly
+marked **local SVG artwork** with Glisse’s WebGL 2 picture shader, retaining the
+small SVG viewport when WebGL is unavailable or a context is lost. Navigation now uses the same WebGL picture
+shader while it overlaps the artwork. Partial overlap clips the GPU image to
+the artwork and uses frost only outside the picture, avoiding a whole-pill flip
+at the first intersecting edge. Outside the picture, Chromium uses its native
+SVG backdrop and other engines use CSS frost. Without WebGL, the prior native
+backdrop/artwork-SVG/frost paths remain available. The dock states the effective
+renderer, including fallback and accessibility overrides.
+
+The initial prototype's 72% tint and narrow, weak displacement largely hid the
+bend. Its Chromium-only CSS backdrop URL also silently fell back in other
+engines. Enhanced mode now defaults to 12% tint, 1.29× magnification, 1.4 colour
+dispersion, and zero optical frost. Navigation text has independent readable
+plates. Frost retains a separate 72% tint; adjusting one mode doesn't erase the
+other mode's tint. Switching modes stays on the same artwork and scroll position.
+
+## Controls
+
+The six controls in Glisse's lens demo are recreated with the same ranges and
+initial values. **Squircle** also recreates its separate corner-shape control.
+The original tint, saturation, frost-baseline and rim controls remain available.
+
+| Control | Initial | Range | Meaning |
+| --- | --- | --- | --- |
+| Size | 150px | 80–240px | Inspection lens diameter; navigation keeps usable dimensions |
+| Depth | .55 | .05–1 | Bevel band as a fraction of half the shorter side |
+| Bend | 1.70 | -1–3 | Refraction reach relative to bevel width; negative reverses it |
+| Dispersion | 1.40 | 0–3 | Red/green/blue ray separation; zero recombines identical rays |
+| Zoom | 1.29× | 1–2× | Magnification around the lens centre |
+| Frost | 0px | 0–12px | Gaussian blur of the refracted image |
+| Squircle | 0 | 0–1 | Circle-to-superellipse geometry and matching optical normals |
+| Tint opacity | Frost 72%, enhanced 12% | Frost 60–95%, enhanced 0–95% | Surface tint |
+| Frost blur | 14px | 0–24px | CSS baseline/fallback blur |
+| Saturation | 120% | 50–180% | Material colour saturation |
+| Rim light | 80% | 0–100% | Edge highlight strength |
+
+The fixed **Glass settings** disclosure includes mode controls and Reset. Native
+range inputs support keyboard/touch, expose their values, and update live. Lens
+controls are disabled in frost mode. Reset restores all settings; choices remain
+local to the page. Size changes the inspection lens only. Other lens settings
+also affect the navigation. The artwork-only fallback applies while the pill
+overlaps the artwork.
+
+## Browser renderer and ownership
+
+`Common/Glass/GlassPill.razor` owns native links, active state and application
+settings. `Inspector=true` renders the movable inspection surface with the
+same renderer. Tab/Shift+Tab/Enter, touch, URL history and deep links remain
+native/Blazor interactions. Active state reflects the selected URL destination;
+manual scrolling is not scrollspy.
+
+`wwwroot/glass/glass.js` is one dependency-free ES module with:
+
+- `mount(element, options) -> handle`
+- `update(handle, options)`
+- `cleanup(handle)`
+
+Options include `enhanced`, `depth`, `bend`, `dispersion`, `zoom`, `lensBlur`,
+`squircle`, `saturation` and an optional `statusId`. Inputs are bounded. Tint and
+rim are CSS variables. Static assets ship at
+`/_content/NeoUI.Demo.Shared/glass/`; consumers need no React, npm or bundler.
+The existing gallery uses its usual development tools.
+
+The renderer computes signed edge normals and a normalized quartic/Snell bezel
+profile. Separate greyscale displacement maps for X/Y avoid wide-gamut drift.
+Three RGB rays share the same centre zoom, bend by different amounts, and are
+recombined using Glisse's premultiplied-thirds method. Frost and saturation are
+applied after recombination on the SVG fallback.
+
+The inspection/fallback SVG filter is applied to a local artwork `<image>` inside
+a clipped viewport. Source placement reproduces cover sizing, object position
+and CSS colour treatment. Outside the artwork, the Chromium fixed pill uses a CSS backdrop URL referencing
+the optical graph in a body-level SVG registry, as Glisse does for native backdrop lenses. Arbitrary page DOM is never captured to an image.
+Pointer capture and arrow/Shift-arrow keyboard movement keep the inspection lens
+inside the artwork; movement stays entirely in the browser. The root surface is bounded to 800 × 260 CSS pixels and 180,000 output pixels.
+Only the pill and inspection lens are rendered, not a page-sized filter.
+
+Geometric fields are cached until dimensions/depth/corner shape change. Optical
+maps regenerate for bend/zoom/dispersion changes, while tint, blur, saturation and
+rim changes reuse them. The inspection lens moves with its artwork and needs no
+scroll alignment. A WebGL fixed pill follows browser animation frames, reusing
+its texture and skipping GPU draws when relative geometry is unchanged. The
+follower stops in frost/solid mode, while hidden, after GPU failure, and on
+disposal. The native backdrop needs no JavaScript alignment. The fixed SVG
+artwork fallback aligns directly in its passive scroll handler, without an extra
+queued frame. Unchanged SVG image sources and attributes are not rewritten. Resize and
+theme changes coalesce in a browser animation frame. There is no per-frame or scroll-driven .NET interop.
+
+The user subsequently authorized WebGL for picture-optics parity. `picture.js`
+ships Glisse’s original WebGL 2 vertex/fragment shader, pinned to the attribution
+commit below, behind a plain JavaScript lifecycle adapter. It preserves the
+shader’s bevel profile, seven weighted colour samples, mipmapped Gaussian frost,
+centre zoom, superellipse normals, saturation and directional rim lighting.
+A still texture uploads once per source/theme; moving or retuning the lens only
+updates uniforms and draws its small canvas. Unchanged relative geometry skips
+drawing, so scrolling artwork and inspector together requires no render loop.
+Context loss falls back to SVG. Switching to frost, unmounting or detaching deletes
+the texture/program/shaders, removes the canvas and releases its WebGL context.
+No React or npm runtime is shipped. This adapter covers the demo’s local still
+artwork, not upstream video/canvas sources, layered controls or all React widgets.
+
+Each mount owns its SVG, resize observation, image-load/media/scroll listeners
+and pending frame. Explicit disposal, idempotent remount and a shared detach
+observer release all of them. The detach observer disconnects when empty.
+Blazor awaits pending rendering when disposing its module reference.
+
+## Accessibility
+
+Labels and focus outlines are outside the optical filter. Navigation links have
+44px minimum height and independent readable plates in clear mode. The settings
+panel is a nonmodal native disclosure and leaves navigation accessible on mobile.
+Reduced motion disables highlight transitions. Reduced transparency, increased
+contrast and forced colours take priority and select solid surfaces. Forced
+colours use system link/selection colours. A blocked module leaves native links
+and a CSS selected-link highlight. There are no automatic theme changes.
+
+## Attribution
+
+The framework-independent geometry, quartic bezel and RGB recombination adapt
+[Glisse lens.ts](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/src/internal/lens.ts),
+with [refraction.ts](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/src/internal/refraction.ts)
+as a pipeline reference. Control ranges come from its `site/src/pages/pages.tsx`.
+Glisse is copyright (c) 2026 Kelvin Zhang, MIT licensed. The complete notice is
+embedded in `glass.js` and shipped as `GLISSE-LICENSE.txt`. The shader in `picture.js` is copied from its `internal/optics.ts` with the full
+MIT notice. No React wrappers, upstream photographs, or runtime dependencies
+are imported.
+`landscape.svg` and card illustrations are original local artwork.
+
+## Verification
+
+The focused browser suite is `tests/browser/glass.spec.mjs`. With a demo host
+running, set `NEOUI_GLASS_URL` (default `http://127.0.0.1:3000`) and run:
+
+```sh
+cd tests/browser
+npm ci
+NEOUI_GLASS_BROWSERS=chromium,firefox,webkit node --test glass.spec.mjs
+```
+
+Chromium defaults to `/usr/bin/chromium`; set `NEOUI_CHROMIUM_PATH` if needed.
+The checks cover material rendering, all lens controls, map reuse/invalidation,
+geometry, contrast preferences, native navigation, lifecycle and mobile layout.
+Browser QA for each revision is recorded separately; previous prototype results
+must not be interpreted as qualification of this new renderer. Real Safari/iOS,
+Android hardware and low-end performance need their own verification.
+
+### Published scroll-path verification (2026-12-02)
+
+The public WebAssembly entry was checked in shared Chrome: native backdrop mode
+remained active while scrolling from artwork to page content; Zoom responded to
+keyboard input and Reset restored 1.29×. Leaving for the component gallery removed
+both optical surfaces and the body-level filter registry; remounting created one
+registry. Screenshot evidence is in `/workspace/neoui-glass-evidence/scroll-native.jpg`.
+This was functional/visual QA, not an instrumented frame-time benchmark. The
+updated multi-engine suite was syntax checked, not executed in the managed
+browser environment. Firefox, Safari/iOS and low-end device timing remain unverified.
+
+### WebGL revision verification (2026-12-02)
+
+The Release WebAssembly publish passed. Both shader strings were checked byte
+for byte against the pinned Glisse source. `node --test tests/browser/glass-picture.test.mjs` passes two adapter tests covering Glisse
+uniform units, geometry/control updates, unchanged-frame skipping, texture reuse
+and source/theme invalidation, context loss and idempotent GPU resource release.
+The integration suite includes a separate GPU test and explicitly exercises SVG
+with WebGL disabled; that multi-engine suite has not been executed here.
+
+The public entry was checked in shared Chrome. This instance returns null for
+`canvas.getContext('webgl2')`; the surface diagnostic reports “WebGL 2 unavailable”.
+SVG fallback, Zoom/Squircle keyboard controls, frost switching and navigation
+cleanup were verified. Actual shader pixels and timing need verification on a
+WebGL-capable browser; no GPU visual parity claim is made from adapter tests.
+
+### Fixed pill picture path (2026-12-02)
+
+The circle/pill discrepancy was real: only the inspector used WebGL before this
+revision. Both surfaces now use the same picture shader. The pill follows the
+source geometry once per browser frame, as upstream picture optics does, instead
+of waiting for an SVG filter repaint. Its still texture is retained across the
+artwork boundary and reused when scrolling back. A clipped partial-overlap canvas
+keeps the portion over artwork refracted; the rest uses CSS frost. WebGL still
+cannot sample arbitrary page DOM, so outside-artwork fallbacks remain intentional.
+
+Four Node adapter/follower tests pass, including fixed-pill origin changes without
+texture re-upload, single-frame scheduling and pause/disposal cancellation.
+The browser suite includes fixed-pill GPU scrolling and partial-overlap assertions;
+actual GPU timing still requires a WebGL-capable browser.
+
+### Tint/rim correctness and selection interaction (2026-12-03)
+
+The navigation tint plate now reads `--glass-tint` directly, with no light/dark
+opacity floor. Its extra CSS edge highlights read `--glass-rim`; zero removes
+them as well as the shader/SVG rim. Selected-item fill and cast shadows retain
+their separate roles. Accessibility solid-surface preferences still take priority.
+
+The shared `selection.js` controller adapts Glisse's tab-bar slide/lift behavior:
+press lifts the capsule, horizontal drag follows the pointer, release activates
+the nearest native link, and changes spring into place. Vertical touch scrolling,
+modified clicks and keyboard activation retain native behavior. The lift grows
+27px horizontally and 20px vertically, following Glisse's tab-bar defaults. The
+copied analytic spring core in `spring.js` preserves its MIT notice. Motion and
+less-transparency preferences suppress lifting. Timers, pointer capture, spring
+frames and the nested optical handle are released at cleanup.
+
+The moving selection samples the artwork through the shared lens renderer (or
+native SVG backdrop where available) and loses its green fill while raised.
+Labels remain native and above the selection: upstream's separate ink/label
+refraction pass is not included. There is no React or per-frame Blazor interop.
+Six Node renderer/spring/gesture tests pass; the expanded integration suite is recorded
+separately from live browser verification.
+
+### Compound content and selection ink (2026-12-03)
+
+`content.js` wraps Glisse's framework-independent `createLens` from `lens.ts`.
+The JavaScript in `upstream/lens.js` and `upstream/svg.js` is type-stripped from
+commit `91ea5e93786588b57c952ba28add1a4192caecc0`, with complete MIT notices.
+Imports target the existing browser spring module. Adaptations bound the encoded
+map cache to 64 entries, accept the demo's superellipse exponent, and release
+unused caches/empty filter registries after the final lens is destroyed.
+Consumers receive plain static ES modules; no React, npm or TypeScript runtime.
+
+A lifted selection now filters an inert, aria-hidden visual copy of its text and
+SVG icons with Glisse's ink-aware RGB coverage. Original glyphs become transparent
+only during the lift; original anchors, accessible names, hit targets and focus
+outlines remain intact. The copy has no anchors or IDs, is rebuilt only when its
+source layout/appearance changes, and disappears when the selection rests. The
+same bend, depth, dispersion and optical frost controls tune this pass, without
+adding a separate hidden blur or rim. Its source stays a small label strip.
+
+`GlassPill Compound=true Inspector=true` uses an explicitly marked sibling
+`data-glass-content` region instead of the artwork texture. The added demo shows
+real HTML text, an image and CSS badge composited by an SVG filter. Source area is
+capped at 180,000 CSS pixels; the example is at most 600×280. It is not a full-page
+DOM screenshot/capture. Filtering arbitrary large page trees, especially while
+scrolling on Safari, is intentionally outside this bounded experiment. Zoom and
+saturation remain image-path controls, explained beside the compound example.
+CSS frost/accessibility overrides remove the compound filter. Cleanup restores
+the source's inline filter and releases graphs, copies and shared registry.
+
+Live shared-Chrome verification: compound source acquired a `glisse-lens` filter
+and its filter ID changed with arrow movement; text visibly bent at the lens rim.
+A held tab displayed the SVG-filtered label copy with no copied anchors; the
+original visual text returned at rest. Keyboard activation retained an unfiltered
+3px focus outline. Frost restored the compound source's empty inline filter.
+Leaving the demo removed all optical filters, label copies and content registries.
+Real Safari/iOS and multi-engine automated execution remain unverified.
+
+The compound inspector suspends its source filter when the lens leaves the
+viewport or the document is hidden. Pointer moves use the latest position once
+per animation frame. The navigation's three springs share a single paint per
+tick. The label lens stretches its fitted map across intermediate widths and
+continues to place the filter at the live bounds. Scrolling the artwork only
+updates the picture renderer. Run `node --test tests/browser/glass-*.test.mjs`
+to check spring batching, placement counts, map reuse and cleanup.
+
+### Marked HTML on WebKit
+
+The compound card is a bounded `data-glass-content` source. Its inspection
+lens and a pill fully over the card can share the same source. Chromium uses
+its live backdrop for the pill. Other engines select the marked region while it
+covers the pill. The demo limits source area to 180,000 CSS pixels.
+
+On WebKit with WebGL 2, the port of Glisse's `drawn.ts` paints supported text,
+images and CSS layers into a shared texture. Only the bent rim is drawn over
+the real page. Relative movement reuses static content, while edits, font
+loads, palette changes and resize invalidate it. Zoom remains an artwork
+setting. Complex CSS paint and cross-origin media have the same fidelity
+limits as the upstream canvas painter. With no usable WebGL context, the
+bounded SVG filter handles the marked content. Both paths retain original
+links and text in the DOM.

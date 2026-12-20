@@ -1,0 +1,38 @@
+@page "/experiments/glass/material"
+@layout NeoUI.Demo.Shared.Common.Glass.GlassLayout
+@using NeoUI.Demo.Shared.Common.Glass
+
+<PageTitle>Live material switcher · NeoUI Glass Lab</PageTitle>
+<link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/glass.css" />
+
+<AppProvider>
+    <main class="glass-demo lab-material-page" data-palette="light">
+        <a href="/experiments/glass" class="gallery-link">← Field Notes / Glass Lab</a>
+        <h1>Live material switcher</h1>
+        <p>Choose a material, then hover or hold Record visit to feel how the button responds. Use Space or Enter to try it with a keyboard.</p>
+        <LabMaterialSwitcher />
+        <div class="lab-material-art">
+            <img src="_content/NeoUI.Demo.Shared/glass/landscape.svg" data-glass-backdrop alt="" />
+            <div class="lab-material-actions">
+                <LabMaterialButton OnClick="RecordVisit">Record visit</LabMaterialButton>
+                <LabMaterialButton OnClick="Cycle">Cycle material</LabMaterialButton>
+            </div>
+        </div>
+        <LabLightingControls />
+        <output aria-live="polite">@Current · Visits recorded: @_visits</output>
+    </main>
+</AppProvider>
+
+@code {
+    [CascadingParameter] public LabMaterial Current { get; set; }
+    [CascadingParameter] public LabMaterialProvider Provider { get; set; } = default!;
+    private int _visits;
+    private void RecordVisit() => _visits++;
+
+    private void Cycle() => Provider.SetMaterial(Current switch
+    {
+        LabMaterial.Standard => LabMaterial.Frost,
+        LabMaterial.Frost => LabMaterial.Glass,
+        _ => LabMaterial.Standard
+    });
+}

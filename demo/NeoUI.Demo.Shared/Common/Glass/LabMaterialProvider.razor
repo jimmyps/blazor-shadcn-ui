@@ -1,0 +1,27 @@
+@namespace NeoUI.Demo.Shared.Common.Glass
+
+<CascadingValue Value="this" IsFixed="true">
+    <CascadingValue Value="_material">
+        <CascadingValue Value="_lighting">@ChildContent</CascadingValue>
+    </CascadingValue>
+</CascadingValue>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    private LabMaterial _material;
+    private LabLighting _lighting = new();
+
+    public void SetLighting(LabLighting lighting)
+    {
+        if (_lighting == lighting) return;
+        _lighting = lighting;
+        StateHasChanged();
+    }
+
+    public void SetMaterial(LabMaterial material)
+    {
+        if (_material == material) return;
+        _material = material;
+        StateHasChanged();
+    }
+}
