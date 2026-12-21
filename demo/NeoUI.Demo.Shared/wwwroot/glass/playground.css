@@ -145,8 +145,14 @@
 
 .lab-adjust .lab-range:has(input[aria-label="Rim strength"]) { grid-template-columns:90px 1fr 43px; }
 .material-lab .neo-glass-pill [data-rim],.material-popup [data-rim] { display:none; }
-.material-lab[data-preset=Liquid][data-crystal=off] :is(.lab-glass-face,.neo-glass-pill),
-.material-popup[data-crystal=off],.material-flight[data-crystal=off] { --glass-rim:0%!important; }
+/* Suppress reflections on each face while preserving the panel's cast shadow. */
+.material-lab[data-preset=Liquid][data-crystal=off] :is(.lab-glass-face,.neo-glass-pill,.neo-glass-inspector),
+.material-popup[data-crystal=off] [data-material-face=panel] { --glass-rim:0%; }
+.material-lab[data-preset=Liquid][data-crystal=off] .lab-composer,
+:is(.material-popup,.material-flight)[data-crystal=off] {
+    --rim-contact:0 0 transparent;
+    --rim-reflection:0 0 transparent;
+}
 
 .material-lab[data-preset=Liquid][data-highlight-only] :is(.lab-glass-face,.neo-glass-pill) > .neo-glass-surface,
 .material-popup[data-highlight-only] .neo-glass-surface,
@@ -156,7 +162,7 @@
         inset 0 -.5px 0 rgb(255 255 255 / calc(var(--rim-strength) * .8)),
         inset 0 0 0 .5px rgb(255 255 255 / calc(var(--rim-strength) * .65));
 }
-:is(.material-popup,.material-flight):is([data-highlight-only],[data-crystal=off]) { --rim-contact:0 0 transparent; }
+:is(.material-popup,.material-flight)[data-highlight-only] { --rim-contact:0 0 transparent; }
 
 /* Portals keep NeoUI's focus and positioning. Only the decorative layer
    samples the backdrop, with a stronger tint to keep menu text readable. */

@@ -99,7 +99,7 @@ neo-lab-edge::after { content:"";background:inherit;border-radius:inherit;box-sh
 .note-options input { accent-color:var(--accent); }
 .note-optics { display:grid;grid-template-columns:auto minmax(0,1fr) 48px;align-items:center;gap:6px 12px;margin-top:12px;font-size:14px; }
 .note-optics input { width:100%;min-height:26px; }
-.note-app:has(.note-strip neo-lab-edge:is([data-renderer="CSS rim"],[data-renderer="Solid"])) .note-rim-width { display:none; }
+.note-app:has(.note-strip neo-lab-edge:is([data-renderer="CSS rim"],[data-renderer="Solid"],[renderer=css])) .note-rim-width { display:none; }
 .note-optics output { text-align:right;color:var(--muted);font-variant-numeric:tabular-nums; }
 .note-night { display:block;margin-top:16px;font-size:15px; }
 .note-options .light-controls { padding-bottom:0; }

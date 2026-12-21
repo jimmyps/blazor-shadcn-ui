@@ -209,6 +209,14 @@ test('Liquid routes menus and bends actual journal text without uploading again 
         };
         await nav.filter({hasText:'SVG backdrop'}).waitFor();
         assert.equal(await width.inputValue(),'14');
+        const filters=()=>page.locator('[data-material-face=control], [data-material-face=nav]').evaluateAll(
+            els=>els.map(el=>getComputedStyle(el.querySelector('.neo-glass-surface')).backdropFilter));
+        const before=await filters();
+        assert.equal(before.length,4);
+        assert(before.every(f=>f.includes('neo-glass-lens-')));
+        await rim.uncheck();
+        await page.waitForSelector('.material-lab[data-crystal=off]');
+        assert.deepEqual(await filters(),before,'toggling the glint should preserve each SVG filter');
         await menu('trip-menu','native-svg-backdrop');
         await renderer.selectOption('webgl');
         await controls.filter({hasText:'WebGL 2'}).waitFor();
@@ -242,10 +250,19 @@ test('Liquid routes menus and bends actual journal text without uploading again 
         await canvas.waitFor({state:'detached'});
         await width.fill('6');
         await controls.filter({hasText:'WebGL 2'}).waitFor();
-        await rim.uncheck();
-        await controls.filter({hasText:'CSS frost'}).waitFor();
-        await width.waitFor({state:'detached'});
+        const face=page.locator('.material-trigger .neo-glass-surface').first();
+        const strength=()=>face.evaluate(el=>getComputedStyle(el).getPropertyValue('--glass-rim').trim());
+        const bend=await face.locator('canvas').elementHandle();
+        assert.equal(await strength(),'0%');
         await rim.check();
+        await page.waitForSelector('.material-lab[data-crystal=on]');
+        assert.equal(await strength(),'75%');
+        await rim.uncheck();
+        await page.waitForSelector('.material-lab[data-crystal=off]');
+        assert.equal(await width.inputValue(),'6');
+        assert.equal(await strength(),'0%');
+        assert(await bend.evaluate(c=>c.isConnected),'the WebGL lens stays mounted');
+        assert.equal(await controls.textContent(),'WebGL 2');
         await renderer.selectOption('css');
         await controls.filter({hasText:'CSS frost'}).waitFor();
         await page.getByRole('button',{name:'Reset settings'}).click();

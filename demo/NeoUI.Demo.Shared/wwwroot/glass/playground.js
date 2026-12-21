@@ -103,7 +103,7 @@ export function start(root) {
             }
             optics ??= await import('./glass.js');
             if(current!==revision || !root.isConnected) return;
-            const needsScene=settings.crystalRim && settings.rimWidth>0 &&
+            const needsScene=settings.rimWidth>0 &&
                 (settings.renderer==='webgl' || (settings.renderer==='auto' && !optics.nativeBackdrop()));
             if(!needsScene) {
                 scene?.destroy();

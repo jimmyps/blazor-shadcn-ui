@@ -53,11 +53,8 @@
                         </select>
                     </label>
                     <label>Crystal rim <input type="checkbox" @bind="CrystalRim" /></label>
-                    @if (CrystalRim)
-                    {
-                        @Slider("Rim width", RimWidth, 0, 14, " px", value => RimWidth=value)
-                        @if (RimWidth == 0) { <small>Highlight only</small> }
-                    }
+                    @Slider("Rim width", RimWidth, 0, 14, " px", value => RimWidth=value)
+                    @if (CrystalRim && RimWidth == 0) { <small>Highlight only</small> }
                     <label>Quality <select @bind="Quality"><option value="auto">Auto</option><option value="standard">Standard</option><option value="advanced">Advanced</option></select></label>
                 }
                 @if (Preset is "Liquid" or "Frosted")
@@ -138,7 +135,7 @@
         "Classic" => "Opaque surfaces with crisp borders. Turn on lighting to shape the edges.",
         "Sculpted" => "A solid face with directional highlights, a bevel and a soft shadow.",
         "Frosted" => "Blur and tint soften the scene behind each control.",
-        _ when Renderer == "css" || !CrystalRim || RimWidth == 0 => "The bar, buttons and menus use CSS. The picture lens keeps its own optics.",
+        _ when Renderer == "css" || RimWidth == 0 => "The bar, buttons and menus use CSS. The picture lens keeps its own optics.",
         _ when Quality == "auto" => "Color separation on the bar and lens only.",
         _ when Quality == "standard" => "Refraction without color separation.",
         _ => "Color separation on all lenses when dispersion is above zero."

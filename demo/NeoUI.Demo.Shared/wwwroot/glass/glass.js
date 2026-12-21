@@ -49,9 +49,9 @@ const styleValue=(node,name,value)=>{if(node.style[name]!==value)node.style[name
 const bounded = (value, fallback, min, max) => Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 function appearance(state, options) {
     state.enhanced = !!options.enhanced;
+    // The curved band bends the backdrop independently of its painted glint.
     state.refract = state.enhanced && (!options.renderer ||
-        (options.renderer!=='css' && options.crystalRim && options.rimWidth>0));
-    state.crystalRim = options.crystalRim;
+        (options.renderer!=='css' && options.rimWidth>0));
     state.scene = options.scene;
     state.panel = !!options.panel;
     state.rimWidth = options.rimWidth;
@@ -590,14 +590,14 @@ export function installEdgeElement() {
     customElements.define('neo-lab-edge',class extends HTMLElement {
         static observedAttributes=['rim','rim-width'];
         rimWidth(radius) {
-            if (this.getAttribute('rim')==='off') return 0;
             return Math.min(Number(this.getAttribute('rim-width') ?? 14),radius*.58);
         }
         attributeChangedCallback(name) {
-            // The paper adapter observes both attributes and reuses its texture.
-            if (!this.isConnected || this.release) return;
-            if (name==='rim') this.select?.();
-            else if (this.resize) this.refresh();
+            if (!this.isConnected) return;
+            // The rim is a CSS overlay. Keep the active filter or texture intact.
+            if (name==='rim') {
+                if (this.path) this.report(this.path);
+            } else if (this.resize) this.refresh();
         }
         connectedCallback() {
             this.hostSurface=this.parentElement;
@@ -608,7 +608,6 @@ export function installEdgeElement() {
                 const mode=this.getAttribute('renderer');
                 if (this.solid.matches || mode==='css') return;
                 if (mode==='auto' && nativeBackdrop()) {
-                    if (this.getAttribute('rim')==='off') return;
                     this.resize=new ResizeObserver(()=>this.refresh());
                     this.resize.observe(this.hostSurface);
                     // Blazor replaces a portal's inline style when lighting or
@@ -630,7 +629,8 @@ export function installEdgeElement() {
             this.release=attachPaperEdge(this,source,name=>this.report(name));
         }
         report(name) {
-            if (name==='CSS rim' && this.getAttribute('rim')==='off') name='CSS frost';
+            this.path=name;
+            if ((name==='CSS rim' || name==='CSS highlight') && this.getAttribute('rim')==='off') name='CSS frost';
             if (this.dataset.renderer!==name)this.dataset.renderer=name;
             if (!this.hostSurface?.matches('.note-strip'))return;
             const output=this.closest('.note-app')?.querySelector('#note-engine-status');

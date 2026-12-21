@@ -38,15 +38,12 @@
                         </select>
                         <output aria-label="Active edge renderer" id="note-engine-status">CSS rim</output>
                     </div>
-                    @if (CrystalRim)
-                    {
-                        <div class="note-optics note-rim-width">
-                            <label for="note-rim-width">Rim width</label>
-                            <input id="note-rim-width" type="range" min="0" max="@MaxRimWidth" @bind="RimWidth" @bind:event="oninput"
-                                   aria-valuetext="@(RimWidth == 0 ? "Highlight only" : $"{RimWidth} px")" />
-                            <output for="note-rim-width">@RimWidth px</output>
-                        </div>
-                    }
+                    <div class="note-optics note-rim-width">
+                        <label for="note-rim-width">Rim width</label>
+                        <input id="note-rim-width" type="range" min="0" max="@MaxRimWidth" @bind="RimWidth" @bind:event="oninput"
+                               aria-valuetext="@(RimWidth == 0 ? (CrystalRim ? "Highlight only" : "No refraction") : $"{RimWidth} px")" />
+                        <output for="note-rim-width">@RimWidth px</output>
+                    </div>
                 }
                 <LabLightingControls @bind-Value="Light" OnReset="ResetSurface" ResetLabel="Reset surface" />
             </section>

@@ -139,7 +139,7 @@ export function attachPaperEdge(marker,page,report) {
     resize.observe(face);
     const menu=face.closest('.note-popup');
     const state=new MutationObserver(scene.wake);
-    state.observe(marker,{attributes:true,attributeFilter:['rim','rim-width']});
+    state.observe(marker,{attributes:true,attributeFilter:['rim-width']});
     if(menu)state.observe(menu,{attributes:true,attributeFilter:['data-state','style']});
     const visible=new IntersectionObserver(scene.wake);
     visible.observe(face);
