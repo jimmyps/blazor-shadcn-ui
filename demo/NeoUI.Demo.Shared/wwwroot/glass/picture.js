@@ -53,6 +53,7 @@ uniform vec2 origin;
 uniform vec2 span;
 uniform float saturation;
 uniform float gain;
+uniform float edgeContrast;
 uniform vec3 light;
 uniform vec4 tint;
 uniform float backed;
@@ -167,6 +168,11 @@ void main() {
   shown.rgb = min(shown.rgb * gain, shown.a);
   float grey = dot(shown.rgb, vec3(0.2126, 0.7152, 0.0722));
   shown.rgb = clamp(mix(vec3(grey), shown.rgb, saturation), 0.0, shown.a);
+  // Match the SVG multiply/screen treatment with the same frost level.
+  if (edgeContrast != 0.0 && depth > 0.0) {
+    vec3 vivid = edgeContrast < 0.0 ? shown.rgb * (2.7 - 1.7 * shown.rgb) : shown.rgb * shown.rgb;
+    shown.rgb = mix(shown.rgb, min(vivid, vec3(shown.a)), 1.0 - smoothstep(0.0, 1.0 / 3.0, x));
+  }
   shown = shown * (1.0 - tint.a) + vec4(tint.rgb * tint.a, tint.a);
 
   // The rim catches the light as the system's key and fill highlights do: a
@@ -220,7 +226,7 @@ function createStage() {
         gl.useProgram(program);gl.uniform1i(gl.getUniformLocation(program,'under'),0);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
         const uniform=name=>gl.getUniformLocation(program,name);
-        const at=Object.fromEntries(['size','radius','curve','turn','depth','bend','split','zoom','soft','finest','origin','span','saturation','gain','light','tint','backed','count'].map(n=>[n,uniform(n)]));
+        const at=Object.fromEntries(['size','radius','curve','turn','depth','bend','split','zoom','soft','finest','origin','span','saturation','gain','edgeContrast','light','tint','backed','count'].map(n=>[n,uniform(n)]));
 
         stage.addEventListener('webglcontextlost',lost);
         const maximum=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),8192);
@@ -274,7 +280,8 @@ export function rimLight(element) {
     const css=getComputedStyle(element);
     const base=parseFloat(css.getPropertyValue('--glass-rim')) || 0;
     const gain=parseFloat(css.getPropertyValue('--rim-light'));
-    return base/100*(Number.isFinite(gain) ? gain : 1);
+    const boost=parseFloat(css.getPropertyValue('--rim-contrast'));
+    return base/100*(Number.isFinite(gain) ? gain : 1)*(boost ? .25 : 1);
 }
 
 export function createPictureLens(surface,image,changed) {
@@ -314,7 +321,7 @@ export function createPictureLens(surface,image,changed) {
             const position=rasterKey ? [0,0] : css.objectPosition.split(' ').map(v=>parseFloat(v)/100);
             const x=scene.left+(scene.width-iw)*(position[0]??.5),y=scene.top+(scene.height-ih)*(position[1]??.5);
             const rim=rasterKey ? 0 : rimLight(surface.parentElement);
-            const key=[textureKey,width,height,(box.left-x).toFixed(3),(box.top-y).toFixed(3),iw,ih,options.depth,options.bend,options.dispersion,options.zoom,options.lensBlur,options.squircle,options.saturation,rim,options.radius].join('|');
+            const key=[textureKey,width,height,(box.left-x).toFixed(3),(box.top-y).toFixed(3),iw,ih,options.depth,options.bend,options.dispersion,options.zoom,options.lensBlur,options.squircle,options.saturation,rim,options.radius,options.edgeContrast].join('|');
             if(last===key)return true;
 
             try {
@@ -340,6 +347,7 @@ export function createPictureLens(surface,image,changed) {
                 gl.uniform1f(at.finest,Math.log2(Math.max(tw/(iw*density),th/(ih*density),1e-3)));
                 gl.uniform1f(at.soft,Math.log2(Math.max(1,2.5*options.lensBlur*density)));
                 gl.uniform1f(at.saturation,options.saturation/100);gl.uniform1f(at.gain,1);
+                gl.uniform1f(at.edgeContrast,options.edgeContrast || 0);
                 gl.uniform3f(at.light,1.5*density,rim,Math.max(1.5*density,.07*short));
                 // NeoUI's independent CSS tint plate sits above this canvas.
                 gl.uniform4f(at.tint,0,0,0,0);gl.uniform1f(at.backed,1);gl.uniform1i(at.count,0);

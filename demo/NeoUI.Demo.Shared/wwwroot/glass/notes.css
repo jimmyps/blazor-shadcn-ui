@@ -33,12 +33,12 @@
     --rim-height:13px;--rim-width:31px;
 }
 /* Leave elevation and the optional directional light independent of the rim. */
-.app-glass:has(> neo-lab-edge[rim=off]) {
+.app-glass:has(> :is(neo-lab-edge,.note-still)[rim=off]) {
     --rim-contact:0 0 transparent;
     --rim-reflection:0 0 transparent;
 }
 /* At zero width, keep only a specular line. No contact stroke or inset haze. */
-.app-glass:has(> neo-lab-edge[rim=on][rim-width="0"]) {
+.app-glass:has(> :is(neo-lab-edge,.note-still)[rim=on][rim-width="0"]) {
     --rim-contact:0 0 transparent;
     --rim-reflection:inset 0 1px 0 rgb(255 255 255 / var(--rim-highlight)),
         inset 0 -.5px 0 rgb(255 255 255 / calc(var(--rim-highlight) * .8)),
@@ -57,27 +57,27 @@
 /* The paper lens supplies the blur. Keep the actual tint, highlights and
    shadows on CSS layers so a change of light never redraws the texture. */
 neo-lab-edge { display:none; }
-.app-glass:has(> neo-lab-edge[data-renderer="WebGL 2"]) {
+.app-glass:has(> :is(neo-lab-edge[data-renderer="WebGL 2"],.note-still[data-renderer="WebGL 2"])) {
     isolation:isolate;-webkit-backdrop-filter:none;backdrop-filter:none;
 }
-neo-lab-edge[data-renderer="WebGL 2"] {
+:is(neo-lab-edge[data-renderer="WebGL 2"],.note-still[data-renderer="WebGL 2"]) {
     display:block;position:absolute;inset:0;overflow:hidden;border-radius:inherit;
     pointer-events:none;z-index:-1;background:inherit;
 }
-neo-lab-edge canvas,neo-lab-edge::after { position:absolute;inset:0;width:100%;height:100%; }
-neo-lab-edge::after { content:"";background:inherit;border-radius:inherit;box-shadow:var(--rim-reflection); }
-:is(.note-app[data-neo-lit=true],.note-menu[data-neo-lit=true]) neo-lab-edge::after {
+:is(neo-lab-edge,.note-still) canvas,:is(neo-lab-edge,.note-still)::after { position:absolute;inset:0;width:100%;height:100%; }
+:is(neo-lab-edge,.note-still)::after { content:"";background:inherit;border-radius:inherit;box-shadow:var(--rim-reflection); }
+:is(.note-app[data-neo-lit=true],.note-menu[data-neo-lit=true]) :is(neo-lab-edge,.note-still)::after {
     box-shadow:var(--rim-reflection),var(--neo-panel-shadow);
 }
 .note-renderer { display:grid;grid-template-columns:1fr auto;gap:4px;align-items:center;margin-top:10px;font-size:14px; }
 .note-renderer select { background:var(--page);border:1px solid var(--line);border-radius:9px;padding:5px; }
 .note-renderer output { color:var(--accent);font-weight:600; }
-.note-app,.note-menu {
+.note-app,.note-frame {
     --note-ink:#171719;--muted:#717176;--line:#e3e3e6;--accent:#996008;
     --selected:rgb(50 50 55 / .114);--page:white;
     font:400 16px/1.4 system-ui,sans-serif;letter-spacing:-.015em;color:var(--note-ink);
 }
-:is(.note-app,.note-menu)[data-night=true] {
+:is(.note-app,.note-frame)[data-night=true] {
     --note-ink:#f6f6f8;--muted:#aaaab3;--line:#434348;--accent:#ffca52;
     --selected:#ffffff24;--page:#141416;color-scheme:dark;
 }
@@ -134,24 +134,32 @@ neo-lab-edge::after { content:"";background:inherit;border-radius:inherit;box-sh
     border-radius:26px;overflow:visible;padding:0;animation:none;
 }
 .note-popup[role=menu]>div { padding:0; }
-.note-menu { padding:9px;border-radius:26px;max-height:calc(100dvh - 42px);overflow:auto;overscroll-behavior:contain; }
-.note-menu[data-night=false][data-preset=Liquid] { border-radius:30px; }
+.note-frame { position:relative;isolation:isolate;border-radius:26px; }
+.note-frame > .app-glass.note-menu {
+    position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;transform-origin:top left;
+}
+.note-rows { padding:9px;max-height:calc(100dvh - 42px);overflow:auto;overscroll-behavior:contain;border-radius:inherit; }
+.note-return { position:fixed;pointer-events:none;transform-origin:top left;z-index:10000; }
+.note-return.note-child { z-index:10001; }
+.note-return .note-rows { height:100%;overflow:hidden; }
+.note-return .note-menu { overflow:hidden; }
+.note-frame[data-night=false][data-preset=Liquid] { border-radius:30px; }
 .note-child[role=menu] { width:min(228px,calc(100vw - 40px)); }
 .note-child .note-menu { --neo-lift:1.26; }
-.note-popup .note-menu [role=menuitem] {
+.note-frame [role=menuitem] {
     display:flex;align-items:center;gap:13px;min-height:46px;padding:9px 12px;
     border-radius:16px;font:inherit;font-size:17px;letter-spacing:-.018em;cursor:pointer;
     color:var(--note-ink);background:transparent;white-space:normal;
 }
-.note-popup .note-menu [role=menuitem]:is(:hover,:focus,[data-highlighted],[data-state=open],[aria-expanded=true]) { background:var(--selected); }
-.note-popup .note-menu [role=menuitem] svg { flex:none;stroke-width:1.8;width:20px;height:20px; }
-.note-popup .note-menu [role=menuitem] svg:not(:first-child) { margin-left:auto;width:17px;stroke-width:2.4; }
-.note-popup .note-menu [role=menuitem] span { overflow-wrap:anywhere; }
+.note-frame [role=menuitem]:is(:hover,:focus,[data-highlighted],[data-state=open],[aria-expanded=true]) { background:var(--selected); }
+.note-frame [role=menuitem] svg { flex:none;stroke-width:1.8;width:20px;height:20px; }
+.note-frame [role=menuitem] svg:not(:first-child) { margin-left:auto;width:17px;stroke-width:2.4; }
+.note-frame [role=menuitem] span { overflow-wrap:anywhere; }
 .note-rule { height:1px;margin:7px 10px;background:var(--line); }
 .note-quick { display:grid;grid-template-columns:repeat(3,1fr); }
-.note-popup .note-quick [role=menuitem] { flex-direction:column;gap:5px;justify-content:center;padding:8px 1px;font-weight:550;font-size:14px; }
-.note-popup .note-menu .note-delete[role=menuitem] { color:#dc302f; }
-.note-popup .note-menu[data-night=true] .note-delete[role=menuitem] { color:#ff776f; }
+.note-frame .note-quick [role=menuitem] { flex-direction:column;gap:5px;justify-content:center;padding:8px 1px;font-weight:550;font-size:14px; }
+.note-frame .note-delete[role=menuitem] { color:#dc302f; }
+.note-frame[data-night=true] .note-delete[role=menuitem] { color:#ff776f; }
 [inert]:has(> .note-popup[data-state=closed]) { left:0!important;top:0!important; }
 @media(max-width:600px) {
     .note-header { padding:10px 0; }
@@ -159,14 +167,15 @@ neo-lab-edge::after { content:"";background:inherit;border-radius:inherit;box-sh
     .note-popup[role=menu]:not(.note-child) { width:clamp(180px,46vw,235px);translate:55px 0; }
     .note-child[role=menu] { width:clamp(148px,44vw,210px); }
     .note-quick { grid-template-columns:1fr 1fr 1.35fr; }
-    .note-menu[data-night=false][data-preset=Liquid] { border-radius:25px; }
-    .note-menu { padding:7px;border-radius:22px; }
-    .note-popup .note-menu [role=menuitem] { font-size:15px;gap:8px;padding:9px 8px; }
-    .note-popup .note-menu [role=menuitem] svg { width:18px;height:18px; }
-    .note-popup .note-quick [role=menuitem] { font-size:13px;gap:4px;padding:6px 0; }
+    .note-frame[data-night=false][data-preset=Liquid] { border-radius:25px; }
+    .note-frame { border-radius:22px; }
+    .note-rows { padding:7px; }
+    .note-frame [role=menuitem] { font-size:15px;gap:8px;padding:9px 8px; }
+    .note-frame [role=menuitem] svg { width:18px;height:18px; }
+    .note-frame .note-quick [role=menuitem] { font-size:13px;gap:4px;padding:6px 0; }
 }
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
     neo-lab-edge[data-renderer] { display:none; }
     .note-app .app-glass,.note-popup .app-glass { background:Canvas!important;color:CanvasText;border:1px solid CanvasText;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important; }
-    .note-popup .note-menu [role=menuitem]:focus { outline:2px solid Highlight; }
+    .note-frame [role=menuitem]:focus { outline:2px solid Highlight; }
 }

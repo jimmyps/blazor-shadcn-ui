@@ -36,6 +36,7 @@ test('Notes keeps the Liquid rim on both portal levels without a lamp, supports 
             const panels=page.locator('.note-popup[data-state=open] .note-menu');
             await page.waitForFunction(()=>document.querySelectorAll('.note-popup[data-state=open]').length===2);
             await page.waitForFunction(()=>document.querySelectorAll('.note-popup[data-state=open] .note-menu[style*="--neo-edge-filter"]').length===2);
+            await panels.evaluateAll(els=>Promise.all(els.flatMap(el=>el.getAnimations().map(a=>a.finished))));
             const layers=await panels.evaluateAll(els=>els.map(el=>{
                 const {left,right}=el.getBoundingClientRect(), css=getComputedStyle(el);
                 return {left,right,shadow:css.boxShadow,gradient:css.backgroundImage,blur:css.backdropFilter};
@@ -110,6 +111,7 @@ test('Notes keeps the Liquid rim on both portal levels without a lamp, supports 
                 getComputedStyle(el).boxShadow.includes('0.27)') && getComputedStyle(el).backgroundImage.includes('135deg') &&
                 /blur\(7px\).*neo-edge-/.test(getComputedStyle(el).backdropFilter) &&
                 getComputedStyle(el).backgroundColor.includes('0.62')));
+            await panels.evaluateAll(els=>Promise.all(els.flatMap(el=>el.getAnimations().map(a=>a.finished))));
             await shot('dark');
             await page.keyboard.press('Escape');
             await page.keyboard.press('Escape');
@@ -237,6 +239,9 @@ test('WebGL paper shares one upload, refracts both menus and sleeps between chan
         assert.equal(await strip.evaluate(c=>getComputedStyle(c.parentElement,'::after').boxShadow.includes('inset')),false);
         await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
         assert.deepEqual(await counters(),initial,'a CSS reflection change needs no WebGL redraw');
+        const boost=page.getByRole('checkbox',{name:'Boost edge contrast'});
+        await redraw(()=>boost.check());
+        await redraw(()=>boost.uncheck());
         await redraw(()=>width.fill('6'));
         await rim.check();
         await redraw(()=>width.fill('0'));
@@ -291,5 +296,80 @@ test('WebGL paper shares one upload, refracts both menus and sleeps between chan
         await page.locator('.note-presets button').filter({hasText:'Frosted'}).tap();
         await page.waitForSelector('neo-lab-edge',{state:'detached'});
         assert.deepEqual(errors,[]);
+    } finally {await browser.close();}
+});
+
+test('Notes shares the popup morph on both sides and keeps the parent usable',async()=>{
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM || undefined,args:['--enable-unsafe-swiftshader']});
+    try {
+        const page=await browser.newPage({viewport:{width:1024,height:844}});
+        page.setDefaultTimeout(15000);
+        await page.addInitScript(()=>{
+            const animate=Element.prototype.animate;
+            Element.prototype.animate=function(...args) {
+                const animation=animate.apply(this,args);
+                if(this.closest('.note-frame'))animation.pause();
+                return animation;
+            };
+        });
+        await page.goto(url.href);
+        const more=page.locator('.note-more[data-state]');
+        const main=page.locator('.note-popup:not(.note-child)[data-state=open] .note-frame');
+        const child=page.locator('.note-popup.note-child[data-state=open] .note-frame');
+        const sample=async(frame,closing=false)=>frame.evaluate((el,closing)=>{
+            const animations=el.getAnimations({subtree:true}).filter(a=>a.effect.getTiming().fill==='both');
+            const surface=el.querySelector('.note-menu'),rows=el.querySelector('.note-rows');
+            const samples=[0,.5,1,.5].map(t=>{
+                for(const a of animations)a.currentTime=t*a.effect.getTiming().duration;
+                const rect=surface.getBoundingClientRect();
+                return {x:rect.x,w:rect.width,text:+getComputedStyle(rows).opacity,
+                    glass:+getComputedStyle(surface).opacity,hit:rows.getBoundingClientRect().toJSON()};
+            });
+            const durations=animations.map(a=>a.effect.getTiming().duration);
+            if(closing)for(const a of animations)a.finish();
+            return {samples,durations,inert:el.inert};
+        },closing);
+        for(const [width,name] of [[1024,'Recent Notes'],[1260,'Lines & Grids']]) {
+            await page.setViewportSize({width,height:844});
+            await more.press('Enter');
+            const root=await sample(main);
+            assert.deepEqual(root.durations,[240,240,240]);
+            assert(root.samples[0].w<root.samples[1].w);
+            assert.deepEqual(root.samples[0].hit,root.samples[1].hit);
+            const row=page.getByRole('menuitem',{name,exact:true});
+            const anchor=await row.boundingBox();
+            await row.press('ArrowRight');
+            const opening=await sample(child);
+            assert.deepEqual(opening.durations,[240,240,240]);
+            const [start,mid,end]=opening.samples;
+            assert(start.w<mid.w && mid.w<end.w && start.text===0 && mid.text>0 && mid.text<1 && end.text===1);
+            assert(opening.samples.every(s=>s.glass===1));
+            assert.deepEqual(start.hit,end.hit);
+            assert(Math.abs(width===1024 ? start.x+start.w-anchor.x : start.x-anchor.x-anchor.width)<1);
+            await page.keyboard.press('Escape');
+            const returning=page.locator('.note-return.note-child');
+            const close=await sample(returning,true);
+            assert(close.inert);
+            assert.deepEqual(close.durations,[180,180]);
+            assert(Math.abs(close.samples[0].w-mid.w)<1);
+            assert(Math.abs(close.samples[0].text-mid.text)<.01);
+            assert(close.samples[1].glass>.75 && close.samples[2].glass===0);
+            await returning.waitFor({state:'detached'});
+            assert(await row.evaluate(el=>document.activeElement===el));
+            assert(await main.isVisible());
+            await page.keyboard.press('Escape');
+            const outer=page.locator('.note-return:not(.note-child)');
+            assert.deepEqual((await sample(outer,true)).durations,[180,180]);
+            await outer.waitFor({state:'detached'});
+            assert(await more.evaluate(el=>document.activeElement===el));
+        }
+        await page.emulateMedia({reducedMotion:'reduce'});
+        await more.click();
+        await page.getByRole('menuitem',{name:'Recent Notes'}).click();
+        await child.waitFor();
+        assert.equal(await child.evaluate(el=>el.getAnimations({subtree:true}).length),0);
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('.note-return').count(),0);
     } finally {await browser.close();}
 });

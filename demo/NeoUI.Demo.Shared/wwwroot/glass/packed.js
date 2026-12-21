@@ -26,6 +26,7 @@ export function packedMap(key, fields, w, h, bend, zoom) {
     for (let i = 0; i < w * h; i++) {
         map.data[4*i] = Math.round(127.5 + offsets[2*i] * 255 / (scale || 1));
         map.data[4*i+1] = Math.round(127.5 + offsets[2*i+1] * 255 / (scale || 1));
+        if (fields[4]) map.data[4*i+2] = fields[4][i];
         map.data[4*i+3] = 255;
     }
     ctx.putImageData(map, 0, 0);

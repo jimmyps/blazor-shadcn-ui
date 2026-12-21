@@ -55,6 +55,7 @@ function appearance(state, options) {
     state.scene = options.scene;
     state.panel = !!options.panel;
     state.rimWidth = options.rimWidth;
+    state.edgeContrast = options.edgeContrast || 0;
     state.rounding = state.panel ? '19px' : '999px';
     if (state.useNative===undefined || state.renderer!==options.renderer) {
         state.useNative = !options.inspector && (!options.renderer || options.renderer==='auto') && nativeBackdrop();
@@ -105,8 +106,11 @@ const profile = Array.from({length:256}, (_, i) => {
     return Math.tan(incident-Math.asin(Math.sin(incident)/1.5))*(.6+surface);
 });
 const maximum = Math.max(...profile);
-function maps(w, h, depth, exponent, radius = h / 2) {
+function maps(w, h, depth, exponent, radius = h / 2, contrast = 0) {
     const data=Array.from({length:4},()=>new Float32Array(w*h));
+    // The displacement map has a spare blue channel. Use it as a soft
+    // mask for the outer part of the bezel without another image upload.
+    if (contrast) data.push(new Uint8Array(w*h));
     const band=depth*h/2;
     for (let row=0;row<h;row++) for (let col=0;col<w;col++) {
         const x=col+.5-w/2,y=row+.5-h/2,at=edge(x,y,w,h,exponent,radius);
@@ -115,9 +119,24 @@ function maps(w, h, depth, exponent, radius = h / 2) {
         const amount=at.distance<0 && -at.distance<band ? (profile[low]+(profile[Math.min(255,low+1)]-profile[low])*(index-low))/maximum : 0;
         const offset=row*w+col;
         data[0][offset]=-at.nx*amount*band/w;data[1][offset]=-at.ny*amount*band/h;
+        if (contrast) {
+            const u=Math.max(0,1-3*t);
+            data[4][offset]=Math.round(255*u*u*(3-2*u));
+        }
         data[2][offset]=-x/w;data[3][offset]=-y/h;
     }
     return data;
+}
+// Multiply light-mode pixels or screen dark-mode pixels against themselves.
+// This increases local color separation without sharpening the text sample.
+function contrastBand(graph,input,map,contrast) {
+    if (!contrast) return;
+    const dark=contrast<0;
+    graph.append(
+        svg('feColorMatrix',{in:map,values:'0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0',result:'band'}),
+        svg('feComposite',{in:input,in2:input,operator:'arithmetic',k1:dark?-1.7:1,k2:dark?2.7:0,result:'vivid'}),
+        svg('feComposite',{in:'vivid',in2:'band',operator:'in',result:'rimColor'}),
+        svg('feComposite',{in:'rimColor',in2:input,operator:'over'}));
 }
 function rasterMaps(fields,w,h,bend,zoom,dispersion) {
     const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
@@ -128,7 +147,9 @@ function rasterMaps(fields,w,h,bend,zoom,dispersion) {
         for(let pixel=0;pixel<w*h;pixel++) {
             const value=fields[axis][pixel]*reach+fields[axis+2][pixel]*magnification;
             const grey=Math.max(0,Math.min(255,Math.round(128+256*value))),offset=pixel*4;
-            image.data[offset]=image.data[offset+1]=image.data[offset+2]=grey;image.data[offset+3]=255;
+            image.data[offset]=image.data[offset+1]=grey;
+            image.data[offset+2]=fields[4] && !ray && !axis ? fields[4][pixel] : grey;
+            image.data[offset+3]=255;
         }
         ctx.putImageData(image,0,0);result.push(canvas.toDataURL());
     }
@@ -202,7 +223,7 @@ function makeOptics(state,w,h) {
     const optics=svg('svg',{viewBox:`0 0 ${w} ${h}`,width:'100%',height:'100%','aria-hidden':true,class:'neo-glass-optics'});
     const defs=svg('defs');
     const graph=svg('filter',{id,x:-w/2,y:-h/2,width:2*w,height:2*h,filterUnits:'userSpaceOnUse','color-interpolation-filters':'sRGB'});
-    const fields=maps(w,h,state.depth,exponent,state.radius);
+    const fields=maps(w,h,state.depth,exponent,state.radius,state.edgeContrast);
     const input=state.renderer?'frosted':'SourceGraphic';
     if(state.renderer)graph.append(svg('feGaussianBlur',{in:'SourceGraphic',stdDeviation:0,result:input,'data-frost':''}));
     if (state.packed) {
@@ -228,6 +249,7 @@ function makeOptics(state,w,h) {
         );
     }
     graph.append(svg('feColorMatrix',{in:'restored',type:'saturate',values:1.2,result:'saturated','data-saturation':''}));
+    contrastBand(graph,'saturated',state.packed?'xy':'raw-X-0',state.edgeContrast);
     if(!state.renderer)graph.append(svg('feGaussianBlur',{in:'saturated',stdDeviation:0,'data-frost':''}));
     defs.append(graph); optics.append(defs);
     const group=svg('g',{filter:`url(#${id})`}), picture=svg('image',{preserveAspectRatio:'none'});
@@ -241,7 +263,7 @@ function makeOptics(state,w,h) {
         registry.style.cssText='position:absolute;pointer-events:none';registry.append(defs);document.body.append(registry);
         state.registry=registry;group.style.display='none';
     }
-    Object.assign(state,{optics,filter:graph,group,picture,rim,fields,mapTuning:"",size:`${w}:${h}:${state.depth}:${state.squircle}:${state.packed}`});
+    Object.assign(state,{optics,filter:graph,group,picture,rim,fields,mapTuning:"",size:`${w}:${h}:${state.depth}:${state.squircle}:${state.packed}:${state.edgeContrast}`});
     state.surface.style.clipPath=state.inspector?`path('${shape}')`:`inset(0 round ${state.rounding})`;
     state.surface.style.borderRadius=state.inspector?'0':state.rounding;
 }
@@ -353,7 +375,7 @@ function render(state, geometry) {
         removeOptics(state);status(state,'frost','CSS frost · outside the artwork');return;
     }
     try {
-        if (state.size!==`${w}:${h}:${state.depth}:${state.squircle}:${state.packed}`) makeOptics(state,w,h);
+        if (state.size!==`${w}:${h}:${state.depth}:${state.squircle}:${state.packed}:${state.edgeContrast}`) makeOptics(state,w,h);
         const tuning=[state.bend,state.zoom,state.dispersion,state.lensBlur,state.saturation].join(':');
         if (state.tuning!==tuning) {
             const mapTuning=[state.bend,state.zoom,state.dispersion].join(':');
@@ -586,7 +608,7 @@ export function cleanup(id) {
 export function installEdgeElement() {
     if (customElements.get('neo-lab-edge')) return;
     customElements.define('neo-lab-edge',class extends HTMLElement {
-        static observedAttributes=['rim','rim-width'];
+        static observedAttributes=['rim','rim-width','contrast'];
         rimWidth(radius) {
             return Math.min(Number(this.getAttribute('rim-width') ?? 14),radius*.58);
         }
@@ -624,8 +646,9 @@ export function installEdgeElement() {
         }
         usePaper() {
             const source=document.getElementById(this.getAttribute('source'));
-            this.release=attachPaperEdge(this,source,name=>this.report(name));
+            this.paper=attachPaperEdge(this,source,name=>this.report(name));
         }
+        takeFrame() { return this.paper?.pause(); }
         report(name) {
             this.path=name;
             if ((name==='CSS rim' || name==='CSS highlight') && this.getAttribute('rim')==='off') name='CSS frost';
@@ -639,22 +662,24 @@ export function installEdgeElement() {
             if (!face?.isConnected || !this.resize) return;
             const w=face.offsetWidth,h=face.offsetHeight;
             if (!w || !h || w*h>180000) { this.clear(); this.report('CSS rim'); return; }
-            const radius=Math.min(w/2,h/2,parseFloat(getComputedStyle(face).borderTopLeftRadius));
+            const radius=Math.min(w/2,h/2,parseFloat(getComputedStyle(face.closest('.note-frame') ?? face).borderTopLeftRadius));
             const width=this.rimWidth(radius);
             if (!width) { this.clear(); this.report('CSS highlight'); return; }
-            const key='rim:'+w+':'+h+':'+radius+':'+width;
+            const contrast=Number(this.getAttribute('contrast'));
+            const key='rim:'+w+':'+h+':'+radius+':'+width+':'+contrast;
             if (key===this.key) return;
             this.clear();
             // Preserve an undistorted centre. Sample through the curved
             // perimeter of the blurred backdrop without bending menu glyphs.
             try {
-                const map=packedMap(key,()=>maps(w,h,2*width/h,2,radius),w,h,1.35,1);
+                const map=packedMap(key,()=>maps(w,h,2*width/h,2,radius,contrast),w,h,1.35,1);
                 const id='neo-edge-'+(++nextId);
                 const defs=svg('svg',{width:0,height:0,'aria-hidden':true});
                 defs.style.position='absolute';
                 const filter=svg('filter',{id,x:0,y:0,width:w,height:h,filterUnits:'userSpaceOnUse','color-interpolation-filters':'sRGB'});
                 filter.append(svg('feImage',{href:map.url,x:0,y:0,width:w,height:h,preserveAspectRatio:'none',result:'xy'}),
-                    svg('feDisplacementMap',{in:'SourceGraphic',in2:'xy',scale:map.scale,xChannelSelector:'R',yChannelSelector:'G'}));
+                    svg('feDisplacementMap',{in:'SourceGraphic',in2:'xy',scale:map.scale,xChannelSelector:'R',yChannelSelector:'G',result:'refracted'}));
+                contrastBand(filter,'refracted','xy',contrast);
                 defs.append(filter);
                 document.body.append(defs);
                 this.registry=defs;
@@ -681,8 +706,8 @@ export function installEdgeElement() {
             this.surfaceChanges=null;
             this.resize?.disconnect();
             this.resize=null;
-            this.release?.();
-            this.release=null;
+            this.paper?.destroy();
+            this.paper=null;
             this.clear();
         }
         disconnectedCallback() {

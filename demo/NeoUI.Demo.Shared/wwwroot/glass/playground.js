@@ -1,7 +1,7 @@
 // Use NeoUI’s preloaded Floating UI hook to keep the playground independent of a CDN.
 import * as floating from "./vendor/floating-dom.js";
 import { createMaterialsScene } from './materials-scene.js';
-import { observePopups } from './popups.js';
+import { observePopups, observeNoteMenus } from './popups.js';
 
 let users = 0;
 export function acquirePositioning() {
@@ -126,9 +126,12 @@ export function start(root) {
     };
 }
 
-// Upgrade Notes surfaces already in the DOM as well as menus mounted later.
-export async function registerEdges() {
-    if (!window.customElements || customElements.get('neo-lab-edge')) return;
-    const { installEdgeElement } = await import('./glass.js');
-    installEdgeElement();
+export async function startNotes(root) {
+    if (window.customElements && !customElements.get('neo-lab-edge')) {
+        const { installEdgeElement } = await import('./glass.js');
+        installEdgeElement();
+    }
+    acquirePositioning();
+    const destroy = observeNoteMenus(root);
+    return {destroy() { destroy(); releasePositioning(); }};
 }

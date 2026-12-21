@@ -221,16 +221,36 @@ test('Liquid routes menus and bends actual journal text without uploading again 
             els=>els.map(el=>getComputedStyle(el.querySelector('.neo-glass-surface')).backdropFilter));
         const before=await filters();
         assert.equal(before.length,4);
+        const boost=page.getByRole('checkbox',{name:'Boost edge contrast'});
+        assert.equal(await boost.isChecked(),false);
+        await boost.check();
+        await page.waitForFunction(()=>document.querySelectorAll('feComposite[result=rimColor]').length===4);
+        await boost.uncheck();
+        await page.waitForFunction(()=>!document.querySelector('feComposite[result=rimColor]'));
+        const restored=await filters();
         assert(before.every(f=>f.includes('neo-glass-lens-')));
         const light=page.getByRole('slider',{name:'Rim light intensity'});
         await light.fill('35');
         await rim.uncheck();
         await page.waitForSelector('.material-lab[data-crystal=off]');
         assert(await light.isDisabled());
-        assert.deepEqual(await filters(),before,'toggling the glint should preserve each SVG filter');
+        assert.deepEqual(await filters(),restored,'toggling the glint should preserve each SVG filter');
         await menu('trip-menu','native-svg-backdrop');
         await renderer.selectOption('webgl');
         await controls.filter({hasText:'WebGL 2'}).waitFor();
+        const control=page.locator('.material-trigger canvas.neo-glass-webgl').first();
+        const colors=()=>control.evaluate(c=>{
+            const ctx=c.getContext('2d');
+            const row=y=>Array.from(ctx.getImageData(24,y,c.width-48,1).data);
+            return {edge:row(1),center:row(Math.floor(c.height/2)),uploads:c.dataset.textureUploads};
+        });
+        const plain=await colors();
+        await boost.check();
+        await page.waitForFunction(([canvas,edge])=>canvas.getContext('2d').getImageData(24,1,canvas.width-48,1)
+            .data.some((v,i)=>v!==edge[i]),[await control.elementHandle(),plain.edge]);
+        const enhanced=await colors();
+        assert.deepEqual(enhanced.center,plain.center);
+        assert.equal(enhanced.uploads,plain.uploads);
         for(const name of ['trip-select','trip-menu','trip-details'])await menu(name,'webgl-picture');
 
         await page.evaluate(()=>window.scrollBy({behavior:'instant',top:document.querySelector('.lab-foot p').getBoundingClientRect().top-

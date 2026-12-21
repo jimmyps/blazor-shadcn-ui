@@ -1,22 +1,61 @@
 // Animate only a decorative shell between the two rectangles. NeoUI retains
 // focus, hit testing, selection and the floating portal's position transform.
 const motion = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active), (prefers-reduced-transparency: reduce), (prefers-contrast: more)');
-const properties = ['--glass-rim','--rim-light','--glass-frost-blur','--lab-tint','--paper','--ink','--line','--selected','--neo-angle','--neo-power',
+const properties = ['--glass-rim','--rim-light','--rim-contrast','--glass-frost-blur','--lab-tint','--paper','--ink','--line','--selected','--neo-angle','--neo-power',
     '--neo-away-x','--neo-away-y','--neo-depth','--neo-shadow-intensity','--neo-offset','--neo-bevel','--cast','--shade','--shine'];
+
+function stop(state) {
+    state.flight?.cancel();
+    for (const fade of state.fades ?? []) fade.cancel();
+    if (state.sheet) {
+        state.sheet.closest('.material-popup')?.removeAttribute('data-opening');
+        state.sheet.removeAttribute('style');
+    }
+    state.ghost?.remove();
+    state.sheet = state.ghost = state.flight = state.fades = null;
+}
+
+// Animate the glass and its labels on one browser timeline. Real portal
+// content keeps its final layout and hit targets throughout the opening.
+function animatePopup(state, {open,target,box,start,end,radius,labels,textOpacity}) {
+    const timing = {duration:open ? 240 : 180, fill:'both'};
+    const shape = (rect,radius) => {
+        const x=rect.width/box.width, y=rect.height/box.height;
+        return {
+            transform:`translate(${rect.left-box.left}px,${rect.top-box.top}px) scale(${x},${y})`,
+            borderRadius:`${radius/x}px / ${radius/y}px`
+        };
+    };
+    state.fades = labels.map(label=>open
+        ? label.animate([{opacity:0},{opacity:1}],{...timing,easing:'cubic-bezier(.45,0,.35,1)'})
+        : label.animate([{opacity:textOpacity,easing:'ease-out'},{offset:.6,opacity:0},{opacity:0}],timing));
+    const from = shape(start,open ? Math.min(start.width,start.height)/2 : radius);
+    const to = shape(end,open ? radius : Math.min(end.width,end.height)/2);
+    // Retrace the opening path. Keep the shrinking glass visible until
+    // the labels have receded, then dissolve at the adjoining edge.
+    const frames = open ? [from,to] : [
+        {...from,opacity:1},
+        {offset:.45,opacity:1,easing:'ease-in'},
+        {...to,opacity:0}
+    ];
+    const easing=open ? 'cubic-bezier(.15,.9,.28,1)' : 'cubic-bezier(.36,.04,.54,1)';
+    const flight = state.flight = target.animate(frames,{...timing,easing});
+    if (open && labels[0]?.classList.contains('note-rows')) {
+        // Tall panels can reveal text well outside the growing glass. A paint
+        // mask follows the sheet without clipping any live pointer targets.
+        const mask=rect=>({
+            maskImage:'linear-gradient(black,black)',maskRepeat:'no-repeat',
+            maskPosition:`${rect.left-box.left}px ${rect.top-box.top}px`,
+            maskSize:`${rect.width}px ${rect.height}px`
+        });
+        state.fades.push(labels[0].animate([mask(start),mask(end)],{...timing,easing}));
+    }
+    flight.onfinish = () => { if(state.flight===flight) stop(state); };
+}
 
 export function observePopups(root,onPanel) {
     const states = new Map();
     let frame = 0;
-    const stop = state => {
-        state.flight?.cancel();
-        for (const fade of state.fades ?? []) fade.cancel();
-        if (state.sheet) {
-            state.sheet.closest('.material-popup')?.removeAttribute('data-opening');
-            state.sheet.removeAttribute('style');
-        }
-        state.ghost?.remove();
-        state.sheet = state.ghost = state.flight = state.fades = null;
-    };
     function decorate(target) {
         target.dataset.preset = root.dataset.preset;
         target.dataset.crystal = root.dataset.crystal;
@@ -52,14 +91,6 @@ export function observePopups(root,onPanel) {
         const end = open ? box : origin;
         // Transform only the material, leaving the portal, rows and hit targets
         // at their final coordinates. Opening keeps the full glass opacity.
-        const timing = {duration:open ? 240 : 180, fill:'both'};
-        const shape = (rect,radius) => {
-            const x=rect.width/box.width, y=rect.height/box.height;
-            return {
-                transform:`translate(${rect.left-box.left}px,${rect.top-box.top}px) scale(${x},${y})`,
-                borderRadius:`${radius/x}px / ${radius/y}px`
-            };
-        };
         const content = [...state.panel.children].filter(child=>!child.hasAttribute('data-material-face'));
         let target;
         if (open) {
@@ -70,10 +101,6 @@ export function observePopups(root,onPanel) {
                 backdropFilter:css.backdropFilter, border:css.border
             });
             panel.setAttribute('data-opening','');
-            // All effects created in this frame share the document timeline.
-            // Fade the list viewport or popover children, excluding the glass.
-            state.fades = content.map(child=>child.animate([{opacity:0},{opacity:1}],
-                {...timing,easing:'cubic-bezier(.45,0,.35,1)'}));
         } else {
             // NeoUI has dismissed the real portal. Fade a non-interactive
             // copy of its rows inside the shrinking shell, excluding optics.
@@ -91,21 +118,9 @@ export function observePopups(root,onPanel) {
             for (const node of labels.querySelectorAll('[id]')) node.removeAttribute('id');
             target.append(labels);
             document.body.append(target);
-            state.fades = [labels.animate([{opacity:textOpacity,easing:'ease-out'},
-                {offset:.6,opacity:0},{opacity:0}],timing)];
         }
-        const from = shape(start,open ? start.height/2 : 19);
-        const to = shape(end,open ? 19 : end.height/2);
-        // Retrace the opening path. Keep the shrinking glass visible until
-        // the labels have receded, then dissolve at the adjoining edge.
-        const frames = open ? [from,to] : [
-            {...from,opacity:1},
-            {offset:.45,opacity:1,easing:'ease-in'},
-            {...to,opacity:0}
-        ];
-        const flight = state.flight = target.animate(frames,{...timing,
-            easing:open ? 'cubic-bezier(.15,.9,.28,1)' : 'cubic-bezier(.36,.04,.54,1)'});
-        flight.onfinish = () => { if(state.flight===flight) stop(state); };
+        animatePopup(state, {open,target,box,start,end,radius:19,textOpacity,
+            labels:open ? content : [target.lastElementChild]});
     }
     function sync() {
         frame = 0;
@@ -168,4 +183,109 @@ export function observePopups(root,onPanel) {
     }
     schedule();
     return {refresh,destroy};
+}
+
+// NeoUI places each Notes menu in its own portal. Use the positioned edge
+// next to the trigger, including a submenu flipped to the left or shifted up.
+function noteOrigin(button,box,child) {
+    if (!child) return {width:button.width,height:button.height,left:button.left,
+        top:box.top<button.top ? button.top-button.height : button.bottom};
+    const size=Math.min(button.height,box.width,box.height);
+    return {width:size,height:size,top:button.top+(button.height-size)/2,
+        left:box.left<button.left ? button.left-size : button.right};
+}
+
+function returningNote(state,frame,glass,rows) {
+    const {box}=state;
+    const ghost=state.ghost=frame.cloneNode(false);
+    ghost.inert=true;
+    ghost.setAttribute('aria-hidden','true');
+    ghost.classList.add('note-return');
+    ghost.classList.toggle('note-child',state.child);
+    Object.assign(ghost.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'});
+    // Never clone the custom element. Its live backdrop and observers stay
+    // with the portal. Only the last paper bitmap travels with the return.
+    const face=glass.cloneNode(false);
+    const edge=glass.querySelector('neo-lab-edge');
+    if (edge) {
+        const still=document.createElement('span');
+        still.className='note-still';
+        still.setAttribute('rim',edge.getAttribute('rim'));
+        still.setAttribute('rim-width',edge.getAttribute('rim-width'));
+        const image=edge.takeFrame?.();
+        if (image) { still.dataset.renderer='WebGL 2'; still.append(image); }
+        face.append(still);
+    }
+    const labels=rows.cloneNode(true);
+    for (const el of labels.querySelectorAll('[id]')) el.removeAttribute('id');
+    face.append(labels);
+    ghost.append(face);
+    document.body.append(ghost);
+    labels.scrollTop=rows.scrollTop;
+    return {target:face,labels:[labels]};
+}
+
+export function observeNoteMenus(root) {
+    const states=new Map();
+    function transition(panel) {
+        const open=panel.dataset.state==='open';
+        const frame=panel.querySelector('.note-frame');
+        if (!frame || !root.isConnected) return;
+        let state=states.get(panel);
+        if (open===!!state?.open) return;
+        const glass=frame.querySelector('.note-menu'),rows=frame.querySelector('.note-rows');
+        if (open) {
+            const main=root.querySelector('.note-more');
+            if (!main) return;
+            const child=panel.classList.contains('note-child');
+            const trigger=child ? document.getElementById(main.getAttribute('aria-controls'))
+                ?.querySelector('[aria-controls="'+CSS.escape(panel.id)+'"]') : main;
+            if (!trigger || trigger.getAttribute('aria-controls')!==panel.id) return;
+            const box=frame.getBoundingClientRect();
+            state??={};
+            state.child=child;
+            state.box=box;
+            state.origin=noteOrigin(trigger.getBoundingClientRect(),box,child);
+            state.radius=parseFloat(getComputedStyle(frame).borderTopLeftRadius);
+            states.set(panel,state);
+        }
+        const {box,origin,radius}=state;
+        // The dismissed portal may already be at (0,0). Recover an interrupted
+        // expansion relative to its last visible rectangle.
+        let current=state.ghost?.firstElementChild.getBoundingClientRect();
+        const textOpacity=state.fades?.[0]?.effect.getComputedTiming().progress ?? 1;
+        if (!open && state.flight) {
+            const rect=glass.getBoundingClientRect(),base=frame.getBoundingClientRect();
+            current={left:box.left+rect.left-base.left,top:box.top+rect.top-base.top,
+                width:rect.width,height:rect.height};
+        }
+        stop(state);
+        state.open=open;
+        if (motion.matches || root.dataset.preset==='Classic' || !box.width || !box.height || !origin.width) return;
+        const layers=open ? {target:glass,labels:[rows]} : returningNote(state,frame,glass,rows);
+        animatePopup(state,{...layers,open,box,radius,textOpacity,
+            start:current ?? (open ? origin : box),end:open ? box : origin});
+    }
+    function reset() {
+        for (const state of states.values()) stop(state);
+        states.clear();
+    }
+    // data-state changes after Floating UI resolves the placement. Start
+    // before paint so an unanimated full-size menu never flashes first.
+    const observer=new MutationObserver(records=>{
+        for (const {target} of records) {
+            if (target===root) reset();
+            else if (target.matches('.note-popup')) transition(target);
+        }
+    });
+    observer.observe(document.body,{subtree:true,attributeFilter:['data-state']});
+    observer.observe(root,{attributeFilter:['data-preset']});
+    motion.addEventListener('change',reset);
+    window.addEventListener('resize',reset);
+    return ()=>{
+        observer.disconnect();
+        motion.removeEventListener('change',reset);
+        window.removeEventListener('resize',reset);
+        reset();
+    };
 }

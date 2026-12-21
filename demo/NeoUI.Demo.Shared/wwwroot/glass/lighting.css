@@ -126,7 +126,8 @@
     [data-preset=Liquid] .lab-composer,.neo-glass-surface) {
     --rim-strength:var(--glass-rim,100%);
     /* Scale white reflections independently of occlusion and elevation. */
-    --rim-highlight:calc(var(--rim-strength) * var(--rim-light,1));
+    --rim-glint:calc(1 - max(var(--rim-contrast,0), -1 * var(--rim-contrast,0)) * .75);
+    --rim-highlight:calc(var(--rim-strength) * var(--rim-light,1) * var(--rim-glint));
     --rim-bloom:max(0px,calc((var(--rim-light,1) - 1) * 1px));
     --rim-reach:10px;
     --rim-height:10px;

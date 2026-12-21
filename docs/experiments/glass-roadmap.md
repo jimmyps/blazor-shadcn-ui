@@ -2,7 +2,11 @@
 
 **Next milestone — qualify the floating pill on a physical iPhone.** The WebKit renderer is the newest part of the experiment. Automated checks show that the pill and inspection lens can share one HTML texture and reuse it during movement. A user can still see a late reflection or a dropped frame even when those checks pass.
 
-This plan extends the recovered v26 Blazor experiment. The P0 and P1 changes run locally on the feature branch. Package and release decisions belong after the experiment. [Archived public demo (v26)](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/glass) · [Implementation and run instructions](glass.md)
+The [Materials](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/glass/materials/) and [Notes](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/glass/notes/) playgrounds run the feature-branch experiments. The original v26 build remains the measurement baseline. [Implementation and run instructions](glass.md)
+
+**Current status.** P0 and P1 are implemented in the demo. P2 has partial coverage for nested overlays. Notes uses the shared transition for the toolbar menu and both submenus. Chromium checks exercise left and right placement, interruption, keyboard focus, touch and reduced motion. WebKit covers the shared paper texture. The optional edge contrast experiment still needs a device cost comparison. The measured P0 figures below predate both changes.
+
+**Order of work.** Qualify scrolling, menu motion and power on physical devices first. In parallel, finish the shared material contract and prove reuse with List / Map. The experimental release decision follows those three milestones. The Notes experiment brings part of wave 7 forward for validation. The first rollout wave remains common actions and navigation.
 
 ## P0 · Implemented and measured
 
@@ -13,7 +17,7 @@ This plan extends the recovered v26 Blazor experiment. The P0 and P1 changes run
 ## P1 · Implemented in the demo
 
 1. Pool WebGL2 picture contexts, shader and textures. Count contexts and uploads across eight lenses. Test final release and remount.
-2. Share one popup transition across real NeoUI Select, Dropdown Menu and Popover. Verify cancellation, keyboard selection and focus restoration with motion enabled and reduced.
+2. Share one popup transition across real NeoUI Select, Dropdown Menu, nested Notes menus and Popover. Verify cancellation, keyboard selection and focus restoration with motion enabled and reduced.
 3. Bring Classic, Sculpted, Frosted and Liquid to the live demo switcher. Keep the same artwork, selections and editable content when switching. Include light and dark and independent lighting adjustment.
 
 ## P2 · Before widening adoption

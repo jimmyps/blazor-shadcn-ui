@@ -67,16 +67,18 @@ function paperScene(page) {
         }
         const jobs=[];
         for(const client of clients) {
-            const {face}=client,box=face.getBoundingClientRect();
+            // Measure the final portal, never the animated glass transform.
+            const {face}=client,frame=face.closest('.note-frame') ?? face;
+            const box=frame.getBoundingClientRect();
             const hidden=!box.width || !box.height || box.bottom<=0 || box.top>=innerHeight ||
                 face.closest('[inert],.note-popup[data-state=closed]');
             if (hidden || !supported || box.width*box.height>180000 || face.scrollHeight>face.clientHeight+1) {
                 jobs.push(()=>client.pause());continue;
             }
             const css=getComputedStyle(face),short=Math.min(box.width,box.height);
-            const radius=Math.min(short/2,parseFloat(css.borderTopLeftRadius));
+            const radius=Math.min(short/2,parseFloat(getComputedStyle(frame).borderTopLeftRadius));
             // Zero width leaves a uniform frost sample and just the CSS glint.
-            const options={radius,depth:2*client.marker.rimWidth(radius)/short,bend:1.35,zoom:1,
+            const options={radius,edgeContrast:Number(client.marker.getAttribute('contrast')),depth:2*client.marker.rimWidth(radius)/short,bend:1.35,zoom:1,
                 dispersion:0,squircle:0,saturation:135,lensBlur:parseFloat(css.getPropertyValue('--note-frost'))||0};
             jobs.push(()=>client.paint(canvas,options,{box,at:area,rasterKey}));
         }
@@ -125,7 +127,11 @@ export function attachPaperEdge(marker,page,report) {
     }
     const client={
         face,marker,
-        pause(){ lens?.destroy();lens=null;report('CSS rim'); },
+        pause(){
+            const canvas=lens?.canvas;
+            lens?.destroy();lens=null;report('CSS rim');
+            return canvas;
+        },
         paint(canvas,settings,source){
             if(!marker.isConnected)return;
             if(failed){report('CSS rim');return;}
@@ -139,13 +145,16 @@ export function attachPaperEdge(marker,page,report) {
     resize.observe(face);
     const menu=face.closest('.note-popup');
     const state=new MutationObserver(scene.wake);
-    state.observe(marker,{attributes:true,attributeFilter:['rim-width']});
+    state.observe(marker,{attributes:true,attributeFilter:['rim-width','contrast']});
     if(menu)state.observe(menu,{attributes:true,attributeFilter:['data-state','style']});
     const visible=new IntersectionObserver(scene.wake);
     visible.observe(face);
     scene.add(client);
-    return ()=>{
-        resize.disconnect();state.disconnect();visible.disconnect();
-        scene.remove(client);lens?.destroy();
+    return {
+        pause:client.pause,
+        destroy(){
+            resize.disconnect();state.disconnect();visible.disconnect();
+            scene.remove(client);lens?.destroy();
+        }
     };
 }

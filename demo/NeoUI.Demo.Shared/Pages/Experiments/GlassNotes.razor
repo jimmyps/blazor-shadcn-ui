@@ -7,7 +7,7 @@
 <PageTitle>Field Notes · NeoUI Glass</PageTitle>
 <link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/notes.css" />
 
-<main class="note-app" data-night="@Night" data-preset="@Preset" data-neo-lit="@Light.EnabledAttribute" style="@SurfaceStyle">
+<main @ref="Root" class="note-app" data-night="@Night" data-preset="@Preset" data-neo-lit="@Light.EnabledAttribute" style="@SurfaceStyle">
     <header class="note-header">
         <a href="/experiments/glass/materials" aria-label="Back to Materials"><LucideIcon Name="chevron-left" Size="20" /> Materials</a>
         <details class="note-options">
@@ -45,6 +45,10 @@
                                aria-valuetext="@(RimWidth == 0 ? (CrystalRim ? "Highlight only" : "No refraction") : $"{RimWidth} px")" />
                         <output for="note-rim-width">@RimWidth px</output>
                     </div>
+                    @if (Renderer != "css")
+                    {
+                        <label class="note-night note-rim-width"><input type="checkbox" disabled="@(RimWidth == 0)" @bind="EdgeContrast" /> Boost edge contrast</label>
+                    }
                 }
                 <LabLightingControls @bind-Value="Light" OnReset="ResetSurface" ResetLabel="Reset surface" />
             </section>
@@ -61,49 +65,55 @@
                 <DropdownMenu InteractionMode="InteractionMode.Browser">
                     <DropdownMenuTrigger Class="note-more" aria-label="Note actions"><LucideIcon Name="ellipsis" Size="24" /></DropdownMenuTrigger>
                     <DropdownMenuContent Class="note-popup" Align="PopoverAlign.End" Offset="6">
-                        <div class="app-glass note-menu" @attributes="Surface">
-                            @Edge
-                            <div class="note-quick">
-                                <DropdownMenuItem OnClick="NewNote"><LucideIcon Name="square-pen" Size="21" />New</DropdownMenuItem>
-                                <DropdownMenuItem OnClick="Pin"><LucideIcon Name="pin" Size="21" />@(Current.Pinned ? "Unpin" : "Pin")</DropdownMenuItem>
-                                <DropdownMenuItem OnClick="Duplicate"><LucideIcon Name="copy" Size="21" />Duplicate</DropdownMenuItem>
+                        <div class="note-frame" data-night="@Night" data-preset="@Preset">
+                            @MenuSurface
+                            <div class="note-rows">
+                                <div class="note-quick">
+                                    <DropdownMenuItem OnClick="NewNote"><LucideIcon Name="square-pen" Size="21" />New</DropdownMenuItem>
+                                    <DropdownMenuItem OnClick="Pin"><LucideIcon Name="pin" Size="21" />@(Current.Pinned ? "Unpin" : "Pin")</DropdownMenuItem>
+                                    <DropdownMenuItem OnClick="Duplicate"><LucideIcon Name="copy" Size="21" />Duplicate</DropdownMenuItem>
+                                </div>
+                                <div class="note-rule" role="separator"></div>
+                                <DropdownMenuItem OnClick="Search"><LucideIcon Name="search" Size="21" />Find Notes</DropdownMenuItem>
+                                <DropdownMenuSub>
+                                    <DropdownMenuSubTrigger><LucideIcon Name="history" Size="21" />Recent Notes</DropdownMenuSubTrigger>
+                                    <DropdownMenuSubContent Class="note-popup note-child" Offset="-5">
+                                        <div class="note-frame" data-night="@Night" data-preset="@Preset">
+                                            @MenuSurface
+                                            <div class="note-rows">
+                                                @foreach (var item in Notes)
+                                                {
+                                                    <DropdownMenuItem @key="item" OnClick="@(() => Select(item))">
+                                                        <LucideIcon Name="@(item.Pinned ? "pin" : "sticky-note")" Size="19" />
+                                                        <span>@item.Name</span>
+                                                        @if (item == Current) { <LucideIcon Name="check" Size="17" /> }
+                                                    </DropdownMenuItem>
+                                                }
+                                            </div>
+                                        </div>
+                                    </DropdownMenuSubContent>
+                                </DropdownMenuSub>
+                                <DropdownMenuItem OnClick="Checklist"><LucideIcon Name="list-checks" Size="21" />Add Checklist</DropdownMenuItem>
+                                <DropdownMenuSub>
+                                    <DropdownMenuSubTrigger><LucideIcon Name="grid-3x3" Size="21" />Lines &amp; Grids</DropdownMenuSubTrigger>
+                                    <DropdownMenuSubContent Class="note-popup note-child" Offset="-5">
+                                        <div class="note-frame" data-night="@Night" data-preset="@Preset">
+                                            @MenuSurface
+                                            <div class="note-rows">
+                                                @foreach (var paper in Papers)
+                                                {
+                                                    <DropdownMenuItem OnClick="@(() => Current.Paper = paper)">
+                                                        <LucideIcon Name="@(Current.Paper == paper ? "check" : "minus")" Size="18" />@paper
+                                                    </DropdownMenuItem>
+                                                }
+                                            </div>
+                                        </div>
+                                    </DropdownMenuSubContent>
+                                </DropdownMenuSub>
+                                <DropdownMenuItem OnClick="@(() => Dark = !Dark)"><LucideIcon Name="@(Dark ? "sun" : "moon")" Size="21" />@(Dark ? "Light Mode" : "Dark Mode")</DropdownMenuItem>
+                                <div class="note-rule" role="separator"></div>
+                                <DropdownMenuItem Class="note-delete" OnClick="Delete"><LucideIcon Name="trash-2" Size="21" />Delete</DropdownMenuItem>
                             </div>
-                            <div class="note-rule" role="separator"></div>
-                            <DropdownMenuItem OnClick="Search"><LucideIcon Name="search" Size="21" />Find Notes</DropdownMenuItem>
-                            <DropdownMenuSub>
-                                <DropdownMenuSubTrigger><LucideIcon Name="history" Size="21" />Recent Notes</DropdownMenuSubTrigger>
-                                <DropdownMenuSubContent Class="note-popup note-child" Offset="-5">
-                                    <div class="app-glass note-menu" @attributes="Surface">
-                                        @Edge
-                                        @foreach (var item in Notes)
-                                        {
-                                            <DropdownMenuItem @key="item" OnClick="@(() => Select(item))">
-                                                <LucideIcon Name="@(item.Pinned ? "pin" : "sticky-note")" Size="19" />
-                                                <span>@item.Name</span>
-                                                @if (item == Current) { <LucideIcon Name="check" Size="17" /> }
-                                            </DropdownMenuItem>
-                                        }
-                                    </div>
-                                </DropdownMenuSubContent>
-                            </DropdownMenuSub>
-                            <DropdownMenuItem OnClick="Checklist"><LucideIcon Name="list-checks" Size="21" />Add Checklist</DropdownMenuItem>
-                            <DropdownMenuSub>
-                                <DropdownMenuSubTrigger><LucideIcon Name="grid-3x3" Size="21" />Lines &amp; Grids</DropdownMenuSubTrigger>
-                                <DropdownMenuSubContent Class="note-popup note-child" Offset="-5">
-                                    <div class="app-glass note-menu" @attributes="Surface">
-                                        @Edge
-                                        @foreach (var paper in Papers)
-                                        {
-                                            <DropdownMenuItem OnClick="@(() => Current.Paper = paper)">
-                                                <LucideIcon Name="@(Current.Paper == paper ? "check" : "minus")" Size="18" />@paper
-                                            </DropdownMenuItem>
-                                        }
-                                    </div>
-                                </DropdownMenuSubContent>
-                            </DropdownMenuSub>
-                            <DropdownMenuItem OnClick="@(() => Dark = !Dark)"><LucideIcon Name="@(Dark ? "sun" : "moon")" Size="21" />@(Dark ? "Light Mode" : "Dark Mode")</DropdownMenuItem>
-                            <div class="note-rule" role="separator"></div>
-                            <DropdownMenuItem Class="note-delete" OnClick="Delete"><LucideIcon Name="trash-2" Size="21" />Delete</DropdownMenuItem>
                         </div>
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -139,25 +149,28 @@
     [CascadingParameter] public LabPreset Preset { get; set; }
     private static readonly LabLighting DefaultLight = new(Enabled: true, Direction: 340, Intensity: 80, BevelSize: 9, ShadowOffset: 9, ShadowDepth: 10);
     private string Renderer = "auto";
-    private bool CrystalRim = true;
+    private bool CrystalRim = true, EdgeContrast;
     private const int MaxRimWidth = 14;
     private int RimLight = 100;
     private int RimWidth = MaxRimWidth;
+    private RenderFragment MenuSurface => @<div class="app-glass note-menu" aria-hidden="true" @attributes="Surface">@Edge</div>;
     private RenderFragment Edge => @<text>
         @if (Preset == LabPreset.Liquid)
         {
             <neo-lab-edge @key="Renderer" source="note-paper" renderer="@Renderer" rim="@(CrystalRim ? "on" : "off")"
-                          rim-width="@RimWidth" aria-hidden="true"></neo-lab-edge>
+                          rim-width="@RimWidth" contrast="@Contrast" aria-hidden="true"></neo-lab-edge>
         }
     </text>;
     private const int DefaultTint = 26, DefaultFrost = 12;
     private int Tint = DefaultTint, Frost = DefaultFrost;
     private LabLighting Light = DefaultLight;
     private bool LitByDefault => Preset == LabPreset.Sculpted || (Preset == LabPreset.Liquid && Dark);
-    private string SurfaceStyle => Light.CssVariables + LabRimLight.Css(RimLight) + $"--note-tint:{Tint}%;--note-frost:{Frost}px;";
+    private int Contrast => EdgeContrast && RimWidth > 0 && Renderer != "css" && Preset == LabPreset.Liquid ? (Dark ? -1 : 1) : 0;
+    private string SurfaceStyle => $"--rim-contrast:{Contrast};" + Light.CssVariables + LabRimLight.Css(RimLight) + $"--note-tint:{Tint}%;--note-frost:{Frost}px;";
     private void ResetSurface()
     {
         Renderer = "auto";
+        EdgeContrast = false;
         CrystalRim = true;
         RimLight = 100;
         RimWidth = MaxRimWidth;
@@ -230,7 +243,8 @@
     private void Delete() { Removed = Current; Notes.RemoveAt(0); if (Notes.Count == 0) NewNote(); }
     private void Undo() { if (Removed is not null) Select(Removed); Removed = null; }
 
-    private IJSObjectReference? Module;
+    private ElementReference Root;
+    private IJSObjectReference? Module, Menus;
     private bool Disposed;
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -238,14 +252,22 @@
         var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/glass/playground.js");
         if (Disposed) { await module.DisposeAsync(); return; }
         Module = module;
-        await module.InvokeVoidAsync("acquirePositioning");
-        await module.InvokeVoidAsync("registerEdges");
+        Menus = await module.InvokeAsync<IJSObjectReference>("startNotes", Root);
+        if (Disposed) await ReleaseMenusAsync();
+    }
+    private async ValueTask ReleaseMenusAsync()
+    {
+        if (Menus is null) return;
+        var menus = Menus;
+        Menus = null;
+        await menus.InvokeVoidAsync("destroy");
+        await menus.DisposeAsync();
     }
     public async ValueTask DisposeAsync()
     {
         Disposed = true;
         if (Module is null) return;
-        try { await Module.InvokeVoidAsync("releasePositioning"); await Module.DisposeAsync(); }
+        try { await ReleaseMenusAsync(); await Module.DisposeAsync(); }
         catch (JSDisconnectedException) { }
     }
 }

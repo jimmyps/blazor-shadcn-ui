@@ -55,6 +55,10 @@
                     <label>Crystal rim <input type="checkbox" @bind="CrystalRim" /></label>
                     <LabRimLight @bind-Value="RimLight" Disabled="@(!CrystalRim)" />
                     @Slider("Rim width", RimWidth, 0, 14, " px", value => RimWidth=value)
+                    @if (Renderer != "css")
+                    {
+                        <label>Boost edge contrast <input type="checkbox" disabled="@(RimWidth == 0)" @bind="EdgeContrast" /></label>
+                    }
                     @if (CrystalRim && RimWidth == 0) { <small>Highlight only</small> }
                     <label>Quality <select @bind="Quality"><option value="auto">Auto</option><option value="standard">Standard</option><option value="advanced">Advanced</option></select></label>
                 }
@@ -126,7 +130,7 @@
     private string Preset => Choice.ToString();
     private LabPreset? Applied;
     private string Current="journey", Note="", Quality="auto";
-    private bool Dark, CrystalRim=true;
+    private bool Dark, EdgeContrast, CrystalRim=true;
     private string Renderer="auto";
     private int RimLight = 100;
     private int RimWidth=14;
@@ -177,6 +181,7 @@
     private void Reset()
     {
         Quality=Renderer="auto";
+        EdgeContrast=false;
         CrystalRim=true;
         RimLight = 100;
         RimWidth=14;
@@ -185,7 +190,8 @@
         ApplyPreset();
     }
 
-    private string Variables => Light.CssVariables + LabRimLight.Css(RimLight) + $"--lab-tint:{Tint}%;--glass-frost-blur:{Frost}px;--glass-rim:75%;";
+    private int Contrast => EdgeContrast && RimWidth > 0 && Renderer != "css" && Preset == "Liquid" ? (Dark ? -1 : 1) : 0;
+    private string Variables => $"--rim-contrast:{Contrast};" + Light.CssVariables + LabRimLight.Css(RimLight) + $"--lab-tint:{Tint}%;--glass-frost-blur:{Frost}px;--glass-rim:75%;";
 
     private RenderFragment Slider(string label, int value, int min, int max, string unit, Action<int> change) =>
         @<label class="lab-range">
@@ -222,7 +228,7 @@
         LastApplied = key;
         await Lab.InvokeVoidAsync("apply", new
         {
-            renderer = Renderer, crystalRim = CrystalRim, rimWidth = RimWidth,
+            renderer = Renderer, crystalRim = CrystalRim, rimWidth = RimWidth, edgeContrast = Contrast,
             quality = Quality, depth = Depth/100d, bend = Bend/100d, zoom = Zoom/100d,
             dispersion = Dispersion/100d, saturation = Saturation, lensBlur = Frost, squircle = Squircle/100d
         });
