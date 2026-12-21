@@ -6,10 +6,9 @@
 @inject IJSRuntime JS
 
 <PageTitle>Materials · NeoUI Lab</PageTitle>
-<HeadContent>
-    <link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/glass.css" />
-    <link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/playground.css" />
-</HeadContent>
+@* Keep GlassLayout's HeadContent active for the shared lighting stylesheet. *@
+<link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/glass.css" />
+<link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/playground.css" />
 <div @ref="Root" class="glass-demo material-lab" data-preset="@Preset" data-palette="@(Dark ? "dark" : "light")"
      data-neo-lit="@Light.EnabledAttribute" style="@Variables">
     <header class="lab-top">

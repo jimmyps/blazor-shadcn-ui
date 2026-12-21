@@ -29,6 +29,36 @@ test('material presets, browser portals, live optics and disposal',async()=>{
         await page.goto(url.href,{timeout:30000});
         await page.waitForSelector('.neo-glass-pill[data-glass-ready=true]');
         await shot('Liquid');
+        // Check the painted layers. Slider values still update if the layout stylesheet is missing.
+        const face=trigger('trip-select').locator('.neo-glass-surface');
+        const light=page.getByRole('checkbox',{name:'Lighting enabled'});
+        const paint=()=>face.evaluate(el=>{
+            const bevel=getComputedStyle(el,'::before');
+            return bevel.content==='none' ? null : [bevel.backgroundImage,bevel.boxShadow];
+        });
+        assert.equal(await paint(),null);
+        await light.check();
+        await page.waitForSelector('.material-lab[data-neo-lit=true]');
+        const [wash,shadow]=await paint();
+        assert.match(wash,/linear-gradient/);
+        assert.match(shadow,/inset/);
+        await page.locator('#light-angle').fill('135');
+        await page.waitForFunction(()=>getComputedStyle(document.querySelector('.material-trigger .neo-glass-surface'),'::before').backgroundImage.includes('135deg'));
+        assert.notEqual((await paint())[1],shadow);
+        await page.locator('.light-reset').click();
+        await page.waitForSelector('.material-lab[data-neo-lit=false]');
+        assert.equal(await paint(),null);
+        await page.getByText('More optics',{exact:true}).click();
+        const rim=page.getByRole('slider',{name:'Rim',exact:true});
+        const originalRim=await rim.inputValue();
+        const highlights=await face.evaluate(el=>getComputedStyle(el).boxShadow);
+        await rim.fill('0');
+        await page.waitForFunction(()=>[...document.querySelectorAll('.material-trigger .neo-glass-surface')].every(el=>
+            getComputedStyle(el).getPropertyValue('--glass-rim').trim()==='0%'));
+        assert.notEqual(await face.evaluate(el=>getComputedStyle(el).boxShadow),highlights);
+        assert.equal(await page.locator('.material-trigger [data-rim]:visible').count(),0);
+        await rim.fill(originalRim);
+        await page.getByText('More optics',{exact:true}).click();
         for(const name of ['trip-select','trip-menu','trip-details']) {
             const t=trigger(name);
             await t.focus();

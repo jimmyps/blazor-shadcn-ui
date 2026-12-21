@@ -16,7 +16,9 @@
 .material-lab .lab-title h1 { font:normal clamp(48px,6.6vw,110px)/1.07 Georgia,serif;letter-spacing:-.065em;margin:16px 0 55px; }
 .material-tools { flex-wrap:wrap;justify-content:center;gap:12px; }
 .material-lab .material-trigger { isolation:isolate;display:inline-flex;position:relative;align-items:center;justify-content:center;gap:10px;padding:0 21px;min-height:48px;width:auto;min-width:130px;white-space:nowrap;border-radius:99px;border:0;background:transparent;box-shadow:var(--neo-cast-shadow,0 6px 22px #102e3229);font:620 15px/1.25 system-ui; color:var(--ink); }
-.material-trigger .lab-glass-face { z-index:-1; --glass-tint:70%; }
+.material-trigger .lab-glass-face { z-index:-1; --glass-rim:inherit; box-shadow:none; }
+/* The CSS inset highlights follow Rim. A second, uniform SVG stroke flattens the bevel. */
+.material-trigger .neo-glass-optics [data-rim] { display:none; }
 .material-trigger .neo-glass-surface { transform:scale(var(--glass-press-scale,1)); }
 .material-trigger:hover .lab-glass-face::after { opacity:.3; }
 .material-trigger .lab-glass-face[data-pressed]::after { opacity:.95; }
