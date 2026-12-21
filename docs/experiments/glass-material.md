@@ -31,7 +31,7 @@ Keep the interactive element mounted across switches. A change away from Glass d
 | Frosted | Frost | Off | Dense lists and small controls |
 | Liquid | Glass | Off by default | Floating navigation and controls |
 
-Lighting is an independent CSS layer. The accepted 3D experiment combines an opaque face, directional edge highlights and an offset shadow. Angle, intensity, bevel, depth and offset also apply to frost and transparent glass. Light and dark palettes supply color. Tint and blur are material parameters. Illuminated Frost and tinted or clear glass are combinations of those settings.
+Liquid includes a crystal rim in light and dark palettes. Shared CSS in `lighting.css` provides a curved reflection and subtle contact shadow even over a flat color. Supported lenses also bend visible backdrop detail. Lighting is an independent CSS layer. The accepted 3D experiment combines an opaque face, directional edge highlights and an offset shadow. Angle, intensity, bevel, depth and offset also apply to frost and transparent glass. Light and dark palettes supply color. Tint and blur are material parameters. Illuminated Frost and tinted or clear glass are combinations of those settings.
 
 Resolve a preset once on the demo root. Use inherited CSS properties for presentation and copy them to portal surfaces outside the root. Keep control instances, values and keyboard focus through a live switch. A local override may change lighting without changing the base material. The renderer owns only decorative layers. Standard and Frost need no optics. For reduced transparency or increased contrast, prefer an opaque face. Preserve visible focus, and disable spring and popup travel for reduced motion.
 
@@ -70,9 +70,17 @@ The light reflects along the rounded perimeter. A narrow highlight faces the lig
 
 On white paper, Liquid carries its own thin rim, reflected band and soft cast shadow even with the directional light off. This gives depth on a uniform white background where bending a solid color has no visible effect. The round search control uses a shorter shadow and a curved lower reflection. The menu and submenu cast progressively broader shadows.
 
-Where Chromium supports native SVG backdrop filters, the toolbar, search button and both menu levels also bend the underlying page in a narrow band. The `neo-lab-edge` marker attaches a single cached XY map to each surface and updates it on resize. It releases the filter on removal. Maps use the existing 2 MiB cache and skip surfaces above 180,000 CSS pixels. The browser composites the live backdrop without a scroll loop or Blazor frame callbacks. Other browsers keep the CSS reflections, frost and shadows.
+### Edge renderer in Notes
 
-Each portalled menu receives the same palette and lighting variables as the editor. The original playground reuses the panel reflection and shadow when lighting is enabled on its popups and transition shell. These panels use CSS blur and tint with no new rendering loop or WebGL context. Reduced transparency, increased contrast and forced colors use solid panels.
+Under **Appearance → Liquid → Edge renderer**, Auto selects the native SVG backdrop on supported Chromium browsers. Elsewhere, including WebKit, Auto tries the shared WebGL 2 lens against the registered note paper. WebGL 2 and CSS only can be selected explicitly. The readout reports the active toolbar path. A menu can fall back independently when oversized. The crystal rim stays visible in CSS only, with no displaced pixels. Lighting works independently of that choice.
+
+- **SVG backdrop** uses a cached XY map per size and radius. The browser composites the live page, including arbitrary HTML, through the curved band. The marker releases the filter when removed. Maps share the 2 MiB cache.
+- **WebGL 2** needs a sampleable source. The Notes adapter in `paper.js` draws the date, title, editor text and paper pattern of `[data-glass-paper]` to one local canvas. It does not capture the screen, read other HTML or upload notes to a service. Text wrapping is approximate. Selection, cursor, nested overlays and arbitrary HTML are outside this source. The foreground remains native NeoUI. The toolbar, search button and open menu levels share one context, shader program and paper texture. A single shader pass per visible face samples a sharper refracted edge and softer centre. CSS retains tint, shadows and optional directional lighting.
+- **Cost and fallback**. Dirty frames are coalesced in `frames.js`. Page scroll changes the lens crop without rebuilding the paper. Edits, internal field scrolling, layout, font and palette changes can refresh the paper. There is no idle animation or frame callback into .NET. Both enhanced paths cap a face at 180,000 CSS pixels. WebGL skips scrolling menu interiors, search results, papers over 1.6 million pixels or 4,096 pixels high and fields over 16,000 characters. Missing WebGL or context loss leaves CSS frost and rim. Reduced transparency, increased contrast and forced colors use solid panels. Removing the last client releases the shared resources.
+
+The Materials playground uses its registered artwork for WebGL controls. Its popup and transition shell carry the shared CSS rim and lighting. A new WebGL backdrop needs its own image or scene adapter. Enabling Liquid on a random HTML surface supplies no pixels to WebGL.
+
+Run `NEOUI_WEBKIT=1 node --test --test-name-pattern="WebGL paper" tests/browser/materials-notes.spec.mjs` with Playwright WebKit installed and `NEOUI_DEMO_URL` set to the demo origin. The same test normally forces WebGL in Chromium. Check actual Safari hardware separately for scrolling, battery and visual fidelity.
 
 ## Current branch proof
 

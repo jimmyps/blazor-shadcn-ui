@@ -131,3 +131,14 @@
 [inert]:has(> .material-popup[data-state=closed]) { left:0!important;top:0!important; }
 .lab-top .lab-notes { display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:14px; }
 @media(max-width:420px) { .lab-top .lab-brand span { display:none; } }
+
+.material-popup.material-popup[data-preset=Liquid],.material-flight[data-preset=Liquid],
+.material-lab[data-preset=Liquid] .lab-composer {
+    border-color:transparent;box-shadow:var(--crystal-shadow);
+}
+.material-popup.material-popup[data-preset=Liquid][data-neo-lit=true],.material-flight[data-preset=Liquid][data-neo-lit=true] {
+    box-shadow:var(--rim-reflection),var(--neo-panel-shadow);
+}
+.material-lab[data-preset=Liquid][data-neo-lit=true] .lab-composer {
+    box-shadow:var(--rim-reflection),var(--neo-edge-shadow),var(--neo-cast-shadow);
+}

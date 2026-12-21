@@ -16,28 +16,12 @@
     background-image:var(--neo-panel-reflection);
     box-shadow:var(--neo-panel-shadow);
 }
-/* On white paper the rim needs its own reflections even with the lamp off.
-   Keep the centre clear and the light/dark edge pair inside the silhouette. */
-:is(.note-app[data-night=false][data-preset=Liquid] .app-glass,
-    .app-glass[data-night=false][data-preset=Liquid]) {
-    --rim-reach:10px;
-    --rim-height:10px;
-    --rim-width:27px;
-    --rim-contact:0 0 0 .5px rgb(24 25 29 / .16),
-        .55px 0 .45px rgb(24 25 29 / .17),-.55px 0 .45px rgb(24 25 29 / .17);
-    --rim-reflection:
-        inset 0 2px 2px rgb(255 255 255 / .98),
-        inset 0 -1.5px 1.75px rgb(255 255 255 / .86),
-        inset 0 0 2.5px 1.25px rgb(255 255 255 / .8),
-        inset 0 var(--rim-reach) calc(var(--rim-reach) * 1.25) calc(var(--rim-reach) * -.46) rgb(20 22 27 / .059),
-        inset 0 0 calc(var(--rim-reach) * 1.8) rgb(20 22 27 / .032);
-    --rim-shade:
-        0 var(--rim-height) var(--rim-width) rgb(0 0 0 / .083),
-        0 0 calc(var(--rim-width) * .85) rgb(0 0 0 / .042);
-    box-shadow:var(--rim-contact),var(--rim-reflection),var(--rim-shade);
+:is([data-preset=Liquid] .app-glass,.app-glass[data-preset=Liquid]) {
+    position:relative;
+    box-shadow:var(--crystal-shadow);
     backdrop-filter:blur(var(--note-frost)) saturate(1.35) var(--neo-edge-filter,);
 }
-.note-app[data-night=false][data-preset=Liquid] :is(.note-strip,.note-search) {
+.note-app[data-preset=Liquid] :is(.note-strip,.note-search) {
     --rim-reach:7px;
     --rim-shade:0 5px 13px rgb(0 0 0 / .045),0 1px 7px rgb(0 0 0 / .02);
 }
@@ -45,7 +29,7 @@
     --rim-reach:9px;
     background-image:radial-gradient(ellipse 95% 80% at 50% 92%,#fffc,transparent 75%);
 }
-.note-child .app-glass[data-night=false][data-preset=Liquid] {
+.note-child .app-glass[data-preset=Liquid] {
     --rim-height:13px;--rim-width:31px;
 }
 :is(.note-app[data-night=false][data-preset=Liquid][data-neo-lit=true] .app-glass,
@@ -53,6 +37,29 @@
     background-image:var(--neo-panel-reflection);
     box-shadow:var(--rim-reflection),var(--neo-panel-shadow);
 }
+/* The original dark lamp already supplies a bright inset. */
+:is(.note-app[data-night=true][data-preset=Liquid][data-neo-lit=true] .app-glass,
+    .app-glass[data-night=true][data-preset=Liquid][data-neo-lit=true]) {
+    box-shadow:var(--neo-panel-shadow);
+}
+/* The paper lens supplies the blur. Keep the actual tint, highlights and
+   shadows on CSS layers so a change of light never redraws the texture. */
+neo-lab-edge { display:none; }
+.app-glass:has(> neo-lab-edge[data-renderer="WebGL 2"]) {
+    isolation:isolate;-webkit-backdrop-filter:none;backdrop-filter:none;
+}
+neo-lab-edge[data-renderer="WebGL 2"] {
+    display:block;position:absolute;inset:0;overflow:hidden;border-radius:inherit;
+    pointer-events:none;z-index:-1;background:inherit;
+}
+neo-lab-edge canvas,neo-lab-edge::after { position:absolute;inset:0;width:100%;height:100%; }
+neo-lab-edge::after { content:"";background:inherit;border-radius:inherit;box-shadow:var(--rim-reflection); }
+:is(.note-app[data-neo-lit=true],.note-menu[data-neo-lit=true]) neo-lab-edge::after {
+    box-shadow:var(--rim-reflection),var(--neo-panel-shadow);
+}
+.note-renderer { display:grid;grid-template-columns:1fr auto;gap:4px;align-items:center;margin-top:10px;font-size:14px; }
+.note-renderer select { background:var(--page);border:1px solid var(--line);border-radius:9px;padding:5px; }
+.note-renderer output { color:var(--accent);font-weight:600; }
 .note-app,.note-menu {
     --note-ink:#171719;--muted:#717176;--line:#e3e3e6;--accent:#996008;
     --selected:rgb(50 50 55 / .114);--page:white;
@@ -144,6 +151,7 @@
     .note-popup .note-quick [role=menuitem] { font-size:13px;gap:4px;padding:6px 0; }
 }
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+    neo-lab-edge[data-renderer] { display:none; }
     .note-app .app-glass,.note-popup .app-glass { background:Canvas!important;color:CanvasText;border:1px solid CanvasText;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important; }
     .note-popup .note-menu [role=menuitem]:focus { outline:2px solid Highlight; }
 }

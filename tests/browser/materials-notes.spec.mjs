@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chromium} from 'playwright';
+import {chromium,webkit} from 'playwright';
 import {mkdir} from 'node:fs/promises';
 
 const url=new URL('/experiments/glass/notes',process.env.NEOUI_DEMO_URL || 'http://127.0.0.1:5179');
@@ -66,7 +66,7 @@ test('Notes keeps the Liquid rim on both portal levels without a lamp, supports 
             await lamp.uncheck();
             await role('checkbox','Dark mode').check();
             await page.waitForSelector('.note-app[data-night=true][data-neo-lit=true]');
-            await page.waitForSelector('filter[id^=neo-edge-]',{state:'detached'});
+            await page.waitForSelector('.note-strip neo-lab-edge[data-renderer="SVG backdrop"]',{state:'attached'});
             await page.locator('#note-tint').fill('62');
             await page.locator('#note-frost').fill('7');
             await page.locator('#light-angle').fill('135');
@@ -109,7 +109,7 @@ test('Notes keeps the Liquid rim on both portal levels without a lamp, supports 
 });
 
 test('Notes keeps its white rim without SVG and honors reduced transparency',async()=>{
-    const browser=await chromium.launch({executablePath:process.env.CHROMIUM || undefined});
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM || undefined,args:['--disable-webgl']});
     try {
         const page=await browser.newPage({viewport:{width:390,height:844}});
         await page.addInitScript(()=>{
@@ -126,6 +126,8 @@ test('Notes keeps its white rim without SVG and honors reduced transparency',asy
             return [css.boxShadow,css.backdropFilter];
         }));
         const unlit=await paint();
+        assert.equal(await page.locator('neo-lab-edge canvas').count(),0);
+        assert.equal(await page.locator('#note-engine-status').textContent(),'CSS rim');
         assert.equal(unlit.length,3);
         for (const [shadow,filter] of unlit) {
             assert.match(shadow,/inset/);
@@ -136,4 +138,64 @@ test('Notes keeps its white rim without SVG and honors reduced transparency',asy
         await cdp.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-transparency',value:'reduce'}]});
         assert.deepEqual(await paint(),unlit.map(()=>['none','none']));
     } finally { await browser.close(); }
+});
+
+test('WebGL paper shares one upload, refracts both menus and sleeps between changes',async()=>{
+    const safariEngine=process.env.NEOUI_WEBKIT==='1';
+    const browser=await (safariEngine ? webkit.launch({executablePath:webkit.executablePath()}) :
+        chromium.launch({executablePath:process.env.CHROMIUM || undefined,args:['--enable-unsafe-swiftshader']}));
+    try {
+        const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+        page.setDefaultTimeout(40000);
+        const errors=[];
+        page.on('pageerror',e=>errors.push(e.message));
+        await page.goto(url.href);
+        await page.waitForSelector('.note-more[data-state=closed]');
+        const options=page.locator('.note-options summary');
+        const engine=page.locator('#note-engine');
+        const active=name=>page.waitForFunction(name=>document.querySelector('#note-engine-status')?.textContent===name,name);
+        const counters=()=>page.locator('neo-lab-edge canvas').evaluateAll(nodes=>nodes.map(n=>
+            [Number(n.dataset.draws),Number(n.dataset.textureUploads)]));
+        await options.tap();
+        if (!safariEngine) await engine.selectOption('webgl');
+        await active('WebGL 2');
+        await page.locator('#note-frost').fill('0');
+        await options.tap();
+        await page.getByRole('button',{name:'Note actions'}).tap();
+        await page.getByRole('menuitem',{name:'Recent Notes'}).tap();
+        await page.waitForFunction(()=>document.querySelectorAll('.note-menu neo-lab-edge canvas').length===2);
+        const samples=await page.locator('.note-menu neo-lab-edge canvas').evaluateAll(nodes=>nodes.map(n=>{
+            const {width:w,height:h}=n;
+            const data=n.getContext('2d').getImageData(0,0,w,h).data;
+            let ink=0;
+            for(let y=0;y<h;y++)for(let x=0;x<24;x++) {
+                const i=(y*w+x)*4;
+                if(data[i+3]>200 && data[i]<180)ink++;
+            }
+            return {ink,corner:data[3]};
+        }));
+        for(const {ink,corner} of samples) {
+            assert.ok(ink>0,'visible paper text reaches the curved strip');
+            assert.equal(corner,0);
+        }
+        await page.waitForTimeout(250);
+        const idle=await counters();
+        assert.equal(idle.length,4);
+        assert.equal(idle.filter(([,uploads])=>uploads>0).length,1);
+        await page.waitForTimeout(350);
+        assert.deepEqual(await counters(),idle);
+        await page.getByRole('menuitem',{name:'Weekend plans'}).tap();
+        await page.waitForSelector('.note-menu canvas',{state:'detached'});
+        await page.locator('.note-body').fill('Text on the paper');
+        await page.waitForFunction(n=>Number(document.querySelector('.note-strip canvas')?.dataset.draws)>n,idle[0][0]);
+        await options.tap();
+        await engine.selectOption('css');
+        await active('CSS rim');
+        assert.equal(await page.locator('neo-lab-edge canvas').count(),0);
+        await engine.selectOption('webgl');
+        await active('WebGL 2');
+        await page.locator('.note-presets button').filter({hasText:'Frosted'}).tap();
+        await page.waitForSelector('neo-lab-edge',{state:'detached'});
+        assert.deepEqual(errors,[]);
+    } finally {await browser.close();}
 });

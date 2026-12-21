@@ -134,7 +134,7 @@
 .neo-glass-pill .neo-glass-surface { border-radius:999px; }
 .neo-glass-pill[data-glass-mode=enhanced] .neo-glass-surface::after {
  background:color-mix(in srgb,var(--paper) var(--glass-tint,12%),transparent);
- border-radius:999px;box-shadow:inset 0 1px 1px color-mix(in srgb,white var(--glass-rim,60%),transparent),inset 0 -1px 1px color-mix(in srgb,white calc(var(--glass-rim,60%) / 3),transparent);
+ border-radius:999px;box-shadow:var(--rim-reflection);
 }
 .glass-demo[data-palette=dark] .neo-glass-pill[data-glass-mode=enhanced] .neo-glass-surface::after {
  background:color-mix(in srgb,var(--paper) var(--glass-tint,12%),transparent);
@@ -292,4 +292,16 @@
 }
 @media(forced-colors:active),(prefers-contrast:more),(prefers-reduced-transparency:reduce) {
     .lab-material-page .lab-material-button[data-material=Standard] { background:Canvas;color:CanvasText;border:1px solid CanvasText;box-shadow:none; }
+}
+
+/* Keep the reflected arc above the tint on all Liquid faces. */
+:is([data-glass-mode=enhanced],.material-lab[data-preset=Liquid] [data-material-face],.lab-material-button[data-material=Glass] .lab-glass-face)
+    > .neo-glass-surface { --rim-reach:6px; }
+:is([data-glass-mode=enhanced],.material-lab[data-preset=Liquid] [data-material-face],.lab-material-button[data-material=Glass] .lab-glass-face)
+    > .neo-glass-surface::after {
+    content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+    box-shadow:var(--rim-reflection);
+}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+    .glass-demo .neo-glass-surface::after { display:none!important; }
 }

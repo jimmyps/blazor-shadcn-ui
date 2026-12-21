@@ -27,6 +27,7 @@ SOFTWARE.
  * Copyright (c) 2026 Kelvin Zhang — MIT. Full notice: ./GLISSE-LICENSE.txt
  * https://github.com/0kzh/glisse
  */
+import { attachPaperEdge } from './paper.js';
 import { createPictureLens } from './picture.js';
 import { mountButtonPress } from './press.js';
 import { packedMap } from './packed.js';
@@ -547,15 +548,35 @@ export function cleanup(id) {
     instances.delete(id);if(!instances.size){detachObserver?.disconnect();detachObserver=null;}
 }
 
-// Small, browser-composited edge lenses. A marker travels with its surface
-// through portal moves. No page snapshots, scroll handlers or animation loop.
+// A marker travels with its surface through portal moves. Prefer a native
+// backdrop filter. WebGL needs an explicitly registered source.
 export function installEdgeElement() {
-    if (!nativeBackdrop() || customElements.get('neo-lab-edge')) return;
+    if (customElements.get('neo-lab-edge')) return;
     customElements.define('neo-lab-edge',class extends HTMLElement {
         connectedCallback() {
             this.hostSurface=this.parentElement;
-            this.resize=new ResizeObserver(()=>this.refresh());
-            this.resize.observe(this.hostSurface);
+            this.solid=matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)');
+            this.select=()=>{
+                this.stop();
+                this.report(this.solid.matches?'Solid':'CSS rim');
+                const mode=this.getAttribute('renderer');
+                if (this.solid.matches || mode==='css') return;
+                if (mode==='auto' && nativeBackdrop()) {
+                    this.resize=new ResizeObserver(()=>this.refresh());
+                    this.resize.observe(this.hostSurface);
+                } else {
+                    const source=document.getElementById(this.getAttribute('source'));
+                    this.release=attachPaperEdge(this,source,name=>this.report(name));
+                }
+            };
+            this.solid.addEventListener('change',this.select);
+            this.select();
+        }
+        report(name) {
+            if (this.dataset.renderer!==name)this.dataset.renderer=name;
+            if (!this.hostSurface?.matches('.note-strip'))return;
+            const output=this.closest('.note-app')?.querySelector('#note-engine-status');
+            if (output && output.textContent!==name)output.textContent=name;
         }
         refresh() {
             const face=this.hostSurface;
@@ -582,6 +603,7 @@ export function installEdgeElement() {
                 this.registry=defs;
                 face.style.setProperty('--neo-edge-filter','url("#'+id+'")');
                 this.key=key;
+                this.report('SVG backdrop');
             } catch { this.clear(); }
         }
         clear() {
@@ -590,9 +612,15 @@ export function installEdgeElement() {
             this.registry=null;
             this.key=null;
         }
-        disconnectedCallback() {
-            this.resize.disconnect();
+        stop() {
+            this.resize?.disconnect();
+            this.release?.();
+            this.release=null;
             this.clear();
+        }
+        disconnectedCallback() {
+            this.solid.removeEventListener('change',this.select);
+            this.stop();
             this.hostSurface=null;
         }
     });

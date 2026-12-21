@@ -26,12 +26,24 @@
                         <output for="note-frost">@Frost px</output>
                     </div>
                 }
+                @if (Preset == LabPreset.Liquid)
+                {
+                    <div class="note-renderer">
+                        <label for="note-engine">Edge renderer</label>
+                        <select id="note-engine" @bind="Renderer">
+                            <option value="auto">Auto</option>
+                            <option value="webgl">WebGL 2</option>
+                            <option value="css">CSS only</option>
+                        </select>
+                        <output aria-label="Active edge renderer" id="note-engine-status">CSS rim</output>
+                    </div>
+                }
                 <LabLightingControls @bind-Value="Light" OnReset="ResetSurface" ResetLabel="Reset surface" />
             </section>
         </details>
     </header>
 
-    <article class="note-page">
+    <article class="note-page" id="note-paper" data-glass-paper data-entry="@Current.Id">
         <div class="note-tools">
             <div class="note-strip app-glass" role="group" aria-label="Note tools">
                 @Edge
@@ -107,7 +119,7 @@
             @Current.Date.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)
         </div>
         <input class="note-title" aria-label="Note title" placeholder="New note" @bind="Current.Title" @bind:event="oninput" />
-        <textarea class="note-body" data-paper="@Current.Paper" aria-label="Note text" placeholder="Start writing…" @bind="Current.Body" @bind:event="oninput"></textarea>
+        <textarea class="note-body" data-paper="@Current.Paper" data-length="@Current.Body.Length" aria-label="Note text" placeholder="Start writing…" @bind="Current.Body" @bind:event="oninput"></textarea>
         <footer>
             <span>Sample notebook · Edits last until you leave</span>
             @if (Removed is not null) { <button @onclick="Undo">Undo delete</button> }
@@ -118,10 +130,11 @@
 @code {
     [CascadingParameter] public LabPreset Preset { get; set; }
     private static readonly LabLighting DefaultLight = new(Enabled: true, Direction: 340, Intensity: 80, BevelSize: 9, ShadowOffset: 9, ShadowDepth: 10);
+    private string Renderer = "auto";
     private RenderFragment Edge => @<text>
-        @if (Preset == LabPreset.Liquid && !Dark)
+        @if (Preset == LabPreset.Liquid)
         {
-            <neo-lab-edge hidden aria-hidden="true"></neo-lab-edge>
+            <neo-lab-edge @key="Renderer" source="note-paper" renderer="@Renderer" aria-hidden="true"></neo-lab-edge>
         }
     </text>;
     private const int DefaultTint = 26, DefaultFrost = 12;
@@ -131,6 +144,7 @@
     private string SurfaceStyle => Light.CssVariables + $"--note-tint:{Tint}%;--note-frost:{Frost}px;";
     private void ResetSurface()
     {
+        Renderer = "auto";
         Tint = Preset == LabPreset.Frosted ? 85 : DefaultTint;
         Frost = Preset == LabPreset.Frosted ? 18 : DefaultFrost;
         Light = DefaultLight with { Enabled = LitByDefault };
@@ -171,6 +185,7 @@
     private static readonly string[] Papers = ["Plain", "Ruled", "Grid"];
     private sealed class Entry(string title, string body, int days = 0)
     {
+        public readonly Guid Id = Guid.NewGuid();
         public string Title = title, Body = body, Paper = "Plain";
         public readonly DateTime Date = DateTime.Today.AddDays(-days);
         public bool Pinned;

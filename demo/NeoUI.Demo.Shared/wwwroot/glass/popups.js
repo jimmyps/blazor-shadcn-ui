@@ -15,6 +15,7 @@ export function observePopups(root) {
     };
     function decorate(target) {
         target.dataset.preset = root.dataset.preset;
+        target.dataset.palette = root.dataset.palette;
         target.dataset.neoLit = root.dataset.neoLit;
         const css = getComputedStyle(root);
         for (const name of properties) target.style.setProperty(name,css.getPropertyValue(name));

@@ -56,6 +56,7 @@ uniform float gain;
 uniform vec3 light;
 uniform vec4 tint;
 uniform float backed;
+uniform float paperLens;
 uniform int count;
 uniform vec4 boxes[4];
 uniform float rounds[4];
@@ -140,6 +141,9 @@ void main() {
   vec2 spread = out_ * pull * split;
   // What's bent is also squeezed, so it's read a little softer.
   float level = max(0.0, finest + soft);
+  // Keep the curved strip clearer than the frosted centre. Sample the same
+  // mip chain for both so paper needs no second, CSS backdrop pass.
+  if (paperLens > 0.0) level *= smoothstep(0.02, 0.66, x);
 
   vec4 shown;
   if (dot(spread, spread) < 0.04) {
@@ -219,20 +223,24 @@ function createStage() {
         gl.useProgram(program);gl.uniform1i(gl.getUniformLocation(program,'under'),0);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
         const uniform=name=>gl.getUniformLocation(program,name);
-        const at=Object.fromEntries(['size','radius','curve','turn','depth','bend','split','zoom','soft','finest','origin','span','saturation','gain','light','tint','backed','count'].map(n=>[n,uniform(n)]));
+        const at=Object.fromEntries(['size','radius','curve','turn','depth','bend','split','zoom','soft','finest','origin','span','saturation','gain','light','tint','backed','count','paperLens'].map(n=>[n,uniform(n)]));
 
         stage.addEventListener('webglcontextlost',lost);
         const maximum=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),8192);
         function acquire(key,image,filter) {
             let entry=textures.get(key);
             if (!entry) {
-                const scale=Math.min(1,maximum/image.naturalWidth,maximum/image.naturalHeight);
-                const paper=document.createElement('canvas');
-                const tw=paper.width=Math.max(1,Math.floor(image.naturalWidth*scale));
-                const th=paper.height=Math.max(1,Math.floor(image.naturalHeight*scale));
-                const pen=paper.getContext('2d');
-                pen.filter=filter;
-                pen.drawImage(image,0,0,tw,th);
+                const raster=image instanceof HTMLCanvasElement;
+                const scale=raster ? 1 : Math.min(1,maximum/image.naturalWidth,maximum/image.naturalHeight);
+                const paper=raster ? image : document.createElement('canvas');
+                if (!raster) {
+                    paper.width=Math.max(1,Math.floor(image.naturalWidth*scale));
+                    paper.height=Math.max(1,Math.floor(image.naturalHeight*scale));
+                    const pen=paper.getContext('2d');
+                    pen.filter=filter;
+                    pen.drawImage(image,0,0,paper.width,paper.height);
+                }
+                const {width:tw,height:th}=paper;
                 const texture=gl.createTexture();
                 try {
                     gl.bindTexture(gl.TEXTURE_2D,texture);
@@ -290,21 +298,23 @@ export function createPictureLens(surface,image,changed) {
         },
         draw(options,source) {
             if(!clients.has(client)||gl.isContextLost())return false;
-            const {box,at:scene}=source,css=getComputedStyle(image);
-            const own=[image.naturalWidth,image.naturalHeight];
-            if(!image.complete||!own[0]||!own[1])return false;
-            const textureKey=[image.currentSrc||image.src,...own,css.filter].join('|');
+            const {box,at:scene,rasterKey}=source;
+            const css=rasterKey ? null : getComputedStyle(image);
+            const own=rasterKey ? [image.width,image.height] : [image.naturalWidth,image.naturalHeight];
+            if ((!rasterKey && !image.complete)||!own[0]||!own[1])return false;
+            const textureKey=rasterKey ?? [image.currentSrc||image.src,...own,css.filter].join('|');
             const density=Math.min(devicePixelRatio||1,2),width=Math.round(box.width*density),height=Math.round(box.height*density);
             const fit=Math.max(scene.width/own[0],scene.height/own[1]);
-            const iw=own[0]*fit,ih=own[1]*fit,position=css.objectPosition.split(' ').map(v=>parseFloat(v)/100);
+            const iw=rasterKey ? scene.width : own[0]*fit,ih=rasterKey ? scene.height : own[1]*fit;
+            const position=rasterKey ? [0,0] : css.objectPosition.split(' ').map(v=>parseFloat(v)/100);
             const x=scene.left+(scene.width-iw)*(position[0]??.5),y=scene.top+(scene.height-ih)*(position[1]??.5);
-            const look=getComputedStyle(surface.parentElement),rim=(parseFloat(look.getPropertyValue('--glass-rim'))||0)/100;
-            const key=[textureKey,width,height,(box.left-x).toFixed(3),(box.top-y).toFixed(3),iw,ih,options.depth,options.bend,options.dispersion,options.zoom,options.lensBlur,options.squircle,options.saturation,rim].join('|');
+            const rim=rasterKey ? 0 : (parseFloat(getComputedStyle(surface.parentElement).getPropertyValue('--glass-rim'))||0)/100;
+            const key=[textureKey,width,height,(box.left-x).toFixed(3),(box.top-y).toFixed(3),iw,ih,options.depth,options.bend,options.dispersion,options.zoom,options.lensBlur,options.squircle,options.saturation,rim,options.radius].join('|');
             if(last===key)return true;
 
             try {
                 if (entry?.key!==textureKey) {
-                    const next=pool.acquire(textureKey,image,css.filter);
+                    const next=pool.acquire(textureKey,image,css?.filter);
                     pool.release(entry);
                     entry=next;
                     if(entry.refs===1) uploads++;
@@ -317,7 +327,9 @@ export function createPictureLens(surface,image,changed) {
                 if(canvas.width!==width)canvas.width=width;
                 if(canvas.height!==height)canvas.height=height;
                 gl.viewport(0,0,width,height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-                const short=Math.min(width,height),depth=options.depth*short/2,radius=short/2;
+                const short=Math.min(width,height),depth=options.depth*short/2;
+                const radius=rasterKey ? options.radius*density : short/2;
+                gl.uniform1f(at.paperLens,rasterKey ? 1 : 0);
                 gl.uniform2f(at.size,width,height);gl.uniform1f(at.radius,radius);gl.uniform1f(at.curve,2+2*options.squircle);gl.uniform1f(at.turn,radius);
                 gl.uniform1f(at.depth,depth);gl.uniform1f(at.bend,options.bend*depth);gl.uniform1f(at.split,.2*options.dispersion);gl.uniform1f(at.zoom,options.zoom);
                 gl.uniform2f(at.origin,(box.left-x)*density,(box.top-y)*density);gl.uniform2f(at.span,iw*density,ih*density);
