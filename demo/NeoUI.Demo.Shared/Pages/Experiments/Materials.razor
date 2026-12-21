@@ -22,7 +22,7 @@
     <main class="lab-main">
         <section id="journey" class="lab-work">
             <div class="lab-scene">
-                <img src="_content/NeoUI.Demo.Shared/glass/landscape.svg" alt="" />
+                <img data-glass-backdrop="local" src="_content/NeoUI.Demo.Shared/glass/landscape.svg" alt="" />
                 <div class="lab-title">
                     <span>FIELD NOTES &nbsp; / &nbsp; 01</span>
                     <h1>Along the coast</h1>
@@ -33,6 +33,10 @@
                 <div class="lab-row">
                     <h2>@Preset</h2>
                     <button aria-label="Reset settings" @onclick="Reset"><LucideIcon Name="rotate-ccw" Size="17" /></button>
+                </div>
+                <div class="lab-renderer" hidden="@(Preset != "Liquid")">
+                    <span>Control renderer</span>
+                    <output aria-label="Control renderer" data-control-renderer>CSS frost</output>
                 </div>
                 <p>@Description</p>
                 @if (Preset=="Liquid")
@@ -115,9 +119,9 @@
         "Classic" => "Opaque surfaces with crisp borders. Turn on lighting to shape the edges.",
         "Sculpted" => "A solid face with directional highlights, a bevel and a soft shadow.",
         "Frosted" => "Blur and tint soften the scene behind each control.",
-        _ when Quality == "auto" => "Single-map controls with rich optics on the bar and lens.",
-        _ when Quality == "standard" => "One displacement map with no color separation.",
-        _ => "Separate color channels for a richer edge when dispersion is above zero."
+        _ when Quality == "auto" => "Color separation on the bar and lens only.",
+        _ when Quality == "standard" => "Refraction without color separation.",
+        _ => "Color separation on all lenses when dispersion is above zero."
     };
 
     protected override void OnInitialized()

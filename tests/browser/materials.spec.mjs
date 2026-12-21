@@ -28,6 +28,21 @@ test('material presets, browser portals, live optics and disposal',async()=>{
     try {
         await page.goto(url.href,{timeout:30000});
         await page.waitForSelector('.neo-glass-pill[data-glass-ready=true]');
+        const readout=page.locator('[data-control-renderer]');
+        const controls=page.locator('.material-trigger [data-glass-renderer=webgl-picture] canvas');
+        await readout.filter({hasText:'WebGL 2'}).waitFor();
+        assert.equal(await controls.count(),3);
+        const counters=()=>controls.evaluateAll(els=>els.map(c=>[c.dataset.draws,c.dataset.textureUploads]));
+        const before=await counters();
+        await page.evaluate(async()=>{
+            for(let y=0;y<=120;y+=10) {
+                window.scrollTo(0,y);
+                await new Promise(requestAnimationFrame);
+            }
+            window.scrollTo(0,0);
+            await new Promise(requestAnimationFrame);
+        });
+        assert.deepEqual(await counters(),before,'static controls should not redraw or upload on scroll');
         await shot('Liquid');
         // Check the painted layers. Slider values still update if the layout stylesheet is missing.
         const face=trigger('trip-select').locator('.neo-glass-surface');
@@ -70,9 +85,11 @@ test('material presets, browser portals, live optics and disposal',async()=>{
             await page.waitForSelector('.material-flight',{state:'detached'});
             console.log(name,'interrupted and focus restored');
         }
+        const initialDraws=await counters();
         await trigger('trip-select').click();
         await page.getByRole('option',{name:'East Pier'}).click();
         await page.locator('.trip-output').filter({hasText:'East Pier'}).waitFor();
+        await page.waitForFunction(previous=>+document.querySelector('[data-popup=trip-details] canvas').dataset.draws>+previous,initialDraws[2][0]);
         await trigger('trip-menu').click();
         await page.getByRole('menuitem',{name:'Bookmark'}).click();
         await page.locator('.trip-output').filter({hasText:'Saved'}).waitFor();
@@ -93,10 +110,22 @@ test('material presets, browser portals, live optics and disposal',async()=>{
             }
             if (name!=='Liquid') await shot(name);
         }
+        const pixels=()=>controls.evaluateAll(els=>els.map(c=>c.toDataURL()));
+        const auto=await pixels();
+        assert.equal(auto.length,3);
+        const autoDraws=await counters();
+        const waitForPaint=draws=>page.waitForFunction(previous=>{
+            const els=[...document.querySelectorAll('.material-trigger canvas')];
+            return els.length===3 && els.every((c,i)=>+c.dataset.draws>+previous[i][0]);
+        },draws);
         await page.getByLabel('Quality').selectOption('advanced');
-        await page.waitForFunction(()=>document.querySelectorAll('feDisplacementMap').length>=18);
+        await waitForPaint(autoDraws);
+        const advanced=await pixels();
+        assert(advanced.every((data,i)=>data!==auto[i]),'Advanced should split colors on every control');
+        const advancedDraws=await counters();
         await page.getByLabel('Quality').selectOption('standard');
-        await page.waitForFunction(()=>document.querySelectorAll('feDisplacementMap').length<=4);
+        await waitForPaint(advancedDraws);
+        assert((await pixels()).every((data,i)=>data!==advanced[i]));
         await page.getByRole('button',{name:'Dark mode'}).click();
         await page.waitForSelector('[data-palette=dark]');
         await shot('Dark');
@@ -115,7 +144,9 @@ test('material presets, browser portals, live optics and disposal',async()=>{
         await page.waitForURL("**/experiments/glass/materials#notes");
         await page.emulateMedia({forcedColors:'active'});
         await page.waitForSelector('.neo-glass-pill[data-glass-mode=solid]');
+        await readout.filter({hasText:'Solid'}).waitFor();
         await page.emulateMedia({forcedColors:'none'});
+        await readout.filter({hasText:'WebGL 2'}).waitFor();
         await page.waitForSelector('.neo-glass-pill[data-glass-mode=enhanced]');
         await page.locator('.lab-foot a').click();
         await page.waitForURL('**/components/select');
@@ -125,4 +156,31 @@ test('material presets, browser portals, live optics and disposal',async()=>{
         assert.equal(await page.locator('.neo-glass-pill').count(),1);
         assert.deepEqual(errors,[]);
     } finally {await browser.close()}
+});
+
+test('controls report SVG or CSS when WebGL and native backdrop filters are unavailable',async()=>{
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM || undefined,args:['--disable-webgl']});
+    try {
+        const page=await browser.newPage({viewport:{width:390,height:844}});
+        await page.addInitScript(()=>{
+            const supports=CSS.supports.bind(CSS);
+            CSS.supports=(...args)=>!String(args[1]).includes('neo-glass-native-probe') && supports(...args);
+        });
+        await page.goto(url.href);
+        const readout=page.locator('[data-control-renderer]');
+        await readout.filter({hasText:'SVG artwork'}).waitFor();
+        assert.equal(await page.locator('.material-trigger [data-glass-renderer=svg-artwork]').count(),3);
+        await page.getByLabel('Quality').selectOption('advanced');
+        await page.waitForFunction(()=>document.querySelectorAll('.material-trigger feDisplacementMap').length===18);
+        await page.getByLabel('Quality').selectOption('standard');
+        await page.waitForFunction(()=>document.querySelectorAll('.material-trigger feDisplacementMap').length===3);
+        const image=page.locator('.lab-scene > img');
+        await image.evaluate(el=>el.removeAttribute('data-glass-backdrop'));
+        await readout.filter({hasText:'CSS frost'}).waitFor();
+        assert.equal(await page.locator('.material-trigger [data-glass-mode=frost]').count(),3);
+        await image.evaluate(el=>el.setAttribute('data-glass-backdrop','local'));
+        await readout.filter({hasText:'SVG artwork'}).waitFor();
+        await page.getByRole('button',{name:'Frosted',exact:true}).click();
+        await readout.waitFor({state:'hidden'});
+    } finally { await browser.close(); }
 });

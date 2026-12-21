@@ -11,9 +11,34 @@ export function releasePositioning() {
     if (--users === 0 && window.FloatingUIDOM === floating) delete window.FloatingUIDOM;
 }
 
+// Report the actual paint path, including fallback after a context loss.
+// Observe only the three control faces, never the continuously moving nav.
+function trackControlRenderer(root) {
+    const output=root.querySelector('[data-control-renderer]');
+    const faces=[...root.querySelectorAll('[data-material-face="control"]')];
+    const names={
+        'webgl-picture':'WebGL 2',
+        'native-svg-backdrop':'SVG backdrop',
+        'svg-artwork':'SVG artwork'
+    };
+    function describe({dataset}) {
+        if (dataset.glassMode==='solid') return 'Solid';
+        return names[dataset.glassRenderer] ?? 'CSS frost';
+    }
+    const observer=new MutationObserver(()=>{
+        const label=[...new Set(faces.map(describe))].join(' / ');
+        if (label!==output.textContent) output.textContent=label;
+    });
+    for (const face of faces) observer.observe(face,{
+        attributeFilter:['data-glass-mode','data-glass-renderer']
+    });
+    return observer;
+}
+
 export function start(root) {
     acquirePositioning();
     const popups=observePopups(root);
+    const renderer=trackControlRenderer(root);
     const handles=new Map();
     let optics, revision=0, previous='';
     function clear() {
@@ -46,6 +71,7 @@ export function start(root) {
         },
         destroy() {
             revision++;
+            renderer.disconnect();
             clear();
             popups.destroy();
             releasePositioning();

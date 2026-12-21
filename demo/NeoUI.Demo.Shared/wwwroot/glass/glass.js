@@ -146,10 +146,14 @@ function removeOptics(state) {
 }
 function backdropFor(element, overlap=false, box=element.getBoundingClientRect()) {
     for (const image of document.querySelectorAll('img[data-glass-backdrop]')) {
+        // A local illustration moves with its controls. Fixed overlays still
+        // need the live page (including text) behind them.
+        const local=image.dataset.glassBackdrop==='local';
+        if (local && !image.parentElement.contains(element)) continue;
         if (!image.complete || !image.naturalWidth) continue;
         const at=image.getBoundingClientRect();
         const contained=box.left>=at.left && box.right<=at.right && box.top>=at.top && box.bottom<=at.bottom;
-        if(contained || (overlap && box.right>at.left && box.left<at.right && box.bottom>at.top && box.top<at.bottom))return {image,at,box,contained};
+        if(contained || (overlap && box.right>at.left && box.left<at.right && box.bottom>at.top && box.top<at.bottom))return {image,at,box,contained,local};
     }
     return null;
 }
@@ -244,8 +248,11 @@ function pictureLoaded(event) {
     if (event.target.matches?.('img[data-glass-backdrop]')) invalidateScene();
 }
 
-function invalidateScene() {
+function invalidateScene(event) {
     for (const state of instances.values()) {
+        // Scrolling the document cannot change a local control’s crop. Keep
+        // resize, image load, preset and nested scroll invalidations intact.
+        if (event?.type==='scroll' && event.target===document && state.localBackdrop) continue;
         if (state.enhanced && !state.inspector && state.visible !== false) state.task.wake();
     }
 }
@@ -267,6 +274,7 @@ function render(state, geometry) {
         renderCompound(state,solid,source);return;
     }
     const artwork=state.enhanced && !solid && (geometry ? geometry.source : backdropFor(element,!state.inspector));
+    state.localBackdrop=artwork?.local;
     if(!artwork && !state.inspector && !state.useNative && state.enhanced && !solid && !document.hidden){
         const marked=contentBehind(state);
         if(marked){
@@ -337,13 +345,13 @@ function render(state, geometry) {
         }
         if(state.useNative) {
             styleValue(surface,'backdropFilter',`url("#${state.filter.id}")`);
-            element.dataset.glassRenderer='native-svg-backdrop';
+            attribute(element,'data-glass-renderer','native-svg-backdrop');
             const rim=parseFloat(getComputedStyle(element).getPropertyValue('--glass-rim')) || 0;
             attribute(state.rim,'stroke-opacity',rim/100);
             status(state,'enhanced','Native SVG backdrop · browser-synchronised scrolling');
             return;
         }
-        element.dataset.glassRenderer='svg-artwork';
+        attribute(element,'data-glass-renderer','svg-artwork');
         const {image,at,box}=source,css=getComputedStyle(image);
         const fit=Math.max(at.width/image.naturalWidth,at.height/image.naturalHeight);
         const iw=image.naturalWidth*fit,ih=image.naturalHeight*fit;
@@ -438,7 +446,12 @@ export function mount(element, options={}) {
         });
     }
     state.visibility=()=>paint(state);document.addEventListener('visibilitychange',state.visibility);
-    state.resize=new ResizeObserver(state.changed);state.resize.observe(element);
+    // A changed label can move its siblings without changing their sizes.
+    state.resize=new ResizeObserver(()=>{
+        if (state.localBackdrop) invalidateScene();
+        else state.changed();
+    });
+    state.resize.observe(element);
     state.scroll=()=>{ state.layoutDirty=true; state.task.wake(); };
     if (typeof IntersectionObserver!=='undefined') {
         state.intersection=new IntersectionObserver(entries=>{

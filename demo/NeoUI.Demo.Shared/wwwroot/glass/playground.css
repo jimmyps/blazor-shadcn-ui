@@ -27,6 +27,8 @@
 .lab-adjust h2,.lab-studies h2,.lab-foot h2 { margin:0 0 20px;font-size:32px;letter-spacing:-.04em; }
 .lab-adjust label,.lab-composer>div { justify-content:space-between;font-size:14px;margin:12px 0; }
 .lab-adjust p,.lab-foot p { font-size:14px;color:var(--muted);line-height:1.6; }
+.lab-renderer:not([hidden]) { display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:12px 0 6px;font-size:14px; }
+.lab-renderer output { color:var(--accent);font-weight:650;text-align:right; }
 .lab-adjust select { background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:5px 10px; }
 .lab-adjust input { accent-color:var(--accent); }
 .lab-adjust input[type=checkbox] { width:18px;height:18px; }
