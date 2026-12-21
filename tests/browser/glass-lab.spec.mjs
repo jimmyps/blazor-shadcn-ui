@@ -32,9 +32,11 @@ test('original glass routes and persistent provider',async()=>{
             if (preset==='Sculpted') assert.match(await cycle.evaluate(e=>getComputedStyle(e).backgroundImage),/gradient/);
         }
         await page.locator('#light-offset').fill('9');
+        await page.locator('#light-shadow-intensity').fill('150');
         await page.locator('a[href$="/materials"]').click();
         await page.waitForSelector('.material-lab[data-preset=Sculpted]');
         await page.waitForFunction(()=>getComputedStyle(document.querySelector('.lab-composer')).getPropertyValue('--neo-offset')==='9px');
+        assert.equal(await page.locator('#light-shadow-intensity').inputValue(),'150');
         await button('Liquid').click();
         await page.waitForSelector('.neo-glass-pill[data-glass-ready=true]');
         await page.locator('.lab-brand').click();
@@ -42,6 +44,12 @@ test('original glass routes and persistent provider',async()=>{
         await page.locator('.glass-settings summary').click();
         await page.locator('a[href$="/lighting"]').click();
         await page.waitForSelector('.light-study');
+        const shadow=()=>page.locator('.light-composer').evaluate(el=>getComputedStyle(el).boxShadow);
+        const original=await shadow();
+        await page.locator('#light-shadow-intensity').fill('0');
+        assert.notEqual(await shadow(),original);
+        await page.locator('.light-reset').click();
+        assert.equal(await shadow(),original);
         await page.locator('#light-entry').fill('Hello again');
         await page.getByText('2 words').waitFor();
         assert.deepEqual(errors,[]);

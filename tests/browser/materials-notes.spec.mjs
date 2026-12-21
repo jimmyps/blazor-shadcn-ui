@@ -67,22 +67,53 @@ test('Notes keeps the Liquid rim on both portal levels without a lamp, supports 
             await role('checkbox','Dark mode').check();
             await page.waitForSelector('.note-app[data-night=true][data-neo-lit=true]');
             await page.waitForSelector('.note-strip neo-lab-edge[data-renderer="SVG backdrop"]',{state:'attached'});
+            const rimWidth=role('slider','Rim width');
+            assert.equal(await rimWidth.inputValue(),'14');
+            await rimWidth.fill('0');
+            await page.waitForSelector('filter[id^=neo-edge-]',{state:'detached'});
+            assert.equal(await page.locator('#note-engine-status').textContent(),'CSS highlight');
+            await rimWidth.fill('8');
+            await page.waitForSelector('.note-strip[style*="--neo-edge-filter"]');
             await page.locator('#note-tint').fill('62');
             await page.locator('#note-frost').fill('7');
             await page.locator('#light-angle').fill('135');
+            const cast=page.locator('#light-shadow-intensity');
+            assert.equal(await cast.inputValue(),'100');
+            const paint=()=>page.locator('.note-strip').evaluate(el=>{
+                const css=getComputedStyle(el);
+                return [css.boxShadow,css.backgroundImage];
+            });
+            const [defaultShadow,highlight]=await paint();
+            await cast.fill('0');
+            const [noCast,sameHighlight]=await paint();
+            assert.notEqual(defaultShadow,noCast);
+            assert.equal(highlight,sameHighlight);
+            await cast.fill('200');
             await page.waitForSelector('.note-app[data-night=true]');
             await page.locator('.note-options summary').click();
             await open();
             await page.waitForFunction(()=>[...document.querySelectorAll('.note-popup[data-state=open] .note-menu')].every(el=>
-                el.dataset.night==='true' && getComputedStyle(el).backgroundImage.includes('135deg') &&
-                getComputedStyle(el).backdropFilter.includes('blur(7px)') &&
+                el.dataset.night==='true' && el.querySelector('neo-lab-edge').getAttribute('rim-width')==='8' &&
+                getComputedStyle(el).boxShadow.includes('0.27)') && getComputedStyle(el).backgroundImage.includes('135deg') &&
+                /blur\(7px\).*neo-edge-/.test(getComputedStyle(el).backdropFilter) &&
                 getComputedStyle(el).backgroundColor.includes('0.62')));
             await shot('dark');
             await page.keyboard.press('Escape');
             await page.keyboard.press('Escape');
             await page.waitForFunction(()=>!document.querySelector('.note-popup[data-state=open]'));
             await page.locator('.note-options summary').click();
+            const rim=role('checkbox','Crystal rim');
+            await rim.uncheck();
+            await page.waitForSelector('filter[id^=neo-edge-]',{state:'detached'});
+            assert.equal(await page.locator('#note-engine-status').textContent(),'CSS frost');
+            const strip=page.locator('.note-strip');
+            assert.match(await strip.evaluate(el=>getComputedStyle(el).backdropFilter),/blur\(7px\)/);
+            assert.match(await strip.evaluate(el=>getComputedStyle(el).backgroundImage),/135deg/);
             await role('button','Reset surface').click();
+            assert.ok(await rim.isChecked());
+            assert.equal(await rimWidth.inputValue(),'14');
+            assert.equal(await cast.inputValue(),'100');
+            await page.waitForSelector('.note-strip[style*="--neo-edge-filter"]');
             await page.waitForFunction(()=>getComputedStyle(document.querySelector('.note-strip')).backdropFilter.includes('blur(12px)'));
             assert.equal(await page.locator('#note-tint').inputValue(),'26');
             assert.equal(await page.locator('#light-angle').inputValue(),'340');
@@ -159,6 +190,31 @@ test('WebGL paper shares one upload, refracts both menus and sleeps between chan
         await options.tap();
         if (!safariEngine) await engine.selectOption('webgl');
         await active('WebGL 2');
+        const rim=page.getByRole('checkbox',{name:'Crystal rim'});
+        const width=page.getByRole('slider',{name:'Rim width'});
+        const strip=await page.locator('.note-strip canvas').elementHandle();
+        const uploads=await strip.getAttribute('data-texture-uploads');
+        const redraw=async change=>{
+            const draws=await strip.getAttribute('data-draws');
+            await change();
+            await page.waitForFunction(([canvas,previous])=>canvas.dataset.draws!==previous,[strip,draws]);
+            assert.equal(await strip.evaluate(el=>el.isConnected),true);
+            assert.equal(await strip.getAttribute('data-texture-uploads'),uploads);
+        };
+        await redraw(()=>rim.uncheck());
+        assert.equal(await width.count(),0);
+        await redraw(()=>rim.check());
+        await redraw(()=>width.fill('0'));
+        assert.equal(await width.getAttribute('aria-valuetext'),'Highlight only');
+        assert.equal(await strip.evaluate(el=>getComputedStyle(el.closest('.note-strip')).getPropertyValue('--rim-contact').trim()),'0 0 transparent');
+        await redraw(()=>width.fill('14'));
+        const lamp=page.getByRole('checkbox',{name:'Lighting enabled'});
+        await lamp.check();
+        const beforeShadow=await counters();
+        await page.locator('#light-shadow-intensity').fill('150');
+        await page.waitForTimeout(150);
+        assert.deepEqual(await counters(),beforeShadow);
+        await lamp.uncheck();
         await page.locator('#note-frost').fill('0');
         await options.tap();
         await page.getByRole('button',{name:'Note actions'}).tap();

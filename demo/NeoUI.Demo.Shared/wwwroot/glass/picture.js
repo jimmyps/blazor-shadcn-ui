@@ -56,7 +56,6 @@ uniform float gain;
 uniform vec3 light;
 uniform vec4 tint;
 uniform float backed;
-uniform float paperLens;
 uniform int count;
 uniform vec4 boxes[4];
 uniform float rounds[4];
@@ -139,11 +138,9 @@ void main() {
   float pull = bend * (1.0 - sqrt((2.0 - x) * x));
   vec2 base = size * 0.5 + from / zoom - out_ * pull;
   vec2 spread = out_ * pull * split;
-  // What's bent is also squeezed, so it's read a little softer.
+  // Refract the coordinates of the uniformly frosted backdrop. Sharpening
+  // the edge independently brings strokes of the underlying text into focus.
   float level = max(0.0, finest + soft);
-  // Keep the curved strip clearer than the frosted centre. Sample the same
-  // mip chain for both so paper needs no second, CSS backdrop pass.
-  if (paperLens > 0.0) level *= smoothstep(0.02, 0.66, x);
 
   vec4 shown;
   if (dot(spread, spread) < 0.04) {
@@ -223,7 +220,7 @@ function createStage() {
         gl.useProgram(program);gl.uniform1i(gl.getUniformLocation(program,'under'),0);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
         const uniform=name=>gl.getUniformLocation(program,name);
-        const at=Object.fromEntries(['size','radius','curve','turn','depth','bend','split','zoom','soft','finest','origin','span','saturation','gain','light','tint','backed','count','paperLens'].map(n=>[n,uniform(n)]));
+        const at=Object.fromEntries(['size','radius','curve','turn','depth','bend','split','zoom','soft','finest','origin','span','saturation','gain','light','tint','backed','count'].map(n=>[n,uniform(n)]));
 
         stage.addEventListener('webglcontextlost',lost);
         const maximum=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),8192);
@@ -329,7 +326,6 @@ export function createPictureLens(surface,image,changed) {
                 gl.viewport(0,0,width,height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
                 const short=Math.min(width,height),depth=options.depth*short/2;
                 const radius=rasterKey ? options.radius*density : short/2;
-                gl.uniform1f(at.paperLens,rasterKey ? 1 : 0);
                 gl.uniform2f(at.size,width,height);gl.uniform1f(at.radius,radius);gl.uniform1f(at.curve,2+2*options.squircle);gl.uniform1f(at.turn,radius);
                 gl.uniform1f(at.depth,depth);gl.uniform1f(at.bend,options.bend*depth);gl.uniform1f(at.split,.2*options.dispersion);gl.uniform1f(at.zoom,options.zoom);
                 gl.uniform2f(at.origin,(box.left-x)*density,(box.top-y)*density);gl.uniform2f(at.span,iw*density,ih*density);

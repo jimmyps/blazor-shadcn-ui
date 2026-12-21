@@ -32,7 +32,7 @@
 .lab-lighting-context { display:contents; }
 [data-neo-lit=true] {
     --neo-light-layer:"";
-    --neo-cast-shadow:calc(var(--neo-away-x) * var(--neo-offset)) calc(var(--neo-away-y) * var(--neo-offset)) calc(var(--neo-depth) * 2.8) rgb(var(--cast,39 46 34) / .16);
+    --neo-cast-shadow:calc(var(--neo-away-x) * var(--neo-offset)) calc(var(--neo-away-y) * var(--neo-offset)) calc(var(--neo-depth) * 2.8) rgb(var(--cast,39 46 34) / calc(.16 * var(--neo-shadow-intensity,1)));
 }
 [data-neo-lit=false] { --neo-light-layer:none; --neo-cast-shadow:initial; }
 
@@ -107,8 +107,8 @@
         inset var(--neo-dx) var(--neo-dy) calc(var(--neo-reach) * 1.55) calc(var(--neo-reach) * -.6) rgb(var(--neo-occlusion) / calc(.067 * var(--neo-p))),
         inset calc(var(--neo-dx) * -1) calc(var(--neo-dy) * -1) calc(var(--neo-reach) * 2) calc(var(--neo-reach) * -.55) rgb(var(--neo-occlusion) / calc(.039 * var(--neo-p))),
         0 0 0 .65px rgb(var(--neo-occlusion) / .15),
-        calc(var(--neo-sx) * .18) calc(var(--neo-sy) * .22) calc(var(--neo-soft) * .7) rgb(0 0 0 / .04),
-        var(--neo-sx) var(--neo-sy) calc(var(--neo-soft) * 2.75) calc(var(--neo-soft) * -.35) rgb(0 0 0 / .135);
+        calc(var(--neo-sx) * .18) calc(var(--neo-sy) * .22) calc(var(--neo-soft) * .7) rgb(0 0 0 / calc(.04 * var(--neo-shadow-intensity,1))),
+        var(--neo-sx) var(--neo-sy) calc(var(--neo-soft) * 2.75) calc(var(--neo-soft) * -.35) rgb(0 0 0 / calc(.135 * var(--neo-shadow-intensity,1)));
 }
 
 /* Intrinsic Liquid edge. The optional directional lamp is a separate layer.

@@ -21,6 +21,8 @@
         <input id="light-offset" type="range" min="0" max="24" step="1" @bind:get="Current.ShadowOffset" @bind:set="v => Set(Current with { ShadowOffset = v })" @bind:event="oninput" />
         <label for="light-depth">Shadow depth <output for="light-depth">@Current.ShadowDepth px</output></label>
         <input id="light-depth" type="range" min="0" max="16" @bind:get="Current.ShadowDepth" @bind:set="v => Set(Current with { ShadowDepth = v })" @bind:event="oninput" />
+        <label for="light-shadow-intensity">Shadow intensity <output for="light-shadow-intensity">@Current.ShadowIntensity%</output></label>
+        <input id="light-shadow-intensity" type="range" min="0" max="200" @bind:get="Current.ShadowIntensity" @bind:set="v => Set(Current with { ShadowIntensity = v })" @bind:event="oninput" />
     </fieldset>
     <button class="light-reset" @onclick="Reset"><LucideIcon Name="rotate-ccw" Size="14" /> @ResetLabel</button>
 </section>

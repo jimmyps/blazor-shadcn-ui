@@ -2,7 +2,7 @@
 // focus, hit testing, selection and the floating portal's position transform.
 const motion = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
 const properties = ['--paper','--ink','--line','--selected','--neo-angle','--neo-power',
-    '--neo-away-x','--neo-away-y','--neo-depth','--neo-offset','--neo-bevel','--cast','--shade','--shine'];
+    '--neo-away-x','--neo-away-y','--neo-depth','--neo-shadow-intensity','--neo-offset','--neo-bevel','--cast','--shade','--shine'];
 
 export function observePopups(root) {
     const states = new Map();

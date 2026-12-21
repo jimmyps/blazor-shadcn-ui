@@ -553,6 +553,17 @@ export function cleanup(id) {
 export function installEdgeElement() {
     if (customElements.get('neo-lab-edge')) return;
     customElements.define('neo-lab-edge',class extends HTMLElement {
+        static observedAttributes=['rim','rim-width'];
+        rimWidth(radius) {
+            if (this.getAttribute('rim')==='off') return 0;
+            return Math.min(Number(this.getAttribute('rim-width') ?? 14),radius*.58);
+        }
+        attributeChangedCallback(name) {
+            // The paper adapter observes both attributes and reuses its texture.
+            if (!this.isConnected || this.release) return;
+            if (name==='rim') this.select?.();
+            else if (this.resize) this.refresh();
+        }
         connectedCallback() {
             this.hostSurface=this.parentElement;
             this.solid=matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)');
@@ -562,17 +573,29 @@ export function installEdgeElement() {
                 const mode=this.getAttribute('renderer');
                 if (this.solid.matches || mode==='css') return;
                 if (mode==='auto' && nativeBackdrop()) {
+                    if (this.getAttribute('rim')==='off') return;
                     this.resize=new ResizeObserver(()=>this.refresh());
                     this.resize.observe(this.hostSurface);
-                } else {
-                    const source=document.getElementById(this.getAttribute('source'));
-                    this.release=attachPaperEdge(this,source,name=>this.report(name));
-                }
+                    // Blazor replaces a portal's inline style when lighting or
+                    // frost changes. Restore the filter without rebuilding its map.
+                    this.surfaceChanges=new MutationObserver(records=>{
+                        const style=this.hostSurface.style;
+                        if (records.some(r=>r.attributeName==='data-night')) this.refresh();
+                        if (this.filterUrl && !style.getPropertyValue('--neo-edge-filter'))
+                            style.setProperty('--neo-edge-filter',this.filterUrl);
+                    });
+                    this.surfaceChanges.observe(this.hostSurface,{attributeFilter:['style','data-night']});
+                } else this.usePaper();
             };
             this.solid.addEventListener('change',this.select);
             this.select();
         }
+        usePaper() {
+            const source=document.getElementById(this.getAttribute('source'));
+            this.release=attachPaperEdge(this,source,name=>this.report(name));
+        }
         report(name) {
+            if (name==='CSS rim' && this.getAttribute('rim')==='off') name='CSS frost';
             if (this.dataset.renderer!==name)this.dataset.renderer=name;
             if (!this.hostSurface?.matches('.note-strip'))return;
             const output=this.closest('.note-app')?.querySelector('#note-engine-status');
@@ -580,16 +603,17 @@ export function installEdgeElement() {
         }
         refresh() {
             const face=this.hostSurface;
-            if (!face?.isConnected) return;
+            if (!face?.isConnected || !this.resize) return;
             const w=face.offsetWidth,h=face.offsetHeight;
-            if (!w || !h || w*h>180000) { this.clear(); return; }
+            if (!w || !h || w*h>180000) { this.clear(); this.report('CSS rim'); return; }
             const radius=Math.min(w/2,h/2,parseFloat(getComputedStyle(face).borderTopLeftRadius));
-            const key='rim:'+w+':'+h+':'+radius;
+            const width=this.rimWidth(radius);
+            if (!width) { this.clear(); this.report('CSS highlight'); return; }
+            const key='rim:'+w+':'+h+':'+radius+':'+width;
             if (key===this.key) return;
             this.clear();
             // Preserve an undistorted centre. Sample through the curved
             // perimeter of the blurred backdrop without bending menu glyphs.
-            const width=Math.min(14,radius*.58);
             try {
                 const map=packedMap(key,()=>maps(w,h,2*width/h,2,radius),w,h,1.35,1);
                 const id='neo-edge-'+(++nextId);
@@ -601,19 +625,29 @@ export function installEdgeElement() {
                 defs.append(filter);
                 document.body.append(defs);
                 this.registry=defs;
-                face.style.setProperty('--neo-edge-filter','url("#'+id+'")');
+                this.filterUrl='url("#'+id+'")';
+                face.style.setProperty('--neo-edge-filter',this.filterUrl);
                 this.key=key;
                 this.report('SVG backdrop');
-            } catch { this.clear(); }
+            } catch {
+                // A browser may parse the SVG filter but fail to build the map.
+                this.stop();
+                this.report('CSS rim');
+                this.usePaper();
+            }
         }
         clear() {
+            this.filterUrl=null;
             this.hostSurface?.style.removeProperty('--neo-edge-filter');
             this.registry?.remove();
             this.registry=null;
             this.key=null;
         }
         stop() {
+            this.surfaceChanges?.disconnect();
+            this.surfaceChanges=null;
             this.resize?.disconnect();
+            this.resize=null;
             this.release?.();
             this.release=null;
             this.clear();

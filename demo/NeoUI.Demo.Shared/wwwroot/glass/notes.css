@@ -25,12 +25,24 @@
     --rim-reach:7px;
     --rim-shade:0 5px 13px rgb(0 0 0 / .045),0 1px 7px rgb(0 0 0 / .02);
 }
-.note-app[data-night=false][data-preset=Liquid] .note-search {
+.note-app[data-night=false][data-preset=Liquid] .note-search:has(> neo-lab-edge[rim=on]:not([rim-width="0"])) {
     --rim-reach:9px;
     background-image:radial-gradient(ellipse 95% 80% at 50% 92%,#fffc,transparent 75%);
 }
 .note-child .app-glass[data-preset=Liquid] {
     --rim-height:13px;--rim-width:31px;
+}
+/* Leave elevation and the optional directional light independent of the rim. */
+.app-glass:has(> neo-lab-edge[rim=off]) {
+    --rim-contact:0 0 transparent;
+    --rim-reflection:0 0 transparent;
+}
+/* At zero width, keep only a specular line. No contact stroke or inset haze. */
+.app-glass:has(> neo-lab-edge[rim=on][rim-width="0"]) {
+    --rim-contact:0 0 transparent;
+    --rim-reflection:inset 0 1px 0 rgb(255 255 255 / var(--rim-strength)),
+        inset 0 -.5px 0 rgb(255 255 255 / calc(var(--rim-strength) * .8)),
+        inset 0 0 0 .5px rgb(255 255 255 / calc(var(--rim-strength) * .65));
 }
 :is(.note-app[data-night=false][data-preset=Liquid][data-neo-lit=true] .app-glass,
     .app-glass[data-night=false][data-preset=Liquid][data-neo-lit=true]) {
@@ -87,6 +99,7 @@ neo-lab-edge::after { content:"";background:inherit;border-radius:inherit;box-sh
 .note-options input { accent-color:var(--accent); }
 .note-optics { display:grid;grid-template-columns:auto minmax(0,1fr) 48px;align-items:center;gap:6px 12px;margin-top:12px;font-size:14px; }
 .note-optics input { width:100%;min-height:26px; }
+.note-app:has(.note-strip neo-lab-edge:is([data-renderer="CSS rim"],[data-renderer="Solid"])) .note-rim-width { display:none; }
 .note-optics output { text-align:right;color:var(--muted);font-variant-numeric:tabular-nums; }
 .note-night { display:block;margin-top:16px;font-size:15px; }
 .note-options .light-controls { padding-bottom:0; }

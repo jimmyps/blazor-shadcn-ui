@@ -28,6 +28,7 @@
                 }
                 @if (Preset == LabPreset.Liquid)
                 {
+                    <label class="note-night"><input type="checkbox" @bind="CrystalRim" /> Crystal rim</label>
                     <div class="note-renderer">
                         <label for="note-engine">Edge renderer</label>
                         <select id="note-engine" @bind="Renderer">
@@ -37,6 +38,15 @@
                         </select>
                         <output aria-label="Active edge renderer" id="note-engine-status">CSS rim</output>
                     </div>
+                    @if (CrystalRim)
+                    {
+                        <div class="note-optics note-rim-width">
+                            <label for="note-rim-width">Rim width</label>
+                            <input id="note-rim-width" type="range" min="0" max="@MaxRimWidth" @bind="RimWidth" @bind:event="oninput"
+                                   aria-valuetext="@(RimWidth == 0 ? "Highlight only" : $"{RimWidth} px")" />
+                            <output for="note-rim-width">@RimWidth px</output>
+                        </div>
+                    }
                 }
                 <LabLightingControls @bind-Value="Light" OnReset="ResetSurface" ResetLabel="Reset surface" />
             </section>
@@ -131,10 +141,14 @@
     [CascadingParameter] public LabPreset Preset { get; set; }
     private static readonly LabLighting DefaultLight = new(Enabled: true, Direction: 340, Intensity: 80, BevelSize: 9, ShadowOffset: 9, ShadowDepth: 10);
     private string Renderer = "auto";
+    private bool CrystalRim = true;
+    private const int MaxRimWidth = 14;
+    private int RimWidth = MaxRimWidth;
     private RenderFragment Edge => @<text>
         @if (Preset == LabPreset.Liquid)
         {
-            <neo-lab-edge @key="Renderer" source="note-paper" renderer="@Renderer" aria-hidden="true"></neo-lab-edge>
+            <neo-lab-edge @key="Renderer" source="note-paper" renderer="@Renderer" rim="@(CrystalRim ? "on" : "off")"
+                          rim-width="@RimWidth" aria-hidden="true"></neo-lab-edge>
         }
     </text>;
     private const int DefaultTint = 26, DefaultFrost = 12;
@@ -145,6 +159,8 @@
     private void ResetSurface()
     {
         Renderer = "auto";
+        CrystalRim = true;
+        RimWidth = MaxRimWidth;
         Tint = Preset == LabPreset.Frosted ? 85 : DefaultTint;
         Frost = Preset == LabPreset.Frosted ? 18 : DefaultFrost;
         Light = DefaultLight with { Enabled = LitByDefault };
