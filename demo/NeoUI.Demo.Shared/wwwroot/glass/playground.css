@@ -55,8 +55,11 @@
 .trip-details { width:min(276px,90vw);padding:20px; }
 .trip-details p { margin:8px 0 16px; }
 .material-flight { position:fixed;z-index:10000;pointer-events:none; }
-.material-lab[data-neo-lit=true] .lab-composer,.material-flight[data-neo-lit=true],.material-popup[data-neo-lit=true] {
+.material-lab[data-neo-lit=true] .lab-composer {
     background-image:var(--neo-wash);box-shadow:var(--neo-edge-shadow),var(--neo-cast-shadow);
+}
+.material-flight[data-neo-lit=true],.material-popup[data-neo-lit=true] {
+    border-color:transparent;background-image:var(--neo-panel-reflection);box-shadow:var(--neo-panel-shadow);
 }
 @media(max-width:960px) {
     .lab-work { grid-template-columns:1fr; }
@@ -74,7 +77,7 @@
 }
 @media(max-width:380px) { .material-lab .neo-glass-icon { display:none; } }
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
-    .material-popup.material-popup,.material-flight,.material-lab .lab-composer { background:Canvas;color:CanvasText;box-shadow:none;backdrop-filter:none;border:2px solid CanvasText; }
+    .material-popup.material-popup,.material-flight[data-preset],.material-lab[data-neo-lit] .lab-composer { background:Canvas;color:CanvasText;box-shadow:none;backdrop-filter:none;border:2px solid CanvasText; }
 }
 
 /* Presets keep one component tree and the same hit targets. */
@@ -124,3 +127,5 @@
 /* Closed, force-mounted portals retain their last desktop coordinates.
    Keep their boxes measurable without extending a narrower document. */
 [inert]:has(> .material-popup[data-state=closed]) { left:0!important;top:0!important; }
+.lab-top .lab-notes { display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:14px; }
+@media(max-width:420px) { .lab-top .lab-brand span { display:none; } }

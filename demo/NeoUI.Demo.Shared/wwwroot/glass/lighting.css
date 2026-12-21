@@ -82,3 +82,31 @@
     .light-bar button[aria-pressed=true] { outline:2px solid currentColor; outline-offset:-3px; }
     .light-composer :is(label,textarea),.light-footer,.light-bar button { color:CanvasText; }
 }
+
+/* White-on-white depth. A thin contact line, broad reflected light inside the
+   bevel and a separate cast shadow keep the edge legible on a blank page. */
+.app-glass, .material-popup, .material-flight {
+    --neo-lift:1;
+    --neo-reflection:255 255 255; --neo-occlusion:40 42 48;
+    --neo-reach:calc(var(--neo-bevel) * var(--neo-lift));
+    --neo-dx:calc(var(--neo-away-x) * var(--neo-reach));
+    --neo-dy:calc(var(--neo-away-y) * var(--neo-reach));
+    --neo-sx:calc(var(--neo-away-x) * var(--neo-offset) * var(--neo-lift));
+    --neo-sy:calc(var(--neo-away-y) * var(--neo-offset) * var(--neo-lift));
+    --neo-soft:calc(var(--neo-depth) * var(--neo-lift));
+    --neo-p:var(--neo-power);
+    /* Reflect a narrow strip of the light source and a softer opposite edge. */
+    --neo-panel-reflection:linear-gradient(var(--neo-angle),
+        rgb(var(--neo-reflection) / calc(.36 * var(--neo-p))),transparent var(--neo-reach),
+        transparent calc(100% - var(--neo-reach) * 2.2),
+        rgb(var(--neo-occlusion) / calc(.034 * var(--neo-p))) calc(100% - var(--neo-reach)),
+        rgb(var(--neo-reflection) / calc(.82 * var(--neo-p))));
+    --neo-panel-shadow:
+        inset calc(var(--neo-dx) * .15) calc(var(--neo-dy) * .15) 1px rgb(var(--neo-reflection) / calc(.92 * var(--neo-p))),
+        inset calc(var(--neo-dx) * -.13) calc(var(--neo-dy) * -.13) 1px rgb(var(--neo-reflection) / calc(.46 * var(--neo-p))),
+        inset var(--neo-dx) var(--neo-dy) calc(var(--neo-reach) * 1.55) calc(var(--neo-reach) * -.6) rgb(var(--neo-occlusion) / calc(.067 * var(--neo-p))),
+        inset calc(var(--neo-dx) * -1) calc(var(--neo-dy) * -1) calc(var(--neo-reach) * 2) calc(var(--neo-reach) * -.55) rgb(var(--neo-occlusion) / calc(.039 * var(--neo-p))),
+        0 0 0 .65px rgb(var(--neo-occlusion) / .15),
+        calc(var(--neo-sx) * .18) calc(var(--neo-sy) * .22) calc(var(--neo-soft) * .7) rgb(0 0 0 / .04),
+        var(--neo-sx) var(--neo-sy) calc(var(--neo-soft) * 2.75) calc(var(--neo-soft) * -.35) rgb(0 0 0 / .135);
+}

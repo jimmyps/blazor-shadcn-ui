@@ -23,7 +23,8 @@
     protected override void OnInitialized()
     {
         // A direct visit to the comparison starts on the optics under test.
-        if (new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/').EndsWith("/experiments/glass/materials"))
+        var path = new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/');
+        if (path.EndsWith("/experiments/glass/materials") || path.EndsWith("/experiments/glass/notes"))
             _preset = LabPreset.Liquid;
     }
 

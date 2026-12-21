@@ -1,0 +1,170 @@
+@page "/experiments/glass/notes"
+@layout GlassLayout
+@using NeoUI.Demo.Shared.Common.Glass
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<PageTitle>Field Notes · NeoUI Glass</PageTitle>
+<link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/notes.css" />
+
+<main class="note-app" data-night="@Night" data-preset="@Preset" data-neo-lit="@Light.EnabledAttribute" style="@Light.CssVariables">
+    <header class="note-header">
+        <a href="/experiments/glass/materials" aria-label="Back to Materials"><LucideIcon Name="chevron-left" Size="20" /> Materials</a>
+        <details class="note-options">
+            <summary><LucideIcon Name="sliders-horizontal" Size="17" /> Appearance</summary>
+            <section>
+                <LabMaterialSwitcher Class="note-presets" />
+                <label class="note-night"><input type="checkbox" @bind="Dark" /> Dark mode</label>
+                <LabLightingControls @bind-Value="Light" />
+            </section>
+        </details>
+    </header>
+
+    <article class="note-page">
+        <div class="note-tools">
+            <div class="note-strip app-glass" role="group" aria-label="Note tools">
+                <button aria-label="New note" title="New note" @onclick="NewNote"><LucideIcon Name="square-pen" Size="21" /></button>
+                <button aria-label="Pin note" title="Pin note" aria-pressed="@(Current.Pinned ? "true" : "false")" @onclick="Pin"><LucideIcon Name="pin" Size="21" /></button>
+                <button aria-label="Add checklist" title="Add checklist" @onclick="Checklist"><LucideIcon Name="list-checks" Size="23" /></button>
+                <DropdownMenu InteractionMode="InteractionMode.Browser">
+                    <DropdownMenuTrigger Class="note-more" aria-label="Note actions"><LucideIcon Name="ellipsis" Size="24" /></DropdownMenuTrigger>
+                    <DropdownMenuContent Class="note-popup" Align="PopoverAlign.End" Offset="6">
+                        <div class="app-glass note-menu" @attributes="Surface">
+                            <div class="note-quick">
+                                <DropdownMenuItem OnClick="NewNote"><LucideIcon Name="square-pen" Size="21" />New</DropdownMenuItem>
+                                <DropdownMenuItem OnClick="Pin"><LucideIcon Name="pin" Size="21" />@(Current.Pinned ? "Unpin" : "Pin")</DropdownMenuItem>
+                                <DropdownMenuItem OnClick="Duplicate"><LucideIcon Name="copy" Size="21" />Duplicate</DropdownMenuItem>
+                            </div>
+                            <div class="note-rule" role="separator"></div>
+                            <DropdownMenuItem OnClick="Search"><LucideIcon Name="search" Size="21" />Find Notes</DropdownMenuItem>
+                            <DropdownMenuSub>
+                                <DropdownMenuSubTrigger><LucideIcon Name="history" Size="21" />Recent Notes</DropdownMenuSubTrigger>
+                                <DropdownMenuSubContent Class="note-popup note-child" Offset="-5">
+                                    <div class="app-glass note-menu" @attributes="Surface">
+                                        @foreach (var item in Notes)
+                                        {
+                                            <DropdownMenuItem @key="item" OnClick="@(() => Select(item))">
+                                                <LucideIcon Name="@(item.Pinned ? "pin" : "sticky-note")" Size="19" />
+                                                <span>@item.Name</span>
+                                                @if (item == Current) { <LucideIcon Name="check" Size="17" /> }
+                                            </DropdownMenuItem>
+                                        }
+                                    </div>
+                                </DropdownMenuSubContent>
+                            </DropdownMenuSub>
+                            <DropdownMenuItem OnClick="Checklist"><LucideIcon Name="list-checks" Size="21" />Add Checklist</DropdownMenuItem>
+                            <DropdownMenuSub>
+                                <DropdownMenuSubTrigger><LucideIcon Name="grid-3x3" Size="21" />Lines &amp; Grids</DropdownMenuSubTrigger>
+                                <DropdownMenuSubContent Class="note-popup note-child" Offset="-5">
+                                    <div class="app-glass note-menu" @attributes="Surface">
+                                        @foreach (var paper in Papers)
+                                        {
+                                            <DropdownMenuItem OnClick="@(() => Current.Paper = paper)">
+                                                <LucideIcon Name="@(Current.Paper == paper ? "check" : "minus")" Size="18" />@paper
+                                            </DropdownMenuItem>
+                                        }
+                                    </div>
+                                </DropdownMenuSubContent>
+                            </DropdownMenuSub>
+                            <DropdownMenuItem OnClick="@(() => Dark = !Dark)"><LucideIcon Name="@(Dark ? "sun" : "moon")" Size="21" />@(Dark ? "Light Mode" : "Dark Mode")</DropdownMenuItem>
+                            <div class="note-rule" role="separator"></div>
+                            <DropdownMenuItem Class="note-delete" OnClick="Delete"><LucideIcon Name="trash-2" Size="21" />Delete</DropdownMenuItem>
+                        </div>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
+            <button class="app-glass note-search" aria-label="Search notes" title="Search notes" @onclick="Search"><LucideIcon Name="search" Size="23" /></button>
+        </div>
+        @if (Searching)
+        {
+            <section class="note-results">
+                <div><input type="search" aria-label="Filter notes" placeholder="Search notes" @bind="Query" @bind:event="oninput" />
+                <button @onclick="Search">Done</button></div>
+                @foreach (var item in Matches)
+                {
+                    <button @onclick="@(() => Select(item))">@item.Name</button>
+                }
+                @if (!Matches.Any()) { <p>No matching notes</p> }
+            </section>
+        }
+        <div class="note-meta">
+            @if (Current.Pinned) { <LucideIcon Name="pin" Size="14" /> }
+            @Current.Date.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)
+        </div>
+        <input class="note-title" aria-label="Note title" placeholder="New note" @bind="Current.Title" @bind:event="oninput" />
+        <textarea class="note-body" data-paper="@Current.Paper" aria-label="Note text" placeholder="Start writing…" @bind="Current.Body" @bind:event="oninput"></textarea>
+        <footer>
+            <span>Sample notebook · Edits last until you leave</span>
+            @if (Removed is not null) { <button @onclick="Undo">Undo delete</button> }
+        </footer>
+    </article>
+</main>
+
+@code {
+    [CascadingParameter] public LabPreset Preset { get; set; }
+    private LabLighting Light = new(Enabled: true, Direction: 340, Intensity: 80, BevelSize: 9, ShadowOffset: 9, ShadowDepth: 10);
+    private LabPreset? Applied;
+    protected override void OnParametersSet()
+    {
+        // Use a local light for the white-paper study. Preserve the user's numeric settings.
+        if (Applied == Preset) return;
+        Applied = Preset;
+        Light = Light with { Enabled = Preset is LabPreset.Liquid or LabPreset.Sculpted };
+    }
+    private bool Dark, Searching;
+    private string Night => Dark ? "true" : "false";
+    // Floating portals can be outside the editor. Give each surface the same resolved inputs.
+    private Dictionary<string, object> Surface => new()
+    {
+        ["data-neo-lit"] = Light.EnabledAttribute, ["style"] = Light.CssVariables,
+        ["data-night"] = Night, ["data-preset"] = Preset.ToString()
+    };
+    private static readonly string[] Papers = ["Plain", "Ruled", "Grid"];
+    private sealed class Entry(string title, string body, int days = 0)
+    {
+        public string Title = title, Body = body, Paper = "Plain";
+        public readonly DateTime Date = DateTime.Today.AddDays(-days);
+        public bool Pinned;
+        public string Name => string.IsNullOrWhiteSpace(Title) ? "New note" : Title;
+    }
+    private readonly List<Entry> Notes = [
+        new("Winter reflections", "The sea was almost still this morning. From the end of the pier, the boats looked like ink marks on the water.\n\nThings to remember\n\n☐  Print the contact sheets\n☐  Send Mara the ferry times\n☐  Bring a spare roll of film"),
+        new("Weekend plans", "Take the early train, then walk along the headland.", 1),
+        new("Studio sketches", "Try a softer pencil for the shoreline.", 2),
+        new("Reading list", "The Waves\nA Room with a View", 3),
+        new("The garden", "Sow sweet peas by the back wall in March.", 5),
+        new("Film journal", "Frame 12 — fishing boats at dusk.", 6),
+        new("Packing list", "Camera, notebook, raincoat and a thermos.", 7)
+    ];
+    private Entry Current => Notes[0];
+    private Entry? Removed;
+    private string Query = "";
+    private IEnumerable<Entry> Matches => Notes.Where(n => n.Name.Contains(Query, StringComparison.OrdinalIgnoreCase)
+        || n.Body.Contains(Query, StringComparison.OrdinalIgnoreCase)).OrderByDescending(n => n.Pinned);
+    private void Select(Entry entry) { Notes.Remove(entry); Notes.Insert(0, entry); Searching = false; }
+    private void NewNote() => Select(new("", ""));
+    private void Duplicate() => Select(new(Current.Name + " copy", Current.Body) { Paper = Current.Paper });
+    private void Pin() => Current.Pinned = !Current.Pinned;
+    private void Checklist() => Current.Body += (Current.Body.Length == 0 ? "" : "\n") + "☐  ";
+    private void Search() { Query = ""; Searching = !Searching; }
+    private void Delete() { Removed = Current; Notes.RemoveAt(0); if (Notes.Count == 0) NewNote(); }
+    private void Undo() { if (Removed is not null) Select(Removed); Removed = null; }
+
+    private IJSObjectReference? Module;
+    private bool Disposed;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/glass/playground.js");
+        if (Disposed) { await module.DisposeAsync(); return; }
+        Module = module;
+        await module.InvokeVoidAsync("acquirePositioning");
+    }
+    public async ValueTask DisposeAsync()
+    {
+        Disposed = true;
+        if (Module is null) return;
+        try { await Module.InvokeVoidAsync("releasePositioning"); await Module.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+}

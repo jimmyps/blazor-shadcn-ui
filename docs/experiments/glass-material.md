@@ -48,7 +48,7 @@ Blazor owns values, navigation, selection, and event callbacks. NeoUI's existing
 
 The provider in `Routes.razor` lives above the router. Its `SetPreset` updates a cascading `LabPreset`, the resolved `LabMaterial` and the lighting enable flag together. Solid is named `LabMaterial.Standard` in the original API. The separate Standard *quality* refers to the packed optical path and only matters for Glass. Switching presets preserves the numeric lighting settings. A component can override its lighting or material directly. The directional study uses a local record.
 
-The shared `LabMaterialSwitcher` is used by both button and popup pages. A direct load of the comparison starts on Liquid. Other direct entries start on Classic. Client-side navigation preserves the choice until a full reload. The original optics page still compares its own Frost and Enhanced settings, and shares the provider’s lighting. The editor and selection stay mounted during a preset switch. No service or preference changes are made in the packages.
+The shared `LabMaterialSwitcher` is used by the button, popup and Notes pages. A direct load of the comparison or Notes starts on Liquid. Other direct entries start on Classic. Client-side navigation preserves the choice until a full reload. The original optics page still compares its own Frost and Enhanced settings, and shares the provider’s lighting. The editor and selection stay mounted during a preset switch. No service or preference changes are made in the packages.
 
 ### Popup playground
 
@@ -57,6 +57,14 @@ The shared `LabMaterialSwitcher` is used by both button and popup pages. A direc
 The live controls and pill can refract. The menu body and moving shell use CSS tint and blur for readable rows. Directional lighting is copied into the portal. The proof does not implement a WebGL liquid bridge between shapes. The three transition examples share one recipe. The picture inspector and the live HTML lens remain separate renderer cases.
 
 The demo imports local Floating UI 1.8.0 browser modules from the existing browser-test lockfile via the positioning service’s preloaded global hook. A previously supplied implementation wins. The vendor directory contains the MIT license and `core` and `dom` browser builds with the core import redirected to a sibling file. The renderer itself remains independent of Floating UI.
+
+### Notes and floating panels
+
+Open **Notes** from the comparison header, then open the ellipsis and **Recent Notes**. These are NeoUI DropdownMenu and DropdownMenuSub in browser interaction mode. The notebook stores edits in the page instance. It never accesses a real notebook. Appearance switches the shared preset and controls a local light. On this page Liquid and Sculpted start lit. Classic and Frosted start unlit. Changing the preset keeps the edited draft and numeric lighting controls.
+
+The light reflects along the rounded perimeter. A narrow highlight faces the light, a broader inset falloff shades the bevel and a second reflection picks out the opposite edge. A fine contact line and two soft shadows separate overlapping white panels. The CSS in `lighting.css` derives the reflection and shadows from the existing light settings. It scales the bevel, offset and softness by 0.48 for the toolbar, 1 for the primary panel and 1.26 for the submenu. The Notes study starts at 340°, 80% intensity, 9px bevel, 9px offset and 10px depth. These are experimental values specific to this scene.
+
+Each portalled menu receives the same palette and lighting variables as the editor. The original playground reuses the panel reflection and shadow when lighting is enabled on its popups and transition shell. These panels use CSS blur and tint with no new rendering loop or WebGL context. Reduced transparency, increased contrast and forced colors use solid panels.
 
 ## Current branch proof
 

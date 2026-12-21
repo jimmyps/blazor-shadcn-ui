@@ -1,7 +1,7 @@
 # NeoUI Glass Lab
 
 An opt-in, demo-scoped Blazor experiment at `/experiments/glass`. Open **Glass
-Lab** from the gallery. The last public Site is the earlier v26 experiment. These branch changes run locally on both Server and WebAssembly. Main, package sources/references, theme defaults and
+Lab** from the gallery. The public v27 Site predates the Notes view and the lighting fix. These branch changes run locally on both Server and WebAssembly. Main, package sources/references, theme defaults and
 release configuration are unchanged.
 
 [Roadmap](glass-roadmap.md) · [Live material switching and component architecture](glass-material.md)
@@ -11,6 +11,7 @@ release configuration are unchanged.
 - `/experiments/glass` opens Field Notes with the original navigation, artwork, compound lens and optical quality selector.
 - `/experiments/glass/material` opens the four-preset live switcher with real NeoUI buttons.
 - `/experiments/glass/materials` opens the coastal popup playground, journal, theme settings and picture lens.
+- `/experiments/glass/notes` opens an editable sample notebook. Open the ellipsis menu and choose **Recent Notes** to see the two levels of glass.
 - `/experiments/glass/lighting` opens the accepted bar and composer study.
 
 The recovered v26 Site source at `72b5e3f0` records the original local `feat/neoui-glass-poc` at `00ffe0f41cac12da3782e08f427a25bd747025a5`. The development branch was reconstructed on upstream `0f063ee0`. The Site archive retained Razor files, provider, router, docs and renderer assets. It omitted the layout, test suite and the original Git history. The restored layout, gallery entry and focused tests were recreated here.
