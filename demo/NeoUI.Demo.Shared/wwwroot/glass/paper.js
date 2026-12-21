@@ -5,7 +5,7 @@ import {createPictureLens} from './picture.js';
 
 const pages=new WeakMap();
 let revision=0;
-function drawField(ctx,field,origin) {
+export function drawField(ctx,field,origin) {
     const box=field.getBoundingClientRect(),style=getComputedStyle(field);
     const height=parseFloat(style.lineHeight),width=field.clientWidth;
     ctx.save();

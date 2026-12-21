@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/glass.css" />
 <link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/playground.css" />
 <div @ref="Root" class="glass-demo material-lab" data-preset="@Preset" data-palette="@(Dark ? "dark" : "light")"
-     data-neo-lit="@Light.EnabledAttribute" style="@Variables">
+     data-crystal="@(CrystalRim ? "on" : "off")" data-neo-lit="@Light.EnabledAttribute" style="@Variables">
     <header class="lab-top">
         <a href="/experiments/glass" class="lab-brand"><LucideIcon Name="layers" Size="22" /> NeoUI <span>/ Materials</span></a>
         <LabMaterialSwitcher Class="lab-presets" />
@@ -38,9 +38,26 @@
                     <span>Control renderer</span>
                     <output aria-label="Control renderer" data-control-renderer>CSS frost</output>
                 </div>
+                <div class="lab-renderer" hidden="@(Preset != "Liquid")">
+                    <span>Nav pill</span>
+                    <output aria-label="Nav renderer" data-nav-renderer>CSS frost</output>
+                </div>
                 <p>@Description</p>
                 @if (Preset=="Liquid")
                 {
+                    <label>Edge renderer
+                        <select aria-label="Edge renderer" @bind="Renderer">
+                            <option value="auto">Auto</option>
+                            <option value="webgl">WebGL 2</option>
+                            <option value="css">CSS only</option>
+                        </select>
+                    </label>
+                    <label>Crystal rim <input type="checkbox" @bind="CrystalRim" /></label>
+                    @if (CrystalRim)
+                    {
+                        @Slider("Rim width", RimWidth, 0, 14, " px", value => RimWidth=value)
+                        @if (RimWidth == 0) { <small>Highlight only</small> }
+                    }
                     <label>Quality <select @bind="Quality"><option value="auto">Auto</option><option value="standard">Standard</option><option value="advanced">Advanced</option></select></label>
                 }
                 @if (Preset is "Liquid" or "Frosted")
@@ -58,7 +75,7 @@
                         @Slider("Dispersion", Dispersion, 0, 300, "%", value => Dispersion=value)
                     }
                     <details><summary>More optics</summary>
-                        @Slider("Rim", Rim, 0, 100, "%", value => Rim=value)
+                        @Slider("Rim strength", Rim, 0, 100, "%", value => Rim=value)
                         @Slider("Saturation", Saturation, 50, 180, "%", value => Saturation=value)
                         @Slider("Squircle", Squircle, 0, 100, "%", value => Squircle=value)
                     </details>
@@ -112,13 +129,16 @@
     private string Preset => Choice.ToString();
     private LabPreset? Applied;
     private string Current="journey", Note="", Quality="auto";
-    private bool Dark;
+    private bool Dark, CrystalRim=true;
+    private string Renderer="auto";
+    private int RimWidth=14;
     private int Tint, Frost, Bend=170, Depth=55, Zoom=129, Dispersion=140, Rim=75, Saturation=120, Squircle;
     private string Description => Preset switch
     {
         "Classic" => "Opaque surfaces with crisp borders. Turn on lighting to shape the edges.",
         "Sculpted" => "A solid face with directional highlights, a bevel and a soft shadow.",
         "Frosted" => "Blur and tint soften the scene behind each control.",
+        _ when Renderer == "css" || !CrystalRim || RimWidth == 0 => "The bar, buttons and menus use CSS. The picture lens keeps its own optics.",
         _ when Quality == "auto" => "Color separation on the bar and lens only.",
         _ when Quality == "standard" => "Refraction without color separation.",
         _ => "Color separation on all lenses when dispersion is above zero."
@@ -158,7 +178,9 @@
 
     private void Reset()
     {
-        Quality="auto";
+        Quality=Renderer="auto";
+        CrystalRim=true;
+        RimWidth=14;
         (Bend, Depth, Zoom, Dispersion, Rim, Saturation, Squircle) = (170,55,129,140,75,120,0);
         Provider.SetLighting(new LabLighting(Enabled: Choice==LabPreset.Sculpted));
         ApplyPreset();
@@ -196,11 +218,12 @@
         if (firstRender) Initialization = InitializeAsync();
         await Initialization;
         if (Disposed) return;
-        var key = $"{Current}-{Preset}-{Quality}-{Dark}-{Light.Enabled}-{Variables}-{Bend}-{Depth}-{Zoom}-{Dispersion}-{Saturation}-{Squircle}";
+        var key = $"{Current}-{Preset}-{Renderer}-{CrystalRim}-{RimWidth}-{Quality}-{Dark}-{Light.Enabled}-{Variables}-{Bend}-{Depth}-{Zoom}-{Dispersion}-{Saturation}-{Squircle}";
         if (Lab is null || key==LastApplied) return;
         LastApplied = key;
         await Lab.InvokeVoidAsync("apply", new
         {
+            renderer = Renderer, crystalRim = CrystalRim, rimWidth = RimWidth,
             quality = Quality, depth = Depth/100d, bend = Bend/100d, zoom = Zoom/100d,
             dispersion = Dispersion/100d, saturation = Saturation, lensBlur = Frost, squircle = Squircle/100d
         });

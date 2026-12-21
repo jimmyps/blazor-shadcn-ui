@@ -49,6 +49,17 @@ const styleValue=(node,name,value)=>{if(node.style[name]!==value)node.style[name
 const bounded = (value, fallback, min, max) => Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 function appearance(state, options) {
     state.enhanced = !!options.enhanced;
+    state.refract = state.enhanced && (!options.renderer ||
+        (options.renderer!=='css' && options.crystalRim && options.rimWidth>0));
+    state.crystalRim = options.crystalRim;
+    state.scene = options.scene;
+    state.panel = !!options.panel;
+    state.rimWidth = options.rimWidth;
+    state.rounding = state.panel ? '19px' : '999px';
+    if (state.useNative===undefined || state.renderer!==options.renderer) {
+        state.useNative = !options.inspector && (!options.renderer || options.renderer==='auto') && nativeBackdrop();
+        state.renderer = options.renderer;
+    }
     state.lensBlur = bounded(options.lensBlur, 0, 0, 12);
     state.bend = bounded(options.bend, 1.7, -1, 3);
     state.depth = bounded(options.depth, .55, .05, 1);
@@ -132,11 +143,11 @@ function status(state, mode, reason) {
 }
 // Glisse also uses this native backdrop path in Chromium: scrolling is sampled
 // by the browser, not copied to a second image after a JavaScript scroll event.
-function nativeBackdrop() {
+export function nativeBackdrop() {
     return /Chrom(?:e|ium)\//.test(navigator.userAgent) && CSS.supports('backdrop-filter','url("#neo-glass-native-probe")');
 }
 function removePicture(state) {
-    state.pictureLens?.destroy();state.pictureLens=null;
+    state.pictureLens?.destroy();state.pictureLens=null;state.pictureSource=null;
 }
 function removeOptics(state) {
     state.registry?.remove();state.registry=null;
@@ -191,10 +202,12 @@ function makeOptics(state,w,h) {
     const optics=svg('svg',{viewBox:`0 0 ${w} ${h}`,width:'100%',height:'100%','aria-hidden':true,class:'neo-glass-optics'});
     const defs=svg('defs');
     const graph=svg('filter',{id,x:-w/2,y:-h/2,width:2*w,height:2*h,filterUnits:'userSpaceOnUse','color-interpolation-filters':'sRGB'});
-    const fields=maps(w,h,state.depth,exponent);
+    const fields=maps(w,h,state.depth,exponent,state.radius);
+    const input=state.renderer?'frosted':'SourceGraphic';
+    if(state.renderer)graph.append(svg('feGaussianBlur',{in:'SourceGraphic',stdDeviation:0,result:input,'data-frost':''}));
     if (state.packed) {
         graph.append(svg('feImage',{x:0,y:0,width:w,height:h,preserveAspectRatio:'none',result:'xy','data-map':'xy'}),
-            svg('feDisplacementMap',{in:'SourceGraphic',in2:'xy',xChannelSelector:'R',yChannelSelector:'G',result:'restored'}));
+            svg('feDisplacementMap',{in:input,in2:'xy',xChannelSelector:'R',yChannelSelector:'G',result:'restored'}));
     } else {
         for (let c=0;c<3;c++) {
             for (const axis of ['X','Y']) {
@@ -203,7 +216,7 @@ function makeOptics(state,w,h) {
                 for(const channel of ['R','G','B']) transfer.append(svg(`feFunc${channel}`,{type:'linear',slope:255/256}));
                 transfer.append(svg('feFuncA',{type:'linear',slope:0,intercept:.5}));graph.append(transfer);
             }
-            graph.append(svg('feDisplacementMap',{in:'SourceGraphic',in2:`pull-X-${c}`,scale:w,xChannelSelector:'R',yChannelSelector:'A',result:`across-${c}`}));
+            graph.append(svg('feDisplacementMap',{in:input,in2:`pull-X-${c}`,scale:w,xChannelSelector:'R',yChannelSelector:'A',result:`across-${c}`}));
             graph.append(svg('feDisplacementMap',{in:`across-${c}`,in2:`pull-Y-${c}`,scale:h,xChannelSelector:'A',yChannelSelector:'R',result:`ray-${c}`}));
             // Glisse's RGB recombination: sum premultiplied thirds, then restore colour.
             const rows=[0,1,2].map(row=>[0,1,2].map(col=>row===c && col===c?1:0).join(' ')+' 0 0').join(' ');
@@ -214,9 +227,8 @@ function makeOptics(state,w,h) {
             svg('feColorMatrix',{in:'rgb',type:'matrix',values:'3 0 0 0 0 0 3 0 0 0 0 0 3 0 0 0 0 0 1 0',result:'restored'})
         );
     }
-    graph.append(
-        svg('feColorMatrix',{in:'restored',type:'saturate',values:1.2,result:'saturated','data-saturation':''}),
-        svg('feGaussianBlur',{in:'saturated',stdDeviation:0,'data-frost':''}));
+    graph.append(svg('feColorMatrix',{in:'restored',type:'saturate',values:1.2,result:'saturated','data-saturation':''}));
+    if(!state.renderer)graph.append(svg('feGaussianBlur',{in:'saturated',stdDeviation:0,'data-frost':''}));
     defs.append(graph); optics.append(defs);
     const group=svg('g',{filter:`url(#${id})`}), picture=svg('image',{preserveAspectRatio:'none'});
     group.append(picture); optics.append(group);
@@ -230,8 +242,8 @@ function makeOptics(state,w,h) {
         state.registry=registry;group.style.display='none';
     }
     Object.assign(state,{optics,filter:graph,group,picture,rim,fields,mapTuning:"",size:`${w}:${h}:${state.depth}:${state.squircle}:${state.packed}`});
-    state.surface.style.clipPath=state.inspector?`path('${shape}')`:'inset(0 round 999px)';
-    state.surface.style.borderRadius=state.inspector?'0':'999px';
+    state.surface.style.clipPath=state.inspector?`path('${shape}')`:`inset(0 round ${state.rounding})`;
+    state.surface.style.borderRadius=state.inspector?'0':state.rounding;
 }
 function paint(state) {
     const {element}=state;
@@ -255,8 +267,18 @@ function invalidateScene(event) {
         // Scrolling the document cannot change a local control’s crop. Keep
         // resize, image load, preset and nested scroll invalidations intact.
         if (event?.type==='scroll' && event.target===document && state.localBackdrop) continue;
-        if (state.enhanced && !state.inspector && state.visible !== false) state.task.wake();
+        if (state.refract && !state.inspector && state.visible !== false) state.task.wake();
     }
+}
+
+function sourceFor(state,box) {
+    if (!state.refract || (state.renderer && state.useNative) ||
+        state.transparency.matches || state.contrast.matches || state.forced.matches) return null;
+    if (state.scene && !state.webglFailed) {
+        try { return state.scene.sample(box); }
+        catch { state.webglFailed=true; }
+    }
+    return backdropFor(state.element,!state.inspector,box);
 }
 
 function render(state, geometry) {
@@ -275,9 +297,10 @@ function render(state, geometry) {
         const source=element.parentElement.querySelector(':scope > [data-glass-content]');
         renderCompound(state,solid,source);return;
     }
-    const artwork=state.enhanced && !solid && (geometry ? geometry.source : backdropFor(element,!state.inspector));
-    state.localBackdrop=artwork?.local;
-    if(!artwork && !state.inspector && !state.useNative && state.enhanced && !solid && !document.hidden){
+    const box=geometry?.box ?? element.getBoundingClientRect();
+    const artwork=geometry ? geometry.source : sourceFor(state,box);
+    state.localBackdrop=artwork?.local || (state.renderer && state.useNative);
+    if(!artwork && !state.scene && !state.inspector && !state.useNative && state.refract && !solid && !document.hidden){
         const marked=contentBehind(state);
         if(marked){
             if(state.pictureLens)state.pictureLens.canvas.hidden=true;
@@ -287,11 +310,16 @@ function render(state, geometry) {
     if(state.contentLens){releaseContent(state);removeOptics(state);}
     const source=artwork && (artwork.contained || !state.webglFailed) ? artwork : null;
     if(state.pictureLens && state.pictureLens.canvas.hidden!==!source)state.pictureLens.canvas.hidden=!source;
-    const {width,height}=geometry?.box ?? element.getBoundingClientRect(),w=Math.round(width),h=Math.round(height);
+    const w=Math.round(box.width),h=Math.round(box.height);
+    if (state.renderer) {
+        state.radius=state.panel ? Math.min(19,w/2,h/2) : h/2;
+        state.depth=2*Math.min(state.radius*.58,state.rimWidth)/Math.max(1,h);
+    }
     // Native backdrops follow browser scrolling. Other engines retain the
     // small artwork SVG fallback; neither path invokes .NET while scrolling.
-    if (!state.enhanced || solid || (!source && !state.useNative) || w<1 || h<1 || w>800 || h>260 || w*h>180000) {
-        if(!state.enhanced || solid || state.inspector)removePicture(state);
+    const oversized=w>800 || h>(state.panel?640:260) || w*h>180000;
+    if (!state.refract || solid || (!source && !state.useNative) || w<1 || h<1 || oversized) {
+        if(!state.refract || solid || oversized || state.inspector)removePicture(state);
         removeOptics(state);
         status(state,solid?'solid':'frost',solid?'Solid surface · accessibility preference':state.enhanced?'CSS frost · move over the artwork to see the lens':'CSS frost · refraction off');
         return;
@@ -301,12 +329,13 @@ function render(state, geometry) {
     if(source && !state.webglFailed) {
         if(state.pictureSource!==source.image){removePicture(state);state.pictureSource=source.image;}
         state.pictureLens ||= createPictureLens(surface,source.image,state.changed);
-        if(state.pictureLens?.draw(state,source)) {
+        const optics=state.panel ? {...state,depth:state.depth*h/Math.min(w,h)} : state;
+        if(state.pictureLens?.draw(optics,source)) {
             if(state.optics || state.registry)removeOptics(state);
             const shapeKey=`${w}:${h}:${state.squircle}`;
             if(state.pictureShapeKey!==shapeKey){state.pictureShapeKey=shapeKey;state.pictureClip=`path('${outline(w,h,2+2*state.squircle)}')`;}
-            styleValue(surface,'clipPath',state.inspector?state.pictureClip:'inset(0 round 999px)');
-            styleValue(surface,'borderRadius',state.inspector?'0':'999px');
+            styleValue(surface,'clipPath',state.inspector?state.pictureClip:`inset(0 round ${state.rounding})`);
+            styleValue(surface,'borderRadius',state.inspector?'0':state.rounding);
             const {at,box}=source,canvas=state.pictureLens.canvas;
             if(canvas.hidden)canvas.hidden=false;
             // Keep glass over the artwork until its last pixel passes. Only
@@ -320,7 +349,7 @@ function render(state, geometry) {
         }
         state.webglFailed=true;removePicture(state);
     }
-    if(source && !source.contained && !state.useNative) {
+    if(source && (source.rasterKey || !source.contained) && !state.useNative) {
         removeOptics(state);status(state,'frost','CSS frost · outside the artwork');return;
     }
     try {
@@ -419,7 +448,7 @@ export function mount(element, options={}) {
     const state={id,element,surface:element.querySelector('.neo-glass-surface'),size:'',tuning:'',revision:0,
         transparency:matchMedia('(prefers-reduced-transparency: reduce)'),contrast:matchMedia('(prefers-contrast: more)'),forced:matchMedia('(forced-colors: active)')};
     if (!state.surface) throw new Error('Glass surface missing');
-    appearance(state,options);state.useNative=!state.inspector && nativeBackdrop();instances.set(id,state);
+    appearance(state,options);instances.set(id,state);
     if (options.interactive) state.releasePress = mountButtonPress(element.closest('button'), element);
     state.changed=()=>paint(state);
     state.task=createFrameTask(()=>{
@@ -429,7 +458,7 @@ export function mount(element, options={}) {
             return () => paint(state);
         }
         const box=element.getBoundingClientRect();
-        const source=backdropFor(element,true,box);
+        const source=sourceFor(state,box);
         return () => render(state,{box,source});
     });
     if(!state.inspector && !state.selection && !options.surfaceOnly) {
@@ -522,8 +551,14 @@ export function mount(element, options={}) {
     }
     paint(state);return id;
 }
+export function refresh(id) { instances.get(id)?.task.wake(); }
 export function update(id,options={}) {
     const state=instances.get(id);if(!state)return;
+    if (state.renderer!==options.renderer) {
+        removePicture(state);
+        removeOptics(state);
+        state.webglFailed=false;
+    }
     appearance(state,options);paint(state);
 }
 export function cleanup(id) {

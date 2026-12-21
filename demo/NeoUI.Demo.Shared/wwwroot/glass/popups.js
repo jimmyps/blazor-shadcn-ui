@@ -1,10 +1,10 @@
 // Animate only a decorative shell between the two rectangles. NeoUI retains
 // focus, hit testing, selection and the floating portal's position transform.
 const motion = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
-const properties = ['--paper','--ink','--line','--selected','--neo-angle','--neo-power',
+const properties = ['--glass-rim','--glass-frost-blur','--lab-tint','--paper','--ink','--line','--selected','--neo-angle','--neo-power',
     '--neo-away-x','--neo-away-y','--neo-depth','--neo-shadow-intensity','--neo-offset','--neo-bevel','--cast','--shade','--shine'];
 
-export function observePopups(root) {
+export function observePopups(root,onPanel) {
     const states = new Map();
     let frame = 0;
     const stop = state => {
@@ -15,6 +15,8 @@ export function observePopups(root) {
     };
     function decorate(target) {
         target.dataset.preset = root.dataset.preset;
+        target.dataset.crystal = root.dataset.crystal;
+        target.toggleAttribute('data-highlight-only',root.hasAttribute('data-highlight-only'));
         target.dataset.palette = root.dataset.palette;
         target.dataset.neoLit = root.dataset.neoLit;
         const css = getComputedStyle(root);
@@ -55,7 +57,10 @@ export function observePopups(root) {
             ],{duration,easing:'ease-out'});
         }
         state.flight.onfinish = () => {
-            if (state.ghost === ghost) stop(state);
+            if (state.ghost === ghost) {
+                stop(state);
+                if(open && state.panel===panel)onPanel(panel,true);
+            }
         };
     }
     function sync() {
@@ -69,9 +74,14 @@ export function observePopups(root) {
                 continue;
             }
             state.attempts=0;
-            if (panel && state.panel !== panel) {
+            if (state.panel && (!open || panel!==state.panel)) {
+                onPanel(state.panel,false);
+                state.panel=null;
+            }
+            if (open && panel && state.panel !== panel) {
                 state.panel=panel;
                 decorate(panel);
+                onPanel(panel,true);
             }
             if (state.open !== open) transition(state,open,panel,trigger);
             if (open) state.box=panel.getBoundingClientRect();
@@ -100,7 +110,10 @@ export function observePopups(root) {
         motion.removeEventListener('change',refresh);
         window.removeEventListener('resize',refresh);
         cancelAnimationFrame(frame);
-        states.forEach(stop);
+        for(const state of states.values()) {
+            stop(state);
+            if(state.panel)onPanel(state.panel,false);
+        }
         states.clear();
     }
     schedule();

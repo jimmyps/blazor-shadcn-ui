@@ -29,6 +29,10 @@ test('material presets, browser portals, live optics and disposal',async()=>{
         await page.goto(url.href,{timeout:30000});
         await page.waitForSelector('.neo-glass-pill[data-glass-ready=true]');
         const readout=page.locator('[data-control-renderer]');
+        await readout.filter({hasText:'SVG backdrop'}).waitFor();
+        assert.equal(await page.locator('.material-trigger [data-glass-renderer=native-svg-backdrop]').count(),3);
+        await page.waitForSelector('.neo-glass-pill[data-glass-renderer=native-svg-backdrop]');
+        await page.getByLabel('Edge renderer').selectOption('webgl');
         const controls=page.locator('.material-trigger [data-glass-renderer=webgl-picture] canvas');
         await readout.filter({hasText:'WebGL 2'}).waitFor();
         assert.equal(await controls.count(),3);
@@ -64,7 +68,7 @@ test('material presets, browser portals, live optics and disposal',async()=>{
         await page.waitForSelector('.material-lab[data-neo-lit=false]');
         assert.equal(await paint(),null);
         await page.getByText('More optics',{exact:true}).click();
-        const rim=page.getByRole('slider',{name:'Rim',exact:true});
+        const rim=page.getByRole('slider',{name:'Rim strength',exact:true});
         const originalRim=await rim.inputValue();
         const highlights=await face.evaluate(el=>getComputedStyle(el).boxShadow);
         await rim.fill('0');
@@ -183,4 +187,70 @@ test('controls report SVG or CSS when WebGL and native backdrop filters are unav
         await page.getByRole('button',{name:'Frosted',exact:true}).click();
         await readout.waitFor({state:'hidden'});
     } finally { await browser.close(); }
+});
+
+test('Liquid routes menus and bends actual journal text without uploading again on scroll',async()=>{
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM || undefined,args:['--enable-unsafe-swiftshader']});
+    try {
+        const page=await browser.newPage({viewport:{width:900,height:785},reducedMotion:'reduce'});
+        await page.goto(url.href);
+        const renderer=page.getByLabel('Edge renderer');
+        const width=page.getByRole('slider',{name:'Rim width'});
+        const rim=page.getByRole('checkbox',{name:'Crystal rim'});
+        const nav=page.locator('[data-nav-renderer]');
+        const controls=page.locator('[data-control-renderer]');
+        const menu=async(name,engine)=>{
+            await page.locator('[data-popup="'+name+'"]').click();
+            const face=page.locator('.material-popup.'+name+' [data-material-face=panel]');
+            await face.locator(engine==='webgl-picture'?'canvas':'svg').waitFor();
+            assert.equal(await face.getAttribute('data-glass-renderer'),engine);
+            await page.keyboard.press('Escape');
+            await face.waitFor({state:'detached'});
+        };
+        await nav.filter({hasText:'SVG backdrop'}).waitFor();
+        assert.equal(await width.inputValue(),'14');
+        await menu('trip-menu','native-svg-backdrop');
+        await renderer.selectOption('webgl');
+        await controls.filter({hasText:'WebGL 2'}).waitFor();
+        for(const name of ['trip-select','trip-menu','trip-details'])await menu(name,'webgl-picture');
+
+        await page.evaluate(()=>window.scrollBy({behavior:'instant',top:document.querySelector('.lab-foot p').getBoundingClientRect().top-
+            document.querySelector('.neo-glass-pill').getBoundingClientRect().top-4}));
+        await nav.filter({hasText:'WebGL 2'}).waitFor();
+        const canvas=page.locator('.neo-glass-pill > .neo-glass-surface canvas');
+        const ink=()=>canvas.evaluate(c=>{
+            const pixels=c.getContext('2d').getImageData(30,0,c.width-60,c.height).data;
+            let count=0;
+            for(let i=0;i<pixels.length;i+=4)if(pixels[i+3]>240 && pixels[i]<190)count++;
+            return count;
+        });
+        assert(await ink()>100,'dark text should be present in the refracted canvas');
+        const uploads=await canvas.getAttribute('data-texture-uploads');
+        const draws=await canvas.getAttribute('data-draws');
+        await page.evaluate(()=>scrollBy(0,5));
+        await page.waitForFunction(n=>+document.querySelector('.neo-glass-pill canvas').dataset.draws>n,+draws);
+        assert.equal(await canvas.getAttribute('data-texture-uploads'),uploads);
+        await page.evaluate(()=>{
+            const copy=document.querySelector('.lab-foot p');
+            copy.style.height=copy.offsetHeight+'px';
+            copy.textContent=' ';
+        });
+        await page.waitForFunction(n=>+document.querySelector('.neo-glass-pill canvas').dataset.textureUploads>n,+uploads);
+        assert(await ink()<20,'a cleared paragraph should leave the same crop blank');
+        await width.fill('0');
+        await controls.filter({hasText:'CSS frost'}).waitFor();
+        await canvas.waitFor({state:'detached'});
+        await width.fill('6');
+        await controls.filter({hasText:'WebGL 2'}).waitFor();
+        await rim.uncheck();
+        await controls.filter({hasText:'CSS frost'}).waitFor();
+        await width.waitFor({state:'detached'});
+        await rim.check();
+        await renderer.selectOption('css');
+        await controls.filter({hasText:'CSS frost'}).waitFor();
+        await page.getByRole('button',{name:'Reset settings'}).click();
+        await nav.filter({hasText:'SVG backdrop'}).waitFor();
+        assert.equal(await renderer.inputValue(),'auto');
+        assert.equal(await width.inputValue(),'14');
+    } finally {await browser.close()}
 });
