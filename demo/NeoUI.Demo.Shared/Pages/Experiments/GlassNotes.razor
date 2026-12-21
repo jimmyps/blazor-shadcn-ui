@@ -7,7 +7,7 @@
 <PageTitle>Field Notes · NeoUI Glass</PageTitle>
 <link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/notes.css" />
 
-<main class="note-app" data-night="@Night" data-preset="@Preset" data-neo-lit="@Light.EnabledAttribute" style="@Light.CssVariables">
+<main class="note-app" data-night="@Night" data-preset="@Preset" data-neo-lit="@Light.EnabledAttribute" style="@SurfaceStyle">
     <header class="note-header">
         <a href="/experiments/glass/materials" aria-label="Back to Materials"><LucideIcon Name="chevron-left" Size="20" /> Materials</a>
         <details class="note-options">
@@ -15,7 +15,18 @@
             <section>
                 <LabMaterialSwitcher Class="note-presets" />
                 <label class="note-night"><input type="checkbox" @bind="Dark" /> Dark mode</label>
-                <LabLightingControls @bind-Value="Light" />
+                @if (Preset is LabPreset.Liquid or LabPreset.Frosted)
+                {
+                    <div class="note-optics">
+                        <label for="note-tint">Tint</label>
+                        <input id="note-tint" type="range" min="0" max="100" @bind="Tint" @bind:event="oninput" />
+                        <output for="note-tint">@Tint%</output>
+                        <label for="note-frost">Frost</label>
+                        <input id="note-frost" type="range" min="0" max="32" @bind="Frost" @bind:event="oninput" />
+                        <output for="note-frost">@Frost px</output>
+                    </div>
+                }
+                <LabLightingControls @bind-Value="Light" OnReset="ResetSurface" ResetLabel="Reset surface" />
             </section>
         </details>
     </header>
@@ -102,21 +113,32 @@
 
 @code {
     [CascadingParameter] public LabPreset Preset { get; set; }
-    private LabLighting Light = new(Enabled: true, Direction: 340, Intensity: 80, BevelSize: 9, ShadowOffset: 9, ShadowDepth: 10);
+    private static readonly LabLighting DefaultLight = new(Enabled: true, Direction: 340, Intensity: 80, BevelSize: 9, ShadowOffset: 9, ShadowDepth: 10);
+    private const int DefaultTint = 85, DefaultFrost = 18;
+    private int Tint = DefaultTint, Frost = DefaultFrost;
+    private LabLighting Light = DefaultLight;
+    private bool LitByDefault => Preset is LabPreset.Liquid or LabPreset.Sculpted;
+    private string SurfaceStyle => Light.CssVariables + $"--note-tint:{Tint}%;--note-frost:{Frost}px;";
+    private void ResetSurface()
+    {
+        Tint = DefaultTint;
+        Frost = DefaultFrost;
+        Light = DefaultLight with { Enabled = LitByDefault };
+    }
     private LabPreset? Applied;
     protected override void OnParametersSet()
     {
         // Use a local light for the white-paper study. Preserve the user's numeric settings.
         if (Applied == Preset) return;
         Applied = Preset;
-        Light = Light with { Enabled = Preset is LabPreset.Liquid or LabPreset.Sculpted };
+        Light = Light with { Enabled = LitByDefault };
     }
     private bool Dark, Searching;
     private string Night => Dark ? "true" : "false";
     // Floating portals can be outside the editor. Give each surface the same resolved inputs.
     private Dictionary<string, object> Surface => new()
     {
-        ["data-neo-lit"] = Light.EnabledAttribute, ["style"] = Light.CssVariables,
+        ["data-neo-lit"] = Light.EnabledAttribute, ["style"] = SurfaceStyle,
         ["data-night"] = Night, ["data-preset"] = Preset.ToString()
     };
     private static readonly string[] Papers = ["Plain", "Ruled", "Grid"];

@@ -22,7 +22,7 @@
         <label for="light-depth">Shadow depth <output for="light-depth">@Current.ShadowDepth px</output></label>
         <input id="light-depth" type="range" min="0" max="16" @bind:get="Current.ShadowDepth" @bind:set="v => Set(Current with { ShadowDepth = v })" @bind:event="oninput" />
     </fieldset>
-    <button class="light-reset" @onclick="Reset"><LucideIcon Name="rotate-ccw" Size="14" /> Reset lighting</button>
+    <button class="light-reset" @onclick="Reset"><LucideIcon Name="rotate-ccw" Size="14" /> @ResetLabel</button>
 </section>
 
 @code {
@@ -32,7 +32,9 @@
     [Parameter] public LabLighting? Value { get; set; }
     [Parameter] public EventCallback<LabLighting> ValueChanged { get; set; }
     private LabLighting Current => Value ?? AppLighting;
-    private Task Reset() => Set(new LabLighting(Enabled: Value is not null));
+    [Parameter] public EventCallback OnReset { get; set; }
+    [Parameter] public string ResetLabel { get; set; } = "Reset lighting";
+    private Task Reset() => OnReset.HasDelegate ? OnReset.InvokeAsync() : Set(new LabLighting(Enabled: Value is not null));
     private Task Set(LabLighting next)
     {
         if (Value is not null) return ValueChanged.InvokeAsync(next);

@@ -1,7 +1,7 @@
 # NeoUI Glass Lab
 
 An opt-in, demo-scoped Blazor experiment at `/experiments/glass`. Open **Glass
-Lab** from the gallery. The public v27 Site predates the Notes view and the lighting fix. These branch changes run locally on both Server and WebAssembly. Main, package sources/references, theme defaults and
+Lab** from the gallery. The public demo opens the comparison page. Choose **Notes** in the header, then **Appearance** to adjust the lighting. These branch changes run locally on both Server and WebAssembly. Main, package sources/references, theme defaults and
 release configuration are unchanged.
 
 [Roadmap](glass-roadmap.md) · [Live material switching and component architecture](glass-material.md)

@@ -57,16 +57,28 @@ test('Notes keeps the light on both portal levels, supports keyboard and touch a
             await editor.fill('Meet at the pier');
             await page.locator('.note-options summary').click();
             await role('checkbox','Dark mode').check();
+            await page.locator('#note-tint').fill('62');
+            await page.locator('#note-frost').fill('7');
             await page.locator('#light-angle').fill('135');
             await page.waitForSelector('.note-app[data-night=true]');
             await page.locator('.note-options summary').click();
             await open();
             await page.waitForFunction(()=>[...document.querySelectorAll('.note-popup[data-state=open] .note-menu')].every(el=>
-                el.dataset.night==='true' && getComputedStyle(el).backgroundImage.includes('135deg')));
+                el.dataset.night==='true' && getComputedStyle(el).backgroundImage.includes('135deg') &&
+                getComputedStyle(el).backdropFilter.includes('blur(7px)') &&
+                getComputedStyle(el).backgroundColor.includes('0.62')));
             await shot('dark');
             await page.keyboard.press('Escape');
             await page.keyboard.press('Escape');
             await page.waitForFunction(()=>!document.querySelector('.note-popup[data-state=open]'));
+            await page.locator('.note-options summary').click();
+            await role('button','Reset surface').click();
+            await page.waitForFunction(()=>getComputedStyle(document.querySelector('.note-strip')).backdropFilter.includes('blur(18px)'));
+            assert.equal(await page.locator('#note-tint').inputValue(),'85');
+            assert.equal(await page.locator('#light-angle').inputValue(),'340');
+            assert.equal(await page.locator('#light-bevel').inputValue(),'9');
+            assert.equal(await role('checkbox','Dark mode').isChecked(),true);
+            await page.locator('.note-options summary').click();
             assert.equal(await editor.inputValue(),'Meet at the pier');
             await page.emulateMedia({forcedColors:'active'});
             assert.equal(await page.locator('.note-strip').evaluate(el=>getComputedStyle(el).backdropFilter),'none');

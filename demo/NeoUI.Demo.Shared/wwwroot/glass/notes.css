@@ -8,9 +8,9 @@
 }
 :is([data-preset=Liquid] .app-glass,.app-glass[data-preset=Liquid],
     [data-preset=Frosted] .app-glass,.app-glass[data-preset=Frosted]) {
-    background-color:rgb(var(--tint) / .85);
-    -webkit-backdrop-filter:blur(18px) saturate(1.35);
-    backdrop-filter:blur(18px) saturate(1.35);
+    background-color:rgb(var(--tint) / var(--note-tint,85%));
+    -webkit-backdrop-filter:blur(var(--note-frost,18px)) saturate(1.35);
+    backdrop-filter:blur(var(--note-frost,18px)) saturate(1.35);
 }
 :is(.note-app[data-neo-lit=true] .app-glass,.app-glass[data-neo-lit=true]) {
     background-image:var(--neo-panel-reflection);
@@ -38,7 +38,12 @@
 .note-presets { display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--selected);border-radius:16px; }
 .note-presets button { font-size:14px;min-height:36px;border-radius:12px; }
 .note-presets [aria-pressed=true] { background:var(--page);box-shadow:0 1px 4px #0002; }
+/* Leave the active toolbar visible while adjusting the surface on wide screens. */
+@media(min-width:1060px) { .note-options>section { right:300px; } }
 .note-options input { accent-color:var(--accent); }
+.note-optics { display:grid;grid-template-columns:auto minmax(0,1fr) 48px;align-items:center;gap:6px 12px;margin-top:12px;font-size:14px; }
+.note-optics input { width:100%;min-height:26px; }
+.note-optics output { text-align:right;color:var(--muted);font-variant-numeric:tabular-nums; }
 .note-night { display:block;margin-top:16px;font-size:15px; }
 .note-options .light-controls { padding-bottom:0; }
 .note-page { max-width:920px;margin:auto; }
