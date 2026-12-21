@@ -51,12 +51,20 @@
 .material-popup:is([data-preset=Liquid],[data-preset=Frosted]),.material-flight:is([data-preset=Liquid],[data-preset=Frosted]) {
     background:color-mix(in srgb,var(--paper) 83%,transparent);backdrop-filter:blur(15px) saturate(1.3);border-color:#ffffff61;
 }
-.material-popup :is([role=option],[role=menuitem]) { color:var(--ink);padding:11px 16px;border-radius:14px; }
+:is(.material-popup,.material-return-labels) :is([role=option],[role=menuitem]) { color:var(--ink);padding:11px 16px;border-radius:14px; }
 .material-popup :is([role=option],[role=menuitem]):is(:focus,[data-highlighted],:hover) { background:var(--selected); }
 .trip-menu { min-width:205px; }
-.trip-details { width:min(276px,90vw);padding:20px; }
-.trip-details p { margin:8px 0 16px; }
-.material-flight { position:fixed;z-index:10000;pointer-events:none; }
+.trip-details { width:min(276px,90vw); }
+:is(.trip-details,.material-return-labels[data-kind=trip-details]) { padding:20px; }
+:is(.trip-details,.material-return-labels[data-kind=trip-details]) p { margin:8px 0 16px; }
+.material-flight { position:fixed;z-index:10000;pointer-events:none;overflow:hidden; }
+.material-flight[data-preset=Liquid] {
+    --menu-tint:max(76%,var(--lab-tint));
+    background-color:color-mix(in srgb,var(--paper) var(--menu-tint),transparent);
+    backdrop-filter:blur(max(4px,var(--glass-frost-blur))) saturate(1.3);
+}
+.material-flight[data-preset=Liquid]:has(> canvas) { background-color:var(--paper);backdrop-filter:none; }
+.material-flight > canvas { z-index:-1;opacity:calc(100% - var(--menu-tint)); }
 .material-lab[data-neo-lit=true] .lab-composer {
     background-image:var(--neo-wash);box-shadow:var(--neo-edge-shadow),var(--neo-cast-shadow);
 }

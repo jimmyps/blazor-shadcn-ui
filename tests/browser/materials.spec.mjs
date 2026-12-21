@@ -300,9 +300,11 @@ test('popup morph and text fade run together with stable hit targets',async()=>{
         await page.goto(url.href);
         await page.waitForSelector('.neo-glass-pill[data-glass-ready]');
         for(const name of ['trip-select','trip-menu','trip-details']) {
+            if(name==='trip-menu') await page.getByLabel('Edge renderer').selectOption('webgl');
             await page.locator('[data-popup="'+name+'"]').click();
             const panel=page.locator('.'+name+'[data-opening]');
             await panel.waitFor();
+            const image=name==='trip-select' ? null : await panel.locator('canvas.neo-glass-webgl').elementHandle();
             const sample=await panel.evaluate(el=>{
                 const sheet=el.querySelector('.material-sheet');
                 const content=[...el.children].filter(node=>!node.hasAttribute('data-material-face'));
@@ -330,24 +332,36 @@ test('popup morph and text fade run together with stable hit targets',async()=>{
             } else await page.keyboard.press('Escape');
             await panel.waitFor({state:'detached'});
             const shell=page.locator('.material-flight');
+            if(image) assert(await image.evaluate(el=>el.parentElement?.matches('.material-flight')),
+                'reuse the last rendered canvas while closing');
             const closing=await shell.evaluate((el,name)=>{
                 const trigger=document.querySelector('[data-popup="'+name+'"]');
-                const [flight]=el.getAnimations();
-                const samples=[0,.2,.5,1].map(progress=>{
-                    flight.currentTime=progress*flight.effect.getTiming().duration;
+                const labels=el.querySelector('.material-return-labels');
+                const [flight]=el.getAnimations(),[fade]=labels.getAnimations();
+                const duration=flight.effect.getTiming().duration;
+                const samples=[0,.2,.5,.8,1].map(progress=>{
+                    flight.currentTime=fade.currentTime=progress*duration;
+                    const rect=el.getBoundingClientRect(),button=trigger.getBoundingClientRect();
                     return {opacity:+getComputedStyle(el).opacity,trigger:+getComputedStyle(trigger).opacity,
-                        height:el.getBoundingClientRect().height};
+                        text:+getComputedStyle(labels).opacity,height:rect.height,
+                        gap:Math.max(rect.top-button.bottom,button.top-rect.bottom)};
                 });
+                const inert=el.inert && el.getAttribute('aria-hidden')==='true' && !el.querySelector('[id]');
                 flight.finish();
-                return samples;
+                return {samples,duration,inert};
             },name);
-            assert(closing.every(s=>s.trigger===1));
-            assert.equal(closing[0].opacity,1);
-            assert(closing[1].opacity>0 && closing[1].opacity<.5);
-            assert(closing[2].opacity<closing[1].opacity);
-            assert.equal(closing[3].opacity,0);
-            assert(closing[0].height>closing[1].height && closing[1].height>closing[3].height);
+            const [start,early,mid,late,end]=closing.samples;
+            assert(closing.inert && closing.duration<sample.timing[0].duration);
+            assert(closing.samples.every(s=>s.trigger===1 && s.gap>=-.5));
+            assert(Math.abs(start.height-sample.heights[1])<1);
+            assert(Math.abs(end.height-sample.heights[0])<2);
+            assert(start.height>early.height && early.height>mid.height && mid.height>late.height);
+            assert(Math.abs(start.text-sample.alpha[1][2])<.01,'resume the interrupted label opacity');
+            assert(early.text>0 && early.text<start.text && late.text===0);
+            assert(start.opacity===1 && early.opacity===1 && mid.opacity>.75);
+            assert(late.opacity>0 && late.opacity<mid.opacity && end.opacity===0);
             await shell.waitFor({state:'detached'});
+            if(image) assert(await image.evaluate(el=>!el.isConnected));
         }
     } finally {await browser.close()}
 });
