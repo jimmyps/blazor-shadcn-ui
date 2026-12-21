@@ -50,7 +50,7 @@ export function observePopups(root,onPanel) {
         const start = current?.width && current.height ? current : open ? origin : box;
         const end = open ? box : button;
         // Transform only the material, leaving the portal, rows and hit targets
-        // at their final coordinates. The surface never cross-fades.
+        // at their final coordinates. Opening keeps the full glass opacity.
         const timing = {duration:open ? 240 : 160, fill:'both'};
         const shape = (rect,base,radius) => {
             const x=rect.width/base.width, y=rect.height/base.height;
@@ -83,10 +83,16 @@ export function observePopups(root,onPanel) {
                 width:end.width+'px',height:end.height+'px'});
             document.body.append(target);
         }
-        const flight = state.flight = target.animate([
-            shape(start,end,open ? start.height/2 : 19),
-            shape(end,end,open ? 19 : end.height/2)
-        ],{...timing,easing:'cubic-bezier(.15,.9,.28,1)'});
+        const from = shape(start,end,open ? start.height/2 : 19);
+        const to = shape(end,end,open ? 19 : end.height/2);
+        // Offsets follow the eased travel. Fade just the returning shell as
+        // it crosses the trigger, without covering the label until removal.
+        const frames = open ? [from,to] : [
+            {...from,opacity:1},
+            {offset:.08,opacity:1,easing:'ease-out'},
+            {...to,opacity:0}
+        ];
+        const flight = state.flight = target.animate(frames,{...timing,easing:'cubic-bezier(.15,.9,.28,1)'});
         flight.onfinish = () => { if(state.flight===flight) stop(state); };
     }
     function sync() {

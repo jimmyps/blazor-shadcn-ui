@@ -288,12 +288,12 @@ test('popup morph and text fade run together with stable hit targets',async()=>{
     const browser=await chromium.launch({executablePath:process.env.CHROMIUM || undefined,args:['--enable-unsafe-swiftshader']});
     try {
         const page=await browser.newPage({viewport:{width:1280,height:820}});
-        // Hold the opening frame so slow CI can exercise real input mid-motion.
+        // Sample both directions deterministically, including dismissal mid-open.
         await page.addInitScript(()=>{
             const animate=Element.prototype.animate;
             Element.prototype.animate=function(...args) {
                 const effect=animate.apply(this,args);
-                if(this.closest('.material-popup[data-opening]')) effect.pause();
+                if(this.closest('.material-popup[data-opening],.material-flight')) effect.pause();
                 return effect;
             };
         });
@@ -329,7 +329,25 @@ test('popup morph and text fade run together with stable hit targets',async()=>{
                 await page.locator('.trip-output').filter({hasText:'East Pier'}).waitFor();
             } else await page.keyboard.press('Escape');
             await panel.waitFor({state:'detached'});
-            await page.locator('.material-flight').waitFor({state:'detached'});
+            const shell=page.locator('.material-flight');
+            const closing=await shell.evaluate((el,name)=>{
+                const trigger=document.querySelector('[data-popup="'+name+'"]');
+                const [flight]=el.getAnimations();
+                const samples=[0,.2,.5,1].map(progress=>{
+                    flight.currentTime=progress*flight.effect.getTiming().duration;
+                    return {opacity:+getComputedStyle(el).opacity,trigger:+getComputedStyle(trigger).opacity,
+                        height:el.getBoundingClientRect().height};
+                });
+                flight.finish();
+                return samples;
+            },name);
+            assert(closing.every(s=>s.trigger===1));
+            assert.equal(closing[0].opacity,1);
+            assert(closing[1].opacity>0 && closing[1].opacity<.5);
+            assert(closing[2].opacity<closing[1].opacity);
+            assert.equal(closing[3].opacity,0);
+            assert(closing[0].height>closing[1].height && closing[1].height>closing[3].height);
+            await shell.waitFor({state:'detached'});
         }
     } finally {await browser.close()}
 });
