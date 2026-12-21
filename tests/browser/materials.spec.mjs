@@ -67,17 +67,25 @@ test('material presets, browser portals, live optics and disposal',async()=>{
         await page.locator('.light-reset').click();
         await page.waitForSelector('.material-lab[data-neo-lit=false]');
         assert.equal(await paint(),null);
-        await page.getByText('More optics',{exact:true}).click();
-        const rim=page.getByRole('slider',{name:'Rim strength',exact:true});
-        const originalRim=await rim.inputValue();
-        const highlights=await face.evaluate(el=>getComputedStyle(el).boxShadow);
+        const rim=page.getByRole('slider',{name:'Rim light intensity',exact:true});
+        assert.equal(await rim.inputValue(),'100');
+        const highlight=()=>face.evaluate(el=>getComputedStyle(el,'::after').boxShadow);
+        const initialHighlight=await highlight();
+        const initialUploads=(await counters()).map(c=>c[1]);
         await rim.fill('0');
         await page.waitForFunction(()=>[...document.querySelectorAll('.material-trigger .neo-glass-surface')].every(el=>
-            getComputedStyle(el).getPropertyValue('--glass-rim').trim()==='0%'));
-        assert.notEqual(await face.evaluate(el=>getComputedStyle(el).boxShadow),highlights);
+            Number(getComputedStyle(el).getPropertyValue('--rim-light'))===0));
+        assert.notEqual(await highlight(),initialHighlight);
         assert.equal(await page.locator('.material-trigger [data-rim]:visible').count(),0);
-        await rim.fill(originalRim);
-        await page.getByText('More optics',{exact:true}).click();
+        await rim.fill('200');
+        await page.waitForFunction(()=>parseFloat(getComputedStyle(document.querySelector('.neo-glass-pill')).getPropertyValue('--rim-light'))===2);
+        assert.notEqual(await highlight(),initialHighlight);
+        assert.deepEqual((await counters()).map(c=>c[1]),initialUploads);
+        await page.getByRole('button',{name:'Reset settings'}).click();
+        await readout.filter({hasText:'SVG backdrop'}).waitFor();
+        assert.equal(await rim.inputValue(),'100');
+        await page.getByLabel('Edge renderer').selectOption('webgl');
+        await readout.filter({hasText:'WebGL 2'}).waitFor();
         for(const name of ['trip-select','trip-menu','trip-details']) {
             const t=trigger(name);
             await t.focus();
@@ -214,8 +222,11 @@ test('Liquid routes menus and bends actual journal text without uploading again 
         const before=await filters();
         assert.equal(before.length,4);
         assert(before.every(f=>f.includes('neo-glass-lens-')));
+        const light=page.getByRole('slider',{name:'Rim light intensity'});
+        await light.fill('35');
         await rim.uncheck();
         await page.waitForSelector('.material-lab[data-crystal=off]');
+        assert(await light.isDisabled());
         assert.deepEqual(await filters(),before,'toggling the glint should preserve each SVG filter');
         await menu('trip-menu','native-svg-backdrop');
         await renderer.selectOption('webgl');
@@ -257,6 +268,7 @@ test('Liquid routes menus and bends actual journal text without uploading again 
         await rim.check();
         await page.waitForSelector('.material-lab[data-crystal=on]');
         assert.equal(await strength(),'75%');
+        assert.equal(await light.inputValue(),'35');
         await rim.uncheck();
         await page.waitForSelector('.material-lab[data-crystal=off]');
         assert.equal(await width.inputValue(),'6');

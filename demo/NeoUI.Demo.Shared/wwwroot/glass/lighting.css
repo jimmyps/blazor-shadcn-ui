@@ -111,21 +111,32 @@
         var(--neo-sx) var(--neo-sy) calc(var(--neo-soft) * 2.75) calc(var(--neo-soft) * -.35) rgb(0 0 0 / calc(.135 * var(--neo-shadow-intensity,1)));
 }
 
+.lab-rim-light {
+    display:grid;grid-template-columns:auto minmax(0,1fr) 43px;
+    gap:6px;align-items:center;margin:9px 0;font-size:13px;
+}
+.lab-rim-light input { width:100%;min-width:0;height:24px; }
+.lab-rim-light output { text-align:right;font-variant-numeric:tabular-nums;font-size:12px; }
+.lab-rim-light:has(input:disabled) { opacity:.55; }
+
 /* Intrinsic Liquid edge. The optional directional lamp is a separate layer.
    Text, buttons and focus indicators stay above the optical paint. */
 :is([data-preset=Liquid] .app-glass,.app-glass[data-preset=Liquid],
     .material-popup[data-preset=Liquid],.material-flight[data-preset=Liquid],
     [data-preset=Liquid] .lab-composer,.neo-glass-surface) {
     --rim-strength:var(--glass-rim,100%);
+    /* Scale white reflections independently of occlusion and elevation. */
+    --rim-highlight:calc(var(--rim-strength) * var(--rim-light,1));
+    --rim-bloom:max(0px,calc((var(--rim-light,1) - 1) * 1px));
     --rim-reach:10px;
     --rim-height:10px;
     --rim-width:27px;
     --rim-contact:0 0 0 .5px rgb(24 25 29 / calc(var(--rim-strength) * .16)),
         .55px 0 .45px rgb(24 25 29 / calc(var(--rim-strength) * .17)),-.55px 0 .45px rgb(24 25 29 / calc(var(--rim-strength) * .17));
     --rim-reflection:
-        inset 0 2px 2px rgb(255 255 255 / calc(var(--rim-strength) * .98)),
-        inset 0 -1.5px 1.75px rgb(255 255 255 / calc(var(--rim-strength) * .86)),
-        inset 0 0 2.5px 1.25px rgb(255 255 255 / calc(var(--rim-strength) * .8)),
+        inset 0 2px 2px rgb(255 255 255 / calc(var(--rim-highlight) * .98)),
+        inset 0 -1.5px 1.75px rgb(255 255 255 / calc(var(--rim-highlight) * .86)),
+        inset 0 0 2.5px calc(1.25px + var(--rim-bloom)) rgb(255 255 255 / calc(var(--rim-highlight) * .8)),
         inset 0 var(--rim-reach) calc(var(--rim-reach) * 1.25) calc(var(--rim-reach) * -.46) rgb(20 22 27 / calc(var(--rim-strength) * .059)),
         inset 0 0 calc(var(--rim-reach) * 1.8) rgb(20 22 27 / calc(var(--rim-strength) * .032));
     --rim-shade:

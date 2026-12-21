@@ -178,7 +178,7 @@ void main() {
     float key = clamp(dot(out_, vec2(-0.7071, -0.7071)), 0.0, 1.0);
     float fill = clamp(dot(out_, vec2(0.7071, 0.7071)), 0.0, 1.0);
     float lit = light.y * (0.3 + 0.7 * max(key, 0.6 * fill)) * max(line * line, 0.45 * glow * glow);
-    shown = shown * (1.0 - lit) + vec4(lit);
+    shown = mix(shown, vec4(1.0), min(lit, 1.0));
   }
   colour = shown * clamp(0.5 - edge, 0.0, 1.0);
 }`;
@@ -269,6 +269,14 @@ function createStage() {
     }
 }
 
+// The CSS overlay and the still-image shader share the same rim light.
+export function rimLight(element) {
+    const css=getComputedStyle(element);
+    const base=parseFloat(css.getPropertyValue('--glass-rim')) || 0;
+    const gain=parseFloat(css.getPropertyValue('--rim-light'));
+    return base/100*(Number.isFinite(gain) ? gain : 1);
+}
+
 export function createPictureLens(surface,image,changed) {
     const canvas=document.createElement('canvas');
     canvas.className='neo-glass-webgl';
@@ -305,7 +313,7 @@ export function createPictureLens(surface,image,changed) {
             const iw=rasterKey ? scene.width : own[0]*fit,ih=rasterKey ? scene.height : own[1]*fit;
             const position=rasterKey ? [0,0] : css.objectPosition.split(' ').map(v=>parseFloat(v)/100);
             const x=scene.left+(scene.width-iw)*(position[0]??.5),y=scene.top+(scene.height-ih)*(position[1]??.5);
-            const rim=rasterKey ? 0 : (parseFloat(getComputedStyle(surface.parentElement).getPropertyValue('--glass-rim'))||0)/100;
+            const rim=rasterKey ? 0 : rimLight(surface.parentElement);
             const key=[textureKey,width,height,(box.left-x).toFixed(3),(box.top-y).toFixed(3),iw,ih,options.depth,options.bend,options.dispersion,options.zoom,options.lensBlur,options.squircle,options.saturation,rim,options.radius].join('|');
             if(last===key)return true;
 

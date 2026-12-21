@@ -53,6 +53,7 @@
                         </select>
                     </label>
                     <label>Crystal rim <input type="checkbox" @bind="CrystalRim" /></label>
+                    <LabRimLight @bind-Value="RimLight" Disabled="@(!CrystalRim)" />
                     @Slider("Rim width", RimWidth, 0, 14, " px", value => RimWidth=value)
                     @if (CrystalRim && RimWidth == 0) { <small>Highlight only</small> }
                     <label>Quality <select @bind="Quality"><option value="auto">Auto</option><option value="standard">Standard</option><option value="advanced">Advanced</option></select></label>
@@ -72,7 +73,6 @@
                         @Slider("Dispersion", Dispersion, 0, 300, "%", value => Dispersion=value)
                     }
                     <details><summary>More optics</summary>
-                        @Slider("Rim strength", Rim, 0, 100, "%", value => Rim=value)
                         @Slider("Saturation", Saturation, 50, 180, "%", value => Saturation=value)
                         @Slider("Squircle", Squircle, 0, 100, "%", value => Squircle=value)
                     </details>
@@ -128,8 +128,9 @@
     private string Current="journey", Note="", Quality="auto";
     private bool Dark, CrystalRim=true;
     private string Renderer="auto";
+    private int RimLight = 100;
     private int RimWidth=14;
-    private int Tint, Frost, Bend=170, Depth=55, Zoom=129, Dispersion=140, Rim=75, Saturation=120, Squircle;
+    private int Tint, Frost, Bend=170, Depth=55, Zoom=129, Dispersion=140, Saturation=120, Squircle;
     private string Description => Preset switch
     {
         "Classic" => "Opaque surfaces with crisp borders. Turn on lighting to shape the edges.",
@@ -177,13 +178,14 @@
     {
         Quality=Renderer="auto";
         CrystalRim=true;
+        RimLight = 100;
         RimWidth=14;
-        (Bend, Depth, Zoom, Dispersion, Rim, Saturation, Squircle) = (170,55,129,140,75,120,0);
+        (Bend, Depth, Zoom, Dispersion, Saturation, Squircle) = (170,55,129,140,120,0);
         Provider.SetLighting(new LabLighting(Enabled: Choice==LabPreset.Sculpted));
         ApplyPreset();
     }
 
-    private string Variables => Light.CssVariables + $"--lab-tint:{Tint}%;--glass-frost-blur:{Frost}px;--glass-rim:{Rim}%;";
+    private string Variables => Light.CssVariables + LabRimLight.Css(RimLight) + $"--lab-tint:{Tint}%;--glass-frost-blur:{Frost}px;--glass-rim:75%;";
 
     private RenderFragment Slider(string label, int value, int min, int max, string unit, Action<int> change) =>
         @<label class="lab-range">

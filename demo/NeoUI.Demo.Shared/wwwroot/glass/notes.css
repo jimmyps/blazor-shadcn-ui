@@ -27,7 +27,7 @@
 }
 .note-app[data-night=false][data-preset=Liquid] .note-search:has(> neo-lab-edge[rim=on]:not([rim-width="0"])) {
     --rim-reach:9px;
-    background-image:radial-gradient(ellipse 95% 80% at 50% 92%,#fffc,transparent 75%);
+    background-image:radial-gradient(ellipse 95% 80% at 50% 92%,rgb(255 255 255 / calc(.8 * var(--rim-light,1))),transparent 75%);
 }
 .note-child .app-glass[data-preset=Liquid] {
     --rim-height:13px;--rim-width:31px;
@@ -40,19 +40,19 @@
 /* At zero width, keep only a specular line. No contact stroke or inset haze. */
 .app-glass:has(> neo-lab-edge[rim=on][rim-width="0"]) {
     --rim-contact:0 0 transparent;
-    --rim-reflection:inset 0 1px 0 rgb(255 255 255 / var(--rim-strength)),
-        inset 0 -.5px 0 rgb(255 255 255 / calc(var(--rim-strength) * .8)),
-        inset 0 0 0 .5px rgb(255 255 255 / calc(var(--rim-strength) * .65));
+    --rim-reflection:inset 0 1px 0 rgb(255 255 255 / var(--rim-highlight)),
+        inset 0 -.5px 0 rgb(255 255 255 / calc(var(--rim-highlight) * .8)),
+        inset 0 0 0 .5px rgb(255 255 255 / calc(var(--rim-highlight) * .65));
 }
 :is(.note-app[data-night=false][data-preset=Liquid][data-neo-lit=true] .app-glass,
     .app-glass[data-night=false][data-preset=Liquid][data-neo-lit=true]) {
     background-image:var(--neo-panel-reflection);
     box-shadow:var(--rim-reflection),var(--neo-panel-shadow);
 }
-/* The original dark lamp already supplies a bright inset. */
+/* Keep the dimmer dark reflection adjustable with the lamp on. */
 :is(.note-app[data-night=true][data-preset=Liquid][data-neo-lit=true] .app-glass,
     .app-glass[data-night=true][data-preset=Liquid][data-neo-lit=true]) {
-    box-shadow:var(--neo-panel-shadow);
+    box-shadow:var(--rim-reflection),var(--neo-panel-shadow);
 }
 /* The paper lens supplies the blur. Keep the actual tint, highlights and
    shadows on CSS layers so a change of light never redraws the texture. */
@@ -100,6 +100,8 @@ neo-lab-edge::after { content:"";background:inherit;border-radius:inherit;box-sh
 .note-optics { display:grid;grid-template-columns:auto minmax(0,1fr) 48px;align-items:center;gap:6px 12px;margin-top:12px;font-size:14px; }
 .note-optics input { width:100%;min-height:26px; }
 .note-app:has(.note-strip neo-lab-edge:is([data-renderer="CSS rim"],[data-renderer="Solid"],[renderer=css])) .note-rim-width { display:none; }
+.note-options .lab-rim-light { margin-top:12px;gap:12px;grid-template-columns:auto minmax(0,1fr) 48px;font-size:14px; }
+.note-options .lab-rim-light output { font-size:inherit;color:var(--muted); }
 .note-optics output { text-align:right;color:var(--muted);font-variant-numeric:tabular-nums; }
 .note-night { display:block;margin-top:16px;font-size:15px; }
 .note-options .light-controls { padding-bottom:0; }

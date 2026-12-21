@@ -29,6 +29,7 @@
                 @if (Preset == LabPreset.Liquid)
                 {
                     <label class="note-night"><input type="checkbox" @bind="CrystalRim" /> Crystal rim</label>
+                    <LabRimLight @bind-Value="RimLight" Disabled="@(!CrystalRim)" />
                     <div class="note-renderer">
                         <label for="note-engine">Edge renderer</label>
                         <select id="note-engine" @bind="Renderer">
@@ -140,6 +141,7 @@
     private string Renderer = "auto";
     private bool CrystalRim = true;
     private const int MaxRimWidth = 14;
+    private int RimLight = 100;
     private int RimWidth = MaxRimWidth;
     private RenderFragment Edge => @<text>
         @if (Preset == LabPreset.Liquid)
@@ -152,11 +154,12 @@
     private int Tint = DefaultTint, Frost = DefaultFrost;
     private LabLighting Light = DefaultLight;
     private bool LitByDefault => Preset == LabPreset.Sculpted || (Preset == LabPreset.Liquid && Dark);
-    private string SurfaceStyle => Light.CssVariables + $"--note-tint:{Tint}%;--note-frost:{Frost}px;";
+    private string SurfaceStyle => Light.CssVariables + LabRimLight.Css(RimLight) + $"--note-tint:{Tint}%;--note-frost:{Frost}px;";
     private void ResetSurface()
     {
         Renderer = "auto";
         CrystalRim = true;
+        RimLight = 100;
         RimWidth = MaxRimWidth;
         Tint = Preset == LabPreset.Frosted ? 85 : DefaultTint;
         Frost = Preset == LabPreset.Frosted ? 18 : DefaultFrost;

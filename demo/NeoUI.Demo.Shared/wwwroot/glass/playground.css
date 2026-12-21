@@ -143,7 +143,7 @@
     box-shadow:var(--rim-reflection),var(--neo-edge-shadow),var(--neo-cast-shadow);
 }
 
-.lab-adjust .lab-range:has(input[aria-label="Rim strength"]) { grid-template-columns:90px 1fr 43px; }
+.lab-adjust .lab-rim-light label { margin:0;font-size:inherit; }
 .material-lab .neo-glass-pill [data-rim],.material-popup [data-rim] { display:none; }
 /* Suppress reflections on each face while preserving the panel's cast shadow. */
 .material-lab[data-preset=Liquid][data-crystal=off] :is(.lab-glass-face,.neo-glass-pill,.neo-glass-inspector),
@@ -158,9 +158,9 @@
 .material-popup[data-highlight-only] .neo-glass-surface,
 .material-flight[data-highlight-only] {
     box-shadow:none;
-    --rim-reflection:inset 0 1px 0 rgb(255 255 255 / var(--rim-strength)),
-        inset 0 -.5px 0 rgb(255 255 255 / calc(var(--rim-strength) * .8)),
-        inset 0 0 0 .5px rgb(255 255 255 / calc(var(--rim-strength) * .65));
+    --rim-reflection:inset 0 1px 0 rgb(255 255 255 / var(--rim-highlight)),
+        inset 0 -.5px 0 rgb(255 255 255 / calc(var(--rim-highlight) * .8)),
+        inset 0 0 0 .5px rgb(255 255 255 / calc(var(--rim-highlight) * .65));
 }
 :is(.material-popup,.material-flight)[data-highlight-only] { --rim-contact:0 0 transparent; }
 

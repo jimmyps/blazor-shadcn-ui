@@ -28,7 +28,7 @@ SOFTWARE.
  * https://github.com/0kzh/glisse
  */
 import { attachPaperEdge } from './paper.js';
-import { createPictureLens } from './picture.js';
+import { createPictureLens, rimLight } from './picture.js';
 import { mountButtonPress } from './press.js';
 import { packedMap } from './packed.js';
 import { createFrameTask } from './frames.js';
@@ -377,8 +377,7 @@ function render(state, geometry) {
         if(state.useNative) {
             styleValue(surface,'backdropFilter',`url("#${state.filter.id}")`);
             attribute(element,'data-glass-renderer','native-svg-backdrop');
-            const rim=parseFloat(getComputedStyle(element).getPropertyValue('--glass-rim')) || 0;
-            attribute(state.rim,'stroke-opacity',rim/100);
+            attribute(state.rim,'stroke-opacity',Math.min(1,rimLight(element)));
             status(state,'enhanced','Native SVG backdrop · browser-synchronised scrolling');
             return;
         }
@@ -393,8 +392,7 @@ function render(state, geometry) {
         attribute(state.picture,'x',x);attribute(state.picture,'y',y);
         attribute(state.picture,'width',iw);attribute(state.picture,'height',ih);
         styleValue(state.picture,'filter',css.filter);
-        const rim=parseFloat(getComputedStyle(element).getPropertyValue('--glass-rim')) || 0;
-        attribute(state.rim,'stroke-opacity',rim/100);
+        attribute(state.rim,'stroke-opacity',Math.min(1,rimLight(element)));
         status(state,'enhanced','SVG glass · artwork lens active');
     } catch {
         removeOptics(state);status(state,'frost','CSS frost · SVG renderer unavailable');

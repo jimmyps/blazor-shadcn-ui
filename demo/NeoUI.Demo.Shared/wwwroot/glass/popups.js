@@ -1,7 +1,7 @@
 // Animate only a decorative shell between the two rectangles. NeoUI retains
 // focus, hit testing, selection and the floating portal's position transform.
 const motion = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active), (prefers-reduced-transparency: reduce), (prefers-contrast: more)');
-const properties = ['--glass-rim','--glass-frost-blur','--lab-tint','--paper','--ink','--line','--selected','--neo-angle','--neo-power',
+const properties = ['--glass-rim','--rim-light','--glass-frost-blur','--lab-tint','--paper','--ink','--line','--selected','--neo-angle','--neo-power',
     '--neo-away-x','--neo-away-y','--neo-depth','--neo-shadow-intensity','--neo-offset','--neo-bevel','--cast','--shade','--shine'];
 
 export function observePopups(root,onPanel) {
