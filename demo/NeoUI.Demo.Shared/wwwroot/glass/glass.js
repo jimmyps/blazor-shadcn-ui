@@ -66,9 +66,10 @@ function appearance(state, options) {
 }
 
 // Glisse's round/superellipse edge geometry, limited to a small lens surface.
-function edge(x, y, w, h, exponent) {
-    const radius = h / 2, qx = Math.abs(x) - w / 2 + radius, qy = Math.abs(y);
+function edge(x, y, w, h, exponent, radius) {
+    const qx = Math.abs(x) - w / 2 + radius, qy = Math.abs(y) - h / 2 + radius;
     if (qx <= 0) return { distance: qy - radius, nx: 0, ny: Math.sign(y) };
+    if (qy <= 0) return { distance: qx - radius, nx: Math.sign(x), ny: 0 };
     const level = (qx ** exponent + qy ** exponent) ** (1 / exponent);
     const gx = (qx / Math.max(level, .001)) ** (exponent - 1);
     const gy = (qy / Math.max(level, .001)) ** (exponent - 1);
@@ -92,11 +93,11 @@ const profile = Array.from({length:256}, (_, i) => {
     return Math.tan(incident-Math.asin(Math.sin(incident)/1.5))*(.6+surface);
 });
 const maximum = Math.max(...profile);
-function maps(w, h, depth, exponent) {
+function maps(w, h, depth, exponent, radius = h / 2) {
     const data=Array.from({length:4},()=>new Float32Array(w*h));
     const band=depth*h/2;
     for (let row=0;row<h;row++) for (let col=0;col<w;col++) {
-        const x=col+.5-w/2,y=row+.5-h/2,at=edge(x,y,w,h,exponent);
+        const x=col+.5-w/2,y=row+.5-h/2,at=edge(x,y,w,h,exponent,radius);
         const t=Math.min(1,Math.max(0,-at.distance/band));
         const index=t*255, low=Math.floor(index);
         const amount=at.distance<0 && -at.distance<band ? (profile[low]+(profile[Math.min(255,low+1)]-profile[low])*(index-low))/maximum : 0;
@@ -544,4 +545,55 @@ export function cleanup(id) {
     state.element.style.removeProperty('--active-left');state.element.style.removeProperty('--active-width');
     state.element.dataset.glassMode='frost';delete state.element.dataset.glassReady;
     instances.delete(id);if(!instances.size){detachObserver?.disconnect();detachObserver=null;}
+}
+
+// Small, browser-composited edge lenses. A marker travels with its surface
+// through portal moves. No page snapshots, scroll handlers or animation loop.
+export function installEdgeElement() {
+    if (!nativeBackdrop() || customElements.get('neo-lab-edge')) return;
+    customElements.define('neo-lab-edge',class extends HTMLElement {
+        connectedCallback() {
+            this.hostSurface=this.parentElement;
+            this.resize=new ResizeObserver(()=>this.refresh());
+            this.resize.observe(this.hostSurface);
+        }
+        refresh() {
+            const face=this.hostSurface;
+            if (!face?.isConnected) return;
+            const w=face.offsetWidth,h=face.offsetHeight;
+            if (!w || !h || w*h>180000) { this.clear(); return; }
+            const radius=Math.min(w/2,h/2,parseFloat(getComputedStyle(face).borderTopLeftRadius));
+            const key='rim:'+w+':'+h+':'+radius;
+            if (key===this.key) return;
+            this.clear();
+            // Preserve an undistorted centre. Sample through the curved
+            // perimeter of the blurred backdrop without bending menu glyphs.
+            const width=Math.min(14,radius*.58);
+            try {
+                const map=packedMap(key,()=>maps(w,h,2*width/h,2,radius),w,h,1.35,1);
+                const id='neo-edge-'+(++nextId);
+                const defs=svg('svg',{width:0,height:0,'aria-hidden':true});
+                defs.style.position='absolute';
+                const filter=svg('filter',{id,x:0,y:0,width:w,height:h,filterUnits:'userSpaceOnUse','color-interpolation-filters':'sRGB'});
+                filter.append(svg('feImage',{href:map.url,x:0,y:0,width:w,height:h,preserveAspectRatio:'none',result:'xy'}),
+                    svg('feDisplacementMap',{in:'SourceGraphic',in2:'xy',scale:map.scale,xChannelSelector:'R',yChannelSelector:'G'}));
+                defs.append(filter);
+                document.body.append(defs);
+                this.registry=defs;
+                face.style.setProperty('--neo-edge-filter','url("#'+id+'")');
+                this.key=key;
+            } catch { this.clear(); }
+        }
+        clear() {
+            this.hostSurface?.style.removeProperty('--neo-edge-filter');
+            this.registry?.remove();
+            this.registry=null;
+            this.key=null;
+        }
+        disconnectedCallback() {
+            this.resize.disconnect();
+            this.clear();
+            this.hostSurface=null;
+        }
+    });
 }

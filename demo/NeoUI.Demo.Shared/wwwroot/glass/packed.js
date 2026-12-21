@@ -6,6 +6,7 @@ const budget = 2 * 1024 * 1024;
 
 export function packedMap(key, fields, w, h, bend, zoom) {
     if (cache.has(key)) return cache.get(key);
+    if (typeof fields === 'function') fields = fields();
     const offsets = new Float32Array(w * h * 2);
     const magnification = 1 - 1 / zoom;
     let peak = 0;

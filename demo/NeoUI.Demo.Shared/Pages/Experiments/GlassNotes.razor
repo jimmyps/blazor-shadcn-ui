@@ -34,6 +34,7 @@
     <article class="note-page">
         <div class="note-tools">
             <div class="note-strip app-glass" role="group" aria-label="Note tools">
+                @Edge
                 <button aria-label="New note" title="New note" @onclick="NewNote"><LucideIcon Name="square-pen" Size="21" /></button>
                 <button aria-label="Pin note" title="Pin note" aria-pressed="@(Current.Pinned ? "true" : "false")" @onclick="Pin"><LucideIcon Name="pin" Size="21" /></button>
                 <button aria-label="Add checklist" title="Add checklist" @onclick="Checklist"><LucideIcon Name="list-checks" Size="23" /></button>
@@ -41,6 +42,7 @@
                     <DropdownMenuTrigger Class="note-more" aria-label="Note actions"><LucideIcon Name="ellipsis" Size="24" /></DropdownMenuTrigger>
                     <DropdownMenuContent Class="note-popup" Align="PopoverAlign.End" Offset="6">
                         <div class="app-glass note-menu" @attributes="Surface">
+                            @Edge
                             <div class="note-quick">
                                 <DropdownMenuItem OnClick="NewNote"><LucideIcon Name="square-pen" Size="21" />New</DropdownMenuItem>
                                 <DropdownMenuItem OnClick="Pin"><LucideIcon Name="pin" Size="21" />@(Current.Pinned ? "Unpin" : "Pin")</DropdownMenuItem>
@@ -52,6 +54,7 @@
                                 <DropdownMenuSubTrigger><LucideIcon Name="history" Size="21" />Recent Notes</DropdownMenuSubTrigger>
                                 <DropdownMenuSubContent Class="note-popup note-child" Offset="-5">
                                     <div class="app-glass note-menu" @attributes="Surface">
+                                        @Edge
                                         @foreach (var item in Notes)
                                         {
                                             <DropdownMenuItem @key="item" OnClick="@(() => Select(item))">
@@ -68,6 +71,7 @@
                                 <DropdownMenuSubTrigger><LucideIcon Name="grid-3x3" Size="21" />Lines &amp; Grids</DropdownMenuSubTrigger>
                                 <DropdownMenuSubContent Class="note-popup note-child" Offset="-5">
                                     <div class="app-glass note-menu" @attributes="Surface">
+                                        @Edge
                                         @foreach (var paper in Papers)
                                         {
                                             <DropdownMenuItem OnClick="@(() => Current.Paper = paper)">
@@ -84,7 +88,7 @@
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
-            <button class="app-glass note-search" aria-label="Search notes" title="Search notes" @onclick="Search"><LucideIcon Name="search" Size="23" /></button>
+            <button class="app-glass note-search" aria-label="Search notes" title="Search notes" @onclick="Search">@Edge<LucideIcon Name="search" Size="23" /></button>
         </div>
         @if (Searching)
         {
@@ -114,15 +118,21 @@
 @code {
     [CascadingParameter] public LabPreset Preset { get; set; }
     private static readonly LabLighting DefaultLight = new(Enabled: true, Direction: 340, Intensity: 80, BevelSize: 9, ShadowOffset: 9, ShadowDepth: 10);
-    private const int DefaultTint = 85, DefaultFrost = 18;
+    private RenderFragment Edge => @<text>
+        @if (Preset == LabPreset.Liquid && !Dark)
+        {
+            <neo-lab-edge hidden aria-hidden="true"></neo-lab-edge>
+        }
+    </text>;
+    private const int DefaultTint = 26, DefaultFrost = 12;
     private int Tint = DefaultTint, Frost = DefaultFrost;
     private LabLighting Light = DefaultLight;
-    private bool LitByDefault => Preset is LabPreset.Liquid or LabPreset.Sculpted;
+    private bool LitByDefault => Preset == LabPreset.Sculpted || (Preset == LabPreset.Liquid && Dark);
     private string SurfaceStyle => Light.CssVariables + $"--note-tint:{Tint}%;--note-frost:{Frost}px;";
     private void ResetSurface()
     {
-        Tint = DefaultTint;
-        Frost = DefaultFrost;
+        Tint = Preset == LabPreset.Frosted ? 85 : DefaultTint;
+        Frost = Preset == LabPreset.Frosted ? 18 : DefaultFrost;
         Light = DefaultLight with { Enabled = LitByDefault };
     }
     private LabPreset? Applied;
@@ -130,10 +140,27 @@
     {
         // Use a local light for the white-paper study. Preserve the user's numeric settings.
         if (Applied == Preset) return;
+        if (Applied is null) ResetSurface();
         Applied = Preset;
         Light = Light with { Enabled = LitByDefault };
     }
-    private bool Dark, Searching;
+    // Keep each palette’s lighting choice while sharing the optical settings.
+    private bool _dark, Searching, _dayLight, _nightLight = true;
+    private bool Dark
+    {
+        get => _dark;
+        set
+        {
+            if (value == _dark) return;
+            if (Preset == LabPreset.Liquid)
+            {
+                if (_dark) _nightLight = Light.Enabled;
+                else _dayLight = Light.Enabled;
+                Light = Light with { Enabled = value ? _nightLight : _dayLight };
+            }
+            _dark = value;
+        }
+    }
     private string Night => Dark ? "true" : "false";
     // Floating portals can be outside the editor. Give each surface the same resolved inputs.
     private Dictionary<string, object> Surface => new()
@@ -181,6 +208,7 @@
         if (Disposed) { await module.DisposeAsync(); return; }
         Module = module;
         await module.InvokeVoidAsync("acquirePositioning");
+        await module.InvokeVoidAsync("registerEdges");
     }
     public async ValueTask DisposeAsync()
     {

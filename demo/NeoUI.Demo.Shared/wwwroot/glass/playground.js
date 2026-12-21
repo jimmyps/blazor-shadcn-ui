@@ -78,3 +78,10 @@ export function start(root) {
         }
     };
 }
+
+// Upgrade Notes surfaces already in the DOM as well as menus mounted later.
+export async function registerEdges() {
+    if (!window.customElements || customElements.get('neo-lab-edge')) return;
+    const { installEdgeElement } = await import('./glass.js');
+    installEdgeElement();
+}
