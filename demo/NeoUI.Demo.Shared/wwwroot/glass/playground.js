@@ -77,17 +77,16 @@ export function start(root) {
             panels.delete(panel);
             return;
         }
-        if(panels.has(panel)) {
-            const host=panels.get(panel);
-            if(handles.has(host))optics.refresh(handles.get(host));
-            return;
-        }
         const host=document.createElement('span');
         host.dataset.materialFace='panel';
         host.setAttribute('aria-hidden','true');
+        // Keep the sampled rectangle stable as the inner material expands.
+        const sheet=document.createElement('span');
+        sheet.className='material-sheet';
         const surface=document.createElement('span');
         surface.className='neo-glass-surface';
-        host.append(surface);
+        sheet.append(surface);
+        host.append(sheet);
         panel.append(host);
         panels.set(panel,host);
         if(optics && root.dataset.preset==='Liquid')applyFace(host);

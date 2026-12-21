@@ -82,7 +82,7 @@ test('material presets, browser portals, live optics and disposal',async()=>{
             const t=trigger(name);
             await t.focus();
             await t.press('Enter');
-            await page.waitForSelector('.material-flight');
+            await page.waitForSelector('.material-popup[data-opening]');
             await page.keyboard.press('Escape');
             await page.waitForFunction(name=>document.activeElement.dataset.popup===name &&
                 document.activeElement.getAttribute('aria-expanded')==='false',name);
@@ -137,7 +137,7 @@ test('material presets, browser portals, live optics and disposal',async()=>{
         await trigger('trip-details').click();
         await page.waitForSelector('.trip-details[data-state=open]');
         await page.waitForTimeout(100);
-        assert.equal(await page.locator('.material-flight').count(),0);
+        assert.equal(await page.locator('.material-flight,.material-popup[data-opening]').count(),0);
         await page.keyboard.press('Escape');
         await page.setViewportSize({width:390,height:844});
         await page.evaluate(()=>window.scrollTo(0,0));
@@ -252,5 +252,55 @@ test('Liquid routes menus and bends actual journal text without uploading again 
         await nav.filter({hasText:'SVG backdrop'}).waitFor();
         assert.equal(await renderer.inputValue(),'auto');
         assert.equal(await width.inputValue(),'14');
+    } finally {await browser.close()}
+});
+
+test('popup morph and text fade run together with stable hit targets',async()=>{
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM || undefined,args:['--enable-unsafe-swiftshader']});
+    try {
+        const page=await browser.newPage({viewport:{width:1280,height:820}});
+        // Hold the opening frame so slow CI can exercise real input mid-motion.
+        await page.addInitScript(()=>{
+            const animate=Element.prototype.animate;
+            Element.prototype.animate=function(...args) {
+                const effect=animate.apply(this,args);
+                if(this.closest('.material-popup[data-opening]')) effect.pause();
+                return effect;
+            };
+        });
+        await page.goto(url.href);
+        await page.waitForSelector('.neo-glass-pill[data-glass-ready]');
+        for(const name of ['trip-select','trip-menu','trip-details']) {
+            await page.locator('[data-popup="'+name+'"]').click();
+            const panel=page.locator('.'+name+'[data-opening]');
+            await panel.waitFor();
+            const sample=await panel.evaluate(el=>{
+                const sheet=el.querySelector('.material-sheet');
+                const content=[...el.children].filter(node=>!node.hasAttribute('data-material-face'));
+                const effects=[sheet,...content].map(node=>node.getAnimations().find(a=>a.effect.getTiming().fill==='both'));
+                const timing=effects.map(a=>a.effect.getTiming());
+                const positions=[],alpha=[],heights=[];
+                for(const progress of [0,.5,1,.5]){
+                    for(const a of effects)a.currentTime=progress*timing[0].duration;
+                    positions.push(content.map(node=>node.getBoundingClientRect().toJSON()));
+                    heights.push(sheet.getBoundingClientRect().height);
+                    alpha.push([el,sheet,...content].map(node=>+getComputedStyle(node).opacity));
+                }
+                return {positions,alpha,heights,timing};
+            });
+            assert(sample.timing.every(t=>t.delay===0 && t.duration===sample.timing[0].duration));
+            assert(sample.positions.every(pos=>JSON.stringify(pos)===JSON.stringify(sample.positions[0])));
+            assert(sample.heights[0]<sample.heights[1] && sample.heights[1]<sample.heights[2]);
+            assert(sample.alpha.every(([popup,glass])=>popup===1 && glass===1));
+            assert(sample.alpha[0].slice(2).every(v=>v===0));
+            assert(sample.alpha[1].slice(2).every(v=>v>0 && v<1));
+            assert(sample.alpha[2].slice(2).every(v=>v===1));
+            if(name==='trip-select') {
+                await page.getByRole('option',{name:'East Pier'}).click();
+                await page.locator('.trip-output').filter({hasText:'East Pier'}).waitFor();
+            } else await page.keyboard.press('Escape');
+            await panel.waitFor({state:'detached'});
+            await page.locator('.material-flight').waitFor({state:'detached'});
+        }
     } finally {await browser.close()}
 });

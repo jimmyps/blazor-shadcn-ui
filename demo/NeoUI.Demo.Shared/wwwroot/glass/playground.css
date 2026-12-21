@@ -180,3 +180,17 @@
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
     .material-popup [data-material-face=panel] { display:none!important; }
 }
+
+/* Animate one background behind stationary, immediately usable menu rows. */
+.material-sheet { position:absolute;inset:0;border-radius:inherit;pointer-events:none; }
+.material-flight,.material-sheet { transform-origin:top left; }
+.material-popup.material-popup { position:relative; }
+.material-popup.material-popup[data-opening] {
+    isolation:isolate;overflow:visible;
+    background:transparent!important;border-color:transparent;box-shadow:none!important;backdrop-filter:none;
+}
+.material-popup[data-opening] [data-material-face=panel] { display:block; }
+.material-popup[data-opening]:not([data-preset=Liquid]) .neo-glass-surface { display:none; }
+.material-popup[data-opening] .material-sheet .neo-glass-surface {
+    inset:-1px;border-radius:inherit!important;clip-path:none!important;
+}

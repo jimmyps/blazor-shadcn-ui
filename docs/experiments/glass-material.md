@@ -52,7 +52,9 @@ The shared `LabMaterialSwitcher` is used by the button, popup and Notes pages. A
 
 ### Popup playground
 
-`/experiments/glass/materials` uses NeoUI Select, DropdownMenu and Popover in browser interaction mode. The trigger, focus, dismissal, keyboard events and semantic DOM belong to the existing primitives. The shared transition waits for the positioned popup and interpolates a decorative, inaccessible shell between trigger and panel bounds. If interrupted it takes the current shell bounds as its new starting point. The real list stays mounted in its own portal. Closing never depends on a Blazor timer. Reduced motion and forced colors skip the flight. Classic uses the ordinary stationary surface.
+`/experiments/glass/materials` uses NeoUI Select, DropdownMenu and Popover in browser interaction mode. The trigger, focus, dismissal, keyboard events and semantic DOM belong to the existing primitives. Once the portal is positioned, the glass expands from the adjoining trigger edge. It opens upward if the menu is above the trigger. The background stays at full element opacity, preserving the configured tint. The list viewport or popover children fade in on the same 240 ms timeline with no delay. The rows and hit targets stay at their final positions so keyboard and pointer input work during the transition.
+
+Closing dismisses the real menu immediately. A pointer-transparent shell returns to the button over 160 ms. Interruptions cancel both animations together. Classic, reduced motion, reduced transparency, increased contrast and forced colors skip the animation.
 
 In **Liquid**, choose **Edge renderer** for the nav pill, three buttons and their open panels. Auto uses the browser’s SVG backdrop on supported Chromium browsers and tries WebGL 2 elsewhere. WebGL 2 and CSS only can also be selected explicitly. A static image can fall back to SVG artwork. Unregistered backgrounds keep CSS frost. Accessibility preferences override these choices. **Control renderer** and **Nav pill** show the actual paths independently.
 
@@ -60,7 +62,7 @@ In **Liquid**, choose **Edge renderer** for the nav pill, three buttons and thei
 
 The scene image uses `data-glass-backdrop="local"` because it moves with the three triggers. Keep these controls inside the image’s parent and use this marker only when their crop stays fixed during document scroll. Resizing a control, replacing the image or changing optics refreshes the crop. A floating nav outside that parent can still sample live text instead of the scene image.
 
-The menu panel gets a decorative layer only while open. The panel retains at least 76% tint and 4 px frost with no central zoom for readable rows. The moving shell uses CSS during the transition. Directional lighting is copied into the portal.
+The menu panel gets a decorative layer only while open. The panel retains at least 76% tint and 4 px frost with no central zoom for readable rows. Opening transforms a layer inside the stationary sampling rectangle. Only the closing shell uses a temporary CSS surface. Directional lighting is copied into the portal.
 
 To compare text, scroll the **About the lab** paragraph under the bar. Native SVG samples the browser backdrop. The WebGL adapter in `materials-scene.js` follows two regions independently, the sticky scene and the journal through About. It draws registered artwork, measured words and the journal field into bounded local canvases, each capped at 1.6 million pixels. Changing the crop reuses the current texture. Editing, resizing or changing palette can refresh it. Text rendering and textarea wrapping are approximate. The settings form, overlapping controls, selections and arbitrary HTML are outside the WebGL scene. No pixels leave the browser.
 
