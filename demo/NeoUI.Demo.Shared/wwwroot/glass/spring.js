@@ -81,7 +81,7 @@ function tick(time) {
       s.velocity = 0;
       moving.delete(s);
     }
-    s.paint(s.value);
+    s.paint(s.value, s.velocity);
     if (s.commit) commits.add(s.commit);
   }
   // Paint a multi-spring control once, using this frame’s final values.
@@ -102,7 +102,7 @@ export function createSpring(
 ) {
   const s = { value, target: value, velocity: 0, stiffness, damping, paint, commit };
   return {
-    paint: () => paint(s.value),
+    paint: () => paint(s.value, s.velocity),
     set(target, instant = false, velocity) {
       s.target = target;
       if (velocity !== undefined) s.velocity = velocity;
@@ -110,7 +110,7 @@ export function createSpring(
         s.value = target;
         s.velocity = 0;
         moving.delete(s);
-        paint(target);
+        paint(target, 0);
         commit?.();
         return;
       }

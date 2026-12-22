@@ -16,6 +16,16 @@
             <LucideIcon Name="@(Dark ? "sun" : "moon")" Size="17" /> @(Dark ? "Light" : "Dark")
         </button>
     </header>
+    <nav class="motion-studies" aria-label="Interaction studies">
+        <a href="/experiments/glass/interactions/" aria-current="@(Selection ? null : "page")">Buttons</a>
+        <a href="/experiments/glass/interactions/?demo=selection" aria-current="@(Selection ? "page" : null)">Selection</a>
+    </nav>
+    @if (Selection)
+    {
+        <SelectionPlayground StopId="@StopId" />
+    }
+    else
+    {
     <main>
         <div class="press-preview">
             <section class="lab-material-art press-scene" aria-label="Coastal itinerary" data-free-drag="@(FreeDrag && Liquid ? "true" : "false")" style="@Variables">
@@ -82,10 +92,14 @@
             </fieldset>
         </aside>
     </main>
+    }
 </div>
 
 @code {
     [CascadingParameter] public LabPreset Preset { get; set; }
+    [SupplyParameterFromQuery(Name = "demo")] private string? Study { get; set; }
+    [SupplyParameterFromQuery(Name = "stop")] private string? StopId { get; set; }
+    private bool Selection => Study == "selection";
     private bool Liquid => Preset == LabPreset.Liquid;
     private readonly string[] Stops = ["Cove Beach", "Harbor Point", "Pine Island"];
     private readonly bool[] Saved = new bool[3];

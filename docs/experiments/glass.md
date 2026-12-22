@@ -229,21 +229,19 @@ opacity floor. Its extra CSS edge highlights read `--glass-rim`; zero removes
 them as well as the shader/SVG rim. Selected-item fill and cast shadows retain
 their separate roles. Accessibility solid-surface preferences still take priority.
 
-The shared `selection.js` controller adapts Glisse's tab-bar slide/lift behavior:
-press lifts the capsule, horizontal drag follows the pointer, release activates
-the nearest native link, and changes spring into place. Vertical touch scrolling,
-modified clicks and keyboard activation retain native behavior. The lift grows
-27px horizontally and 20px vertically, following Glisse's tab-bar defaults. The
-copied analytic spring core in `spring.js` preserves its MIT notice. Motion and
-less-transparency preferences suppress lifting. Timers, pointer capture, spring
-frames and the nested optical handle are released at cleanup.
+The shared `selection.js` controller adapts Glisse's tab-bar slide and lift.
+Press lifts the capsule, horizontal drag previews the selection and release
+activates the nearest link or NeoUI radio button. The analytic spring in
+`spring.js` retains its MIT notice. Its velocity drives directional stretch.
+The original navigation uses 27 px horizontal and 20 px vertical growth.
+[Interactions → Selection](glass-material.md#selection-interactions) lets you
+tune a smaller pill and a List / Map switcher together.
 
-The moving selection samples the artwork through the shared lens renderer (or
-native SVG backdrop where available) and loses its green fill while raised.
-Labels remain native and above the selection: upstream's separate ink/label
-refraction pass is not included. There is no React or per-frame Blazor interop.
-Six Node renderer/spring/gesture tests pass; the expanded integration suite is recorded
-separately from live browser verification.
+The raised selection samples the backdrop and filters a visual copy of the
+labels. The original controls keep their focus and hit targets. Motion and
+transparency preferences suppress lifting. Cleanup releases pointer capture,
+timers, observers, spring frames and the nested optical handle. No React or
+per-frame Blazor interop is required.
 
 ### Compound content and selection ink (2026-12-03)
 

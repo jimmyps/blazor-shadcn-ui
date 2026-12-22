@@ -341,7 +341,12 @@ function render(state, geometry) {
     if(state.contentLens){releaseContent(state);removeOptics(state);}
     const source=artwork && (artwork.contained || !state.webglFailed) ? artwork : null;
     if(state.pictureLens && state.pictureLens.canvas.hidden!==!source)state.pictureLens.canvas.hidden=!source;
-    const w=Math.round(box.width),h=Math.round(box.height);
+    // The native filter lives inside the transformed face. Fit once in
+    // layout pixels and let CSS carry the map through lift and stretch.
+    // WebGL still needs the live screen crop to sample the correct pixels.
+    const localMap=state.selection && state.renderer && state.useNative;
+    const w=localMap ? surface.offsetWidth : Math.round(box.width);
+    const h=localMap ? surface.offsetHeight : Math.round(box.height);
     if (state.renderer) {
         state.radius=state.panel ? Math.min(19,w/2,h/2) : h/2;
         state.depth=2*Math.min(state.radius*.58,state.rimWidth)/Math.max(1,h);
@@ -499,7 +504,9 @@ export function mount(element, options={}) {
                     state.selectionSurface=document.createElement('span');state.selectionSurface.className='neo-glass-surface';
                     face.append(state.selectionSurface);face.style.setProperty('--glass-tint','0%');
                 }
-                const options={...settings,selection:true,inspector:false,enhanced:true,statusId:null,zoom:1+(settings.zoom-1)*amount,bend:settings.bend*amount};
+                const strength=settings.renderer && settings.useNative ? 1 : amount;
+                const options={...settings,selection:true,inspector:false,enhanced:true,statusId:null,
+                    zoom:1+(settings.zoom-1)*strength,bend:settings.bend*strength};
                 if(state.selectionHandle==null)state.selectionHandle=mount(face,options);
                 else update(state.selectionHandle,options);
             } else if(state.selectionHandle!=null)update(state.selectionHandle,{...settings,selection:true,inspector:false,enhanced:false,statusId:null});

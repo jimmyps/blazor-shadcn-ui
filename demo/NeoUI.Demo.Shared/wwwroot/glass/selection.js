@@ -1,98 +1,210 @@
 import { createSpring } from './spring.js';
 // Plain-browser adaptation of Glisse segments.tsx's slide/lift choreography.
 // MIT, Copyright (c) 2026 Kelvin Zhang. Full notice: ./GLISSE-LICENSE.txt.
-// Links still activate through their normal click and Blazor event handler.
+const itemSelector = 'a[href],button[role=radio]';
+export const selectionItems = bar => [...bar.querySelectorAll(itemSelector)];
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+// A link or a required NeoUI ToggleGroup owns the committed value. The
+// moving lens previews a gesture and only activates a destination on release.
 export function createSelection(bar, paintLens) {
-    const face=bar.querySelector('.neo-glass-active');
-    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-    const quiet=matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)');
-    let tabs=[],chosen=null,gesture=null,gone=false,releaseTimer=0,clickTimer=0,suppress=false,initial=true,key='',lastPaint='',x=0,width=0,lift=0,settings={};
-    let height=44, growX=27, growY=20, rim=0, color='';
-    const draw=()=>{
-        if(gone)return;
-        const amount=Math.max(0,Math.min(1,lift));
-        const enabled=settings.enhanced&&!quiet.matches&&!reduced.matches;
-        const raised=enabled?amount:0;
-        const paintKey=[x,width,raised,settings.enhanced,settings.bend,settings.depth,settings.dispersion,settings.zoom,settings.saturation,settings.lensBlur,color,rim,height,growX,growY].join(':');
-        if(paintKey===lastPaint)return;lastPaint=paintKey;
-        face.style.width=`${width}px`;
-        face.style.transform=`translateX(${x}px) scale(${1+growX/Math.max(width,1)*raised},${1+growY/height*raised})`;
-        face.style.setProperty('--selection-lift',String(raised));
-        face.style.setProperty('--glass-rim',`${rim*raised}%`);
-        bar.toggleAttribute('data-selection-lifted',raised>.01);
-        paintLens(face,raised,settings);
-    };
-    const slide=createSpring(0,1024,58.9,value=>{x=value;},draw);
-    const widen=createSpring(0,1024,58.9,value=>{width=value;},draw);
-    const rise=createSpring(0,676,47.8,value=>{lift=value;},draw);
-    const target=(tab,instant=false)=>{
-        if(!tab)return;
-        slide.set(tab.offsetLeft,instant||reduced.matches);widen.set(tab.offsetWidth,instant||reduced.matches);
-    };
-    const pulse=()=>{
-        clearTimeout(releaseTimer);
-        if(!settings.enhanced||quiet.matches||reduced.matches)return;
-        rise.set(1);releaseTimer=setTimeout(()=>rise.set(0),140);
-    };
-    const refresh=()=>{
-        const style=getComputedStyle(bar);
-        const number=(name,fallback)=>parseFloat(style.getPropertyValue(name))||fallback;
-        height=face.offsetHeight||44;
-        growX=number('--selection-grow-x',27);growY=number('--selection-grow-y',20);
-        rim=number('--glass-rim',0);color=style.color;
-        tabs=[...bar.querySelectorAll(':scope > a[href]')];
-        const active=tabs.find(tab=>tab.getAttribute('aria-current')==='location');
-        const next=active?[active.offsetLeft,active.offsetWidth,active.getAttribute('href')].join(':'):'';
-        if(next!==key){const changed=chosen&&chosen!==active;key=next;chosen=active;if(!gesture){target(active,initial);if(changed)pulse();}}
-        if(!settings.enhanced||quiet.matches||reduced.matches){rise.set(0,true);}
-        initial=false;draw();
-    };
-    const hit=event=>event.target.closest?.('a[href]');
-    const down=event=>{
-        const tab=hit(event);
-        if(!settings.enhanced||quiet.matches||reduced.matches||!tab||!bar.contains(tab)||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
-        clearTimeout(releaseTimer);gesture={id:event.pointerId,start:event.clientX,y:event.clientY,anchor:tab.offsetLeft,moved:false,scale:bar.getBoundingClientRect().width/bar.offsetWidth};
-        target(tab);rise.set(1);
-    };
-    const move=event=>{
-        if(event.pointerId!==gesture?.id)return;
-        // Leave vertical touch scrolling to the browser until a horizontal drag wins.
-        if(!gesture.moved&&Math.abs(event.clientY-gesture.y)>Math.abs(event.clientX-gesture.start)+6){cancel();return;}
-        if(Math.abs(event.clientX-gesture.start)>6&&!gesture.moved){gesture.moved=true;bar.setPointerCapture(event.pointerId);}
-        if(!gesture.moved)return;
-        const point=Math.max(tabs[0].offsetLeft,Math.min(tabs.at(-1).offsetLeft,gesture.anchor+(event.clientX-gesture.start)/gesture.scale));
-        slide.tune(2500,94);slide.set(point);
-        const nearest=tabs.reduce((a,b)=>Math.abs(b.offsetLeft-point)<Math.abs(a.offsetLeft-point)?b:a);
-        widen.set(nearest.offsetWidth);
-    };
-    const release=()=>{const old=gesture;gesture=null;if(old&&bar.hasPointerCapture(old.id))bar.releasePointerCapture(old.id);slide.tune(1024,58.9);return old;};
-    const cancel=event=>{if(event&&gesture&&event.pointerId!==gesture.id)return;release();target(chosen);rise.set(0);};
-    const up=event=>{
-        if(event.pointerId!==gesture?.id)return;
-        const old=release();
-        if(old.moved){
-            const point=Math.max(tabs[0].offsetLeft,Math.min(tabs.at(-1).offsetLeft,old.anchor+(event.clientX-old.start)/old.scale));
-            const tab=tabs.reduce((a,b)=>Math.abs(b.offsetLeft-point)<Math.abs(a.offsetLeft-point)?b:a);
-            suppress=true;clearTimeout(clickTimer);clickTimer=setTimeout(()=>suppress=false,80);
-            target(tab);tab.click();
+    const face = bar.querySelector('.neo-glass-active');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const quiet = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)');
+    const events = new AbortController();
+    const options = { signal: events.signal };
+    let slots = [], chosen, gesture, pending, releaseTimer, suppressClick = false, gone = false;
+    let center = 0, width = 0, velocity = 0, lift = 0, height = 44, lastPaint = '';
+    let settings = {}, growX, growY, rim, color, extra, sensitivity, edge, speed, damping, slow;
+    const animated = () => settings.enhanced && !quiet.matches && !reduced.matches;
+    function draw() {
+        if (gone || !width) return;
+        const raised = animated() ? clamp(lift, 0, 1) : 0;
+        // Use actual spring velocity in CSS px/s, including keyboard slides.
+        // Ease into a bounded extension and leave more glass on the trailing
+        // side. Reversal crosses zero continuously. Slow replay keeps the shape.
+        const rate = velocity * slow * sensitivity;
+        const stretch = extra * raised * Math.abs(rate) / (Math.abs(rate) + 600);
+        const shift = center - width / 2 - Math.sign(rate) * stretch * .24;
+        const scaleX = 1 + (growX * raised + stretch) / width;
+        const scaleY = (1 + growY * raised / height) / (1 + .28 * stretch / width);
+        const key = [shift,width,scaleX,scaleY,raised,settings.enhanced,settings.bend,settings.depth,
+            settings.dispersion,settings.zoom,settings.saturation,settings.lensBlur,color,rim].join(':');
+        if (key === lastPaint) return;
+        lastPaint = key;
+        face.style.width = width + 'px';
+        face.style.transform = `translateX(${shift}px) scale(${scaleX},${scaleY})`;
+        face.style.setProperty('--selection-lift', String(raised));
+        face.style.setProperty('--glass-rim', rim * raised + '%');
+        bar.toggleAttribute('data-selection-lifted', raised > .01);
+        paintLens(face, raised, settings);
+    }
+    const slide = createSpring(0,1024,58.9,(value,v)=>{ center=value; velocity=v; },draw);
+    const widen = createSpring(0,1024,58.9,value=>{ width=value; },draw);
+    const rise = createSpring(0,676,47.8,value=>{ lift=value; },draw);
+
+    function tune(dragging = false) {
+        const factor = speed / slow;
+        for (const spring of [slide, widen]) {
+            spring.tune((dragging ? 2500 : 1024) * factor ** 2, (dragging ? 94 : 58.9) * factor * damping);
         }
+        rise.tune(676 / slow ** 2, 47.8 / slow);
+    }
+    function target(slot, instant = false) {
+        if (!slot) return;
+        slide.set(slot.center, instant);
+        widen.set(slot.width, instant);
+    }
+    function pulse() {
+        clearTimeout(releaseTimer);
+        rise.set(1);
+        releaseTimer = setTimeout(()=>rise.set(0), 140 * slow);
+    }
+    function refresh() {
+        if (gone) return;
+        const style = getComputedStyle(bar);
+        const read = (name, fallback) => {
+            const value = parseFloat(style.getPropertyValue(name));
+            return Number.isFinite(value) ? value : fallback;
+        };
+        height = face.offsetHeight || 44;
+        growX = read('--selection-grow-x',27);
+        growY = read('--selection-grow-y',20);
+        extra = read('--selection-stretch',34);
+        sensitivity = read('--selection-sensitivity',100) / 100;
+        edge = read('--selection-edge',14);
+        speed = read('--selection-speed',100) / 100;
+        damping = read('--selection-damping',100) / 100;
+        slow = read('--selection-slow',1);
+        rim = read('--glass-rim',0);
+        color = style.color;
+        tune(gesture?.moved);
+        // Measure only on layout or state changes. Centers handle unequal
+        // labels and the nested ToggleGroup without relying on offsetParent.
+        const box = bar.getBoundingClientRect();
+        if (!box.width) return;
+        const scale = box.width / bar.offsetWidth;
+        slots = selectionItems(bar).filter(el=>!el.matches(':disabled,[aria-disabled=true]')).map(el=>{
+            const r = el.getBoundingClientRect();
+            return { el, center:(r.left + r.width/2 - box.left)/scale, width:r.width/scale };
+        }).sort((a,b)=>a.center-b.center);
+        const next = slots.find(s=>s.el.matches('[aria-current=location],[aria-checked=true]'));
+        if (!next) return;
+        const previous = chosen;
+        chosen = next;
+        if (!animated()) {
+            release();
+            clearTimeout(releaseTimer);
+            rise.set(0,true);
+            target(chosen,true);
+        } else if (!gesture && (!previous || previous.el!==next.el ||
+            previous.center!==next.center || previous.width!==next.width)) {
+            target(chosen,!previous);
+            if (previous && previous.el!==next.el && pending!==next.el) pulse();
+        }
+        if (pending===next.el) pending=null;
+        draw();
+    }
+    function down(event) {
+        if (event.isPrimary) suppressClick = false;
+        if (!animated() || gesture || !event.isPrimary || event.button!==0 ||
+            event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const tab = event.target.closest(itemSelector);
+        const slot = slots.find(s=>s.el===tab);
+        if (!slot) return;
+        pending = null;
+        clearTimeout(releaseTimer);
+        gesture = {id:event.pointerId, start:event.clientX, y:event.clientY, anchor:slot.center,
+            moved:false, scale:bar.getBoundingClientRect().width/bar.offsetWidth};
+        window.addEventListener('pointermove',move,options);
+        target(slot);
+        rise.set(1);
+    }
+    function position(event) {
+        const x = gesture.anchor + (event.clientX - gesture.start)/gesture.scale;
+        const end = clamp(x,slots[0].center,slots.at(-1).center);
+        const delta = x - end;
+        // Asymptotic resistance affects paint only, never the hit test.
+        const point = edge > 0 ? end + delta * edge / (Math.abs(delta) + 2 * edge) : end;
+        const slot = slots.reduce((a,b)=>Math.abs(b.center-end)<Math.abs(a.center-end) ? b : a);
+        return {point,slot};
+    }
+    function move(event) {
+        if (event.pointerId!==gesture?.id) return;
+        if (!gesture.moved) {
+            const dx = Math.abs(event.clientX - gesture.start);
+            const dy = Math.abs(event.clientY - gesture.y);
+            if (dy>6 && dy>dx) { cancel(); return; }
+            if (dx<=6) return;
+            gesture.moved = true;
+            bar.setPointerCapture(event.pointerId);
+            tune(true);
+        }
+        const {point,slot} = position(event);
+        slide.set(point);
+        widen.set(slot.width);
+    }
+    function release() {
+        if (!gesture) return;
+        const {id} = gesture;
+        gesture = null;
+        window.removeEventListener('pointermove',move);
+        if (bar.hasPointerCapture(id)) bar.releasePointerCapture(id);
+        tune();
+    }
+    function cancel() {
+        if (!gesture) return;
+        release();
+        target(chosen);
         rise.set(0);
-    };
-    const click=event=>{if(suppress&&event.isTrusted){event.preventDefault();event.stopImmediatePropagation();suppress=false;}};
-    const lost=event=>{if(event.target===bar&&gesture)cancel();};
-    const dragstart=event=>{if(settings.enhanced)event.preventDefault();};
-    const change=()=>{if(reduced.matches||quiet.matches)cancel();refresh();};
-    for(const [name,handler]of [['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',cancel],['lostpointercapture',lost]])bar.addEventListener(name,handler);
-    bar.addEventListener('click',click,true);bar.addEventListener('dragstart',dragstart);reduced.addEventListener('change',change);quiet.addEventListener('change',change);
+    }
+    function up(event) {
+        if (event.pointerId!==gesture?.id) return;
+        const destination = gesture.moved ? position(event).slot : null;
+        release();
+        if (destination) {
+            suppressClick = true;
+            pending = destination.el;
+            target(destination);
+            if (destination.el.matches('button')) destination.el.focus({preventScroll:true});
+            destination.el.click();
+        } else target(chosen);
+        rise.set(0);
+    }
+    function click(event) {
+        // Consume only the browser click that follows a captured drag.
+        // A new pointerdown resets the guard. Keyboard clicks have detail 0.
+        if (suppressClick && event.isTrusted && event.detail>0) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            suppressClick = false;
+        }
+    }
+    bar.addEventListener('pointerdown',down,options);
+    window.addEventListener('pointerup',up,{...options,capture:true});
+    window.addEventListener('pointercancel',e=>{if(e.pointerId===gesture?.id) cancel();},options);
+    bar.addEventListener('lostpointercapture',e=>{if(e.target===bar && e.pointerId===gesture?.id) cancel();},options);
+    window.addEventListener('blur',cancel,options);
+    bar.addEventListener('click',click,{...options,capture:true});
+    bar.addEventListener('dragstart',e=>{if(animated()) e.preventDefault();},options);
+    reduced.addEventListener('change',refresh,options);
+    quiet.addEventListener('change',refresh,options);
+    const observer = new MutationObserver(refresh);
+    observer.observe(bar,{subtree:true,attributes:true,attributeFilter:['aria-checked','aria-current','disabled','aria-disabled']});
     bar.dataset.selectionReady='true';
     return {
-        update(options){settings=options;refresh();},
+        update(next){settings=next;refresh();},
         destroy(){
-            if(gone)return;gone=true;release();clearTimeout(releaseTimer);clearTimeout(clickTimer);slide.stop();widen.stop();rise.stop();
-            for(const [name,handler]of [['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',cancel],['lostpointercapture',lost]])bar.removeEventListener(name,handler);
-            bar.removeEventListener('click',click,true);bar.removeEventListener('dragstart',dragstart);reduced.removeEventListener('change',change);quiet.removeEventListener('change',change);
-            for(const prop of ['width','transform','--selection-lift','--glass-rim','--glass-tint'])face.style.removeProperty(prop);
-            delete bar.dataset.selectionReady;delete bar.dataset.selectionLifted;
+            if (gone) return;
+            gone=true;
+            events.abort();
+            observer.disconnect();
+            release();
+            clearTimeout(releaseTimer);
+            slide.stop();widen.stop();rise.stop();
+            for (const prop of ['width','transform','--selection-lift','--glass-rim','--glass-tint']) face.style.removeProperty(prop);
+            delete bar.dataset.selectionReady;
+            delete bar.dataset.selectionLifted;
         }
     };
 }

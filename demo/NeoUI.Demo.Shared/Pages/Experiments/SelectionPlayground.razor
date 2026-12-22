@@ -1,0 +1,167 @@
+@implements IAsyncDisposable
+@using NeoUI.Demo.Shared.Common.Glass
+@inject IJSRuntime JS
+
+<main class="selection-study">
+    <div class="press-preview">
+        <section class="selection-scene" aria-label="Coastal trail" style="@Variables">
+            <img data-glass-backdrop="local" src="_content/NeoUI.Demo.Shared/glass/landscape.svg" alt="" />
+            <div class="press-title" aria-live="polite">
+                <span>COASTAL TRAIL &nbsp; / &nbsp; 0@(Index + 1) OF 03</span>
+                <h1>@Stops[Index].Name</h1>
+            </div>
+            <div class="neo-glass-pill view-switch" @ref="Segments" role="radiogroup" aria-label="Itinerary view">
+                <span class="neo-glass-surface" aria-hidden="true"></span>
+                <span class="neo-glass-active" aria-hidden="true"></span>
+                <ToggleGroup Class="view-options" InteractionMode="InteractionMode.Browser" Type="ToggleGroupType.Single" Required @bind-Value="View">
+                    <ToggleGroupItem Value="list">
+                        <span class="neo-glass-icon"><LucideIcon Name="list" Size="17" /></span><span class="neo-glass-label">List</span>
+                    </ToggleGroupItem>
+                    <ToggleGroupItem Value="map">
+                        <span class="neo-glass-icon"><LucideIcon Name="map" Size="17" /></span><span class="neo-glass-label">Map</span>
+                    </ToggleGroupItem>
+                </ToggleGroup>
+            </div>
+            <div class="trip-route" data-view="@View">
+                @if (View == "list")
+                {
+                    <ol aria-label="Trail stops">
+                        @foreach (var stop in Stops)
+                        {
+                            <li data-current="@(stop.Id == Current ? "true" : "false")">
+                                <LucideIcon Name="@stop.Icon" Size="16" />
+                                @stop.Name <span>@stop.Distance</span>
+                            </li>
+                        }
+                    </ol>
+                }
+                else
+                {
+                    <svg viewBox="0 0 320 124" role="img" aria-label="@($"Trail map from Cove Beach via Harbor Point to Pine Island. Current stop {Stops[Index].Name}.")">
+                        <path fill="#c6ded6" d="M0 0H320V38Q279 21 239 57T155 89Q104 67 87 98T0 113Z" />
+                        <path fill="#a4c7b6" d="M0 0H263C199 15 202 64 153 53S85 74 55 80L0 64Z" />
+                        <path fill="none" stroke="#fcf8e8" stroke-width="3" d="M0 83Q33 99 71 79T130 66T222 38T320 16" />
+                        <path fill="none" stroke="#225849" stroke-width="3" stroke-dasharray="5 3" d="M42 86C80 96 109 42 153 73S234 17 276 44" />
+                        <g fill="#17352e" font-size="12" font-weight="600">
+                            <text x="16" y="65">Beach</text><text x="131" y="51">Harbor</text><text x="248" y="24">Island</text>
+                        </g>
+                        @foreach (var stop in Stops)
+                        {
+                            <circle cx="@stop.X" cy="@stop.Y" r="@(Current == stop.Id ? 9 : 5)" fill="@(Current == stop.Id ? "#ea5825" : "#21584a")" stroke="white" stroke-width="3" />
+                        }
+                    </svg>
+                }
+            </div>
+            <nav class="neo-glass-pill stop-nav" @ref="Pill" aria-label="Trail stops">
+                <span class="neo-glass-surface" aria-hidden="true"></span>
+                <span class="neo-glass-active" aria-hidden="true"></span>
+                @foreach (var stop in Stops)
+                {
+                    <a href="@($"/experiments/glass/interactions/?demo=selection&stop={stop.Id}")" aria-current="@(Current == stop.Id ? "location" : null)">
+                        <span class="neo-glass-icon"><LucideIcon Name="@stop.Icon" Size="18" /></span><span class="neo-glass-label">@stop.Label</span>
+                    </a>
+                }
+            </nav>
+        </section>
+        <div class="press-tools">
+            <label><input type="checkbox" @bind="Slow" disabled="@(!Liquid)" /> Slow motion · ¼×</label>
+            <output>@Stops[Index].Distance along the trail</output>
+        </div>
+        <p class="press-reduced">Reduced motion is on. Selection changes without lift or stretch.</p>
+    </div>
+    <aside class="lab-adjust" aria-label="Selection settings">
+        <div class="lab-row">
+            <h2>Selection</h2>
+            <button aria-label="Reset selection motion" title="Reset motion" @onclick="Reset"><LucideIcon Name="rotate-ccw" Size="17" /></button>
+        </div>
+        <p>@(Liquid ? "Drag either selection slowly, then flick it across. Pull past the ends to feel resistance." : "Choose Liquid to tune the movement of both selections.")</p>
+        <fieldset disabled="@(!Liquid)">
+            <h3>Lift</h3>
+            @Range("Width", GrowthX, 0, 38, "px", v => GrowthX = v)
+            @Range("Height", GrowthY, 0, 26, "px", v => GrowthY = v)
+            <div class="press-group">
+                <h3>Velocity stretch</h3>
+                <label>Enabled <input type="checkbox" aria-label="Velocity stretch" @bind="Stretch" /></label>
+            </div>
+            <fieldset disabled="@(!Stretch)">
+                @Range("Max stretch", Extra, 0, 60, "px", v => Extra = v)
+                @Range("Sensitivity", Sensitivity, 10, 200, "%", v => Sensitivity = v)
+            </fieldset>
+            <h3>Travel</h3>
+            @Range("Speed", Speed, 50, 175, "%", v => Speed = v)
+            @Range("Damping", Damping, 60, 150, "%", v => Damping = v)
+            @Range("Edge travel", Edge, 0, 32, "px", v => Edge = v)
+            <p>Lift adds to the resting size. Edge travel limits how far you can pull beyond the first or last item.</p>
+        </fieldset>
+    </aside>
+</main>
+
+@code {
+    [Parameter] public string? StopId { get; set; }
+    [CascadingParameter] public LabPreset Preset { get; set; }
+    private bool Liquid => Preset == LabPreset.Liquid;
+    private readonly (string Id, string Label, string Name, string Icon, string Distance, int X, int Y)[] Stops = [
+        ("beach", "Beach", "Cove Beach", "waves", "0 km", 42, 86),
+        ("harbor", "Harbor", "Harbor Point", "anchor", "2.4 km", 153, 73),
+        ("island", "Island", "Pine Island", "trees", "5.1 km", 276, 44)
+    ];
+    private int Index => Math.Max(0, Array.FindIndex(Stops, stop => stop.Id == StopId));
+    private string Current => Stops[Index].Id;
+    private string? View = "list";
+    private int GrowthX = 20, GrowthY = 14, Speed = 100, Damping = 100, Extra = 34, Sensitivity = 100, Edge = 14;
+    private bool Stretch = true, Slow;
+    private string Variables => $"--selection-grow-x:{GrowthX}px;--selection-grow-y:{GrowthY}px;--selection-speed:{Speed};--selection-damping:{Damping};"
+        + $"--selection-stretch:{(Stretch ? Extra : 0)};--selection-sensitivity:{Sensitivity};--selection-edge:{Edge};--selection-slow:{(Slow ? 4 : 1)};";
+    private void Reset()
+    {
+        (GrowthX, GrowthY, Speed, Damping, Extra, Sensitivity, Edge) = (20, 14, 100, 100, 34, 100, 14);
+        Stretch = true;
+        Slow = false;
+    }
+    private RenderFragment Range(string name, int value, int min, int max, string unit, Action<int> change) =>
+        @<label class="lab-range">
+            <span>@name</span>
+            <input type="range" aria-label="@name" min="@min" max="@max" value="@value" @oninput="e => change(Convert.ToInt32(e.Value))" />
+            <output>@value@unit</output>
+        </label>;
+
+    private ElementReference Pill, Segments;
+    private IJSObjectReference? Module;
+    private readonly List<int> Handles = [];
+    private bool Disposed;
+    private Task Pending = Task.CompletedTask;
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => Pending = PaintAsync(Pending);
+    private async Task PaintAsync(Task previous)
+    {
+        await previous;
+        if (Disposed) return;
+        try
+        {
+            Module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/glass/glass.js");
+            var settings = new { enhanced = Liquid, renderer = "auto", quality = "standard", rimWidth = 11, zoom = 1.1, bend = 1.3 };
+            ElementReference[] bars = [Pill, Segments];
+            for (var i = 0; i < bars.Length && !Disposed; i++)
+            {
+                if (i >= Handles.Count) Handles.Add(await Module.InvokeAsync<int>("mount", bars[i], settings));
+                else await Module.InvokeVoidAsync("update", Handles[i], settings);
+            }
+        }
+        catch (JSException) { /* Keep native navigation and the bound ToggleGroup available. */ }
+        catch (TaskCanceledException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Disposed = true;
+        await Pending;
+        if (Module is null) return;
+        try
+        {
+            foreach (var handle in Handles) await Module.InvokeVoidAsync("cleanup", handle);
+            await Module.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+        catch (TaskCanceledException) { }
+    }
+}

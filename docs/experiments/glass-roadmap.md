@@ -6,7 +6,7 @@ The [Materials](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/gla
 
 **Renderer status.** P0 and P1 are implemented in the demo. P2 has partial coverage for nested overlays. Notes uses the shared transition for the toolbar menu and both submenus. Chromium checks exercise left and right placement, interruption, keyboard focus, touch and reduced motion. WebKit covers the shared paper texture. The optional edge contrast experiment still needs a device cost comparison. The measured P0 figures below predate both changes.
 
-**Order of work.** Qualify scrolling, menu motion and power on physical devices first. In parallel, finish the shared material contract and prove reuse with List / Map. The experimental release decision follows those three milestones. The Notes experiment brings part of wave 7 forward for validation. The first rollout wave remains common actions and navigation.
+**Order of work.** Qualify scrolling, menu motion and power on physical devices first. In parallel, finish the shared material contract and validate List / Map on devices. The experimental release decision follows those three milestones. The Notes experiment brings part of wave 7 forward for validation. The first rollout wave remains common actions and navigation.
 
 ## Interaction priorities
 
@@ -15,12 +15,14 @@ These milestones track input and motion separately from the renderer work below.
 | Priority | Scope | Review criterion |
 | --- | --- | --- |
 | P0 · Implemented | Button and circular icon press, contact lighting, directional stretch, release and a tuning playground | Compare Touch and Mouse at full and quarter speed. A rapid tap activates once. Dragging stretches the glass, text and icons together while the native hit target and focus ring stay fixed. Cancel, remount, keyboard and reduced motion work. |
-| P1 · Next | Navigation pill and List / Map segmented control | Lift into a lens and stretch with movement speed. Let the leading edge follow the finger and the trailing edge catch up. Resist overscroll at either end. Commit selection once and keep vertical scrolling available. |
-| P2 | Select, Dropdown, Popover and Notes | Hand off the press pose to the existing popup morph. Avoid a second bounce or a flash at the trigger. Keep the existing synchronized text motion and keyboard focus through interruption and nested menus. |
+| P1 · Implemented | [Navigation pill and List / Map segmented control](glass-material.md#selection-interactions) | Lift into a lens and stretch with movement speed. Let the leading edge follow the finger and the trailing edge catch up. Resist overscroll at either end. Commit selection once and keep vertical scrolling available. |
+| P2 · Next | Select, Dropdown, Popover and Notes | Hand off the press pose to the existing popup morph. Avoid a second bounce or a flash at the trigger. Keep the existing synchronized text motion and keyboard focus through interruption and nested menus. |
 | P3 | Switch, Slider and Toggle | A switch thumb stretches and snaps. A slider lens exposes the value beneath the finger. A toggle keeps its selected state distinct from temporary contact feedback. |
 | P4 | Device and accessibility qualification | Compare the previous and new behavior on physical Safari and Chromium devices, including 60 and 120 Hz displays. Check latency, scroll cancellation, energy, idle work, keyboard and screen readers before selecting defaults. |
 
-For each phase, record the renderer and backdrop, compare identical gestures on the previous build and check idle callbacks, map identity and texture uploads. Follow [Apple’s interaction principles](https://developer.apple.com/videos/play/wwdc2025/219/) and compare with [Glisse](https://github.com/0kzh/glisse/blob/main/src/internal/press.ts). Velocity-dependent selection stretch is a proposed NeoUI experiment.
+For each phase, record the renderer and backdrop, compare identical gestures on the previous build and check idle callbacks, map identity and texture uploads. Follow [Apple’s interaction principles](https://developer.apple.com/videos/play/wwdc2025/219/) and compare with [Glisse](https://github.com/0kzh/glisse/blob/main/src/internal/press.ts). Velocity-dependent selection stretch is a NeoUI experiment. The [Selection playground](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/glass/interactions/?demo=selection) exposes lift, maximum extension, sensitivity, travel speed, damping, edge resistance and quarter-speed playback.
+
+The P1 browser test compares a small movement and a flick, checks the settled size with lift and stretch disabled, and verifies that the native filter identity or WebGL texture upload count stays unchanged while dragging. It also checks keyboard selection, release, remount and reduced motion. Chromium adds touch cancellation and vertical scrolling. Physical iPhone and high-refresh comparisons remain open.
 
 ### P0 button comparison (before foreground stretch)
 
@@ -89,7 +91,7 @@ The proposed integration puts the material default in ThemeService and cascades 
 
 ## 3. Prove reuse with a segmented view switcher
 
-Build one second control in the demo using NeoUI’s single-select ToggleGroup. A **List / Map** switcher is a good test because its buttons change a view and expose a bound value, while the navigation pill uses links. Reuse the lifted selection and material. Compare its movement with the upstream segmented control. [NeoUI ToggleGroup](../../src/NeoUI.Blazor/Components/ToggleGroup/ToggleGroup.razor) · [Glisse segmented control](https://github.com/0kzh/glisse/blob/main/src/segmented-control.tsx)
+The **List / Map** switcher in Interactions uses NeoUI’s single-select ToggleGroup and a bound view. It shares the lifted selection and renderer with the navigation links. Compare its movement on devices with the upstream segmented control. [NeoUI ToggleGroup](../../src/NeoUI.Blazor/Components/ToggleGroup/ToggleGroup.razor) · [Glisse segmented control](https://github.com/0kzh/glisse/blob/main/src/segmented-control.tsx)
 
 **Done when** pointer, keyboard and programmatic value changes agree with the displayed selection, disabled choices stay disabled, and the switcher uses the same renderer and cleanup as the pill. Repeat the device scroll check with both controls mounted.
 

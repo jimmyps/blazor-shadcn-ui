@@ -110,6 +110,28 @@ Interaction references include [Apple’s interactive Liquid Glass](https://deve
 
 The button demo starts at Classic on a fresh load. The existing Glass Lab optics comparison has its own controls. The API on `ThemeService`, the packaged switcher, local scope and persistence described above are proposals for the library integration. [Roadmap](glass-roadmap.md)
 
+### Selection interactions
+
+Open [Interactions → Selection](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/glass/interactions/?demo=selection) and select Liquid. Drag Beach to Island slowly, flick back, then hold at either end. Try the same gesture on List / Map. The pill changes the stop in the URL. The required NeoUI ToggleGroup changes the bound itinerary view. Both keep their native focus and keyboard behavior. Use Tab and Enter on the links and the arrow keys in the switcher.
+
+| Setting | Playground start | What to compare |
+| --- | ---: | --- |
+| Lift width / height | 20 / 14 px | Extra size while held still |
+| Velocity stretch | On | Turn off for lift alone |
+| Max stretch | 34 px | Upper bound on extra width from travel |
+| Sensitivity | 100% | At this setting a fully lifted lens reaches half its maximum stretch at 600 CSS px/s |
+| Speed / damping | 100 / 100% | Travel time and rebound |
+| Edge travel | 14 px | Limit on the target displacement beyond the outer item centers |
+| Slow motion | Off | Quarter-speed spring playback with velocity compensation |
+
+The preview scopes these overrides to both controls. Reset leaves the current stop and view alone. Values are provisional. The existing navigation outside this preview keeps its own lift dimensions.
+
+The shared browser controller reads the slide spring’s signed velocity once per frame. The extra width grows continuously with speed, with 74% of the extension trailing the direction of motion. The lens compresses slightly along the other axis. Pausing removes stretch while preserving lift. The native SVG path scales the fitted map with the face, while WebGL follows the moving sample area. All spring frames run in the browser.
+
+Horizontal movement past 6 CSS px captures the pointer. Only release activates the nearest available item. Vertical scrolling, cancellation and loss of capture return the preview to the committed value. Changes to the actual aria-current or aria-checked attributes also move the selection. Reduced motion, reduced transparency and increased contrast suppress lift and stretch. The links and radio buttons remain operable.
+
+Run `node --test tests/browser/materials-selection.spec.mjs` with `NEOUI_DEMO_URL` set to the running host. Repeat with `NEOUI_WEBKIT=1` for WebKit. The additional touch sequence uses Chromium’s DevTools protocol.
+
 ### Button interactions
 
 Open **Interactions** from Materials or load `/experiments/glass/interactions/` directly. Choose Liquid, then hold **Save stop** or a round arrow and drag. Each stop retains its own saved state for the lifetime of the page. Reset restores interaction settings without changing the itinerary. Select Touch to simulate a finger with a mouse, or Mouse for a quieter response. The preview starts on Touch. Elsewhere the controller chooses the profile from the input, with pen using Touch and keyboard using Mouse.

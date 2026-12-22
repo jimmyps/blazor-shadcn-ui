@@ -1,3 +1,4 @@
+import {selectionItems} from './selection.js';
 import {createLens,releaseUnusedLensCaches} from './upstream/lens.js';
 // Browser-only adapter around Glisse's SVG DOM-content engine. No raster DOM
 // screenshot: the browser paints text, SVG icons and CSS layers into the filter.
@@ -37,7 +38,7 @@ export function createLabelRefraction(bar,glass) {
     const optical=createContentRefraction(glass,overlay,{ink:true});
     let layout='',gone=false;
     const sync=()=>{
-        const tabs=[...bar.querySelectorAll(':scope > a[href]')],box=bar.getBoundingClientRect();
+        const tabs=selectionItems(bar),box=bar.getBoundingClientRect();
         const scale=box.width/(parseFloat(getComputedStyle(bar).width)||bar.offsetWidth)||1;
         const records=tabs.map(tab=>{const style=getComputedStyle(tab),r=tab.getBoundingClientRect(),geometry=[(r.left-box.left)/scale,(r.top-box.top)/scale,r.width/scale,r.height/scale].map(n=>Number(n.toFixed(3)));return {tab,style,geometry,key:[...geometry,tab.innerHTML,style.font,style.color,style.gap,style.padding].join('|')};});
         const key=records.map(r=>r.key).join(';');if(layout===key)return;layout=key;overlay.replaceChildren();

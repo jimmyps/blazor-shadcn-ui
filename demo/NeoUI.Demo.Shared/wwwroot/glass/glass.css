@@ -162,12 +162,12 @@
 
 /* Lifted selection: the same silhouette at rest; glass only while travelling.
    Growth matches Glisse's tab-bar defaults (27px across, 20px tall). */
-.neo-glass-pill[data-selection-ready] { --selection-grow-x:27px;--selection-grow-y:20px;touch-action:pan-y; }
+.neo-glass-pill[data-selection-ready] { touch-action:pan-y pinch-zoom; }
 .neo-glass-pill[data-selection-ready] .neo-glass-active { transition:none;transform-origin:center;overflow:visible; }
 .neo-glass-pill[data-selection-ready] .neo-glass-active {
  background:color-mix(in srgb,var(--selected) calc(100% - var(--selection-lift,0) * 100%),transparent);
 }
-.neo-glass-active > .neo-glass-surface { visibility:hidden; }
+.neo-glass-active > .neo-glass-surface { visibility:hidden;opacity:var(--selection-lift,0); }
 .neo-glass-pill[data-selection-lifted] .neo-glass-active { border-color:transparent;box-shadow:var(--neo-cast-shadow,0 5px 14px #092b3529); }
 .neo-glass-pill[data-selection-lifted] .neo-glass-active > .neo-glass-surface { visibility:visible; }
 .neo-glass-pill[data-selection-lifted] a { user-select:none;-webkit-user-select:none; }
@@ -180,8 +180,8 @@
    targets, accessible names and unfiltered focus outlines. */
 .neo-glass-label-overlay { position:absolute;inset:-16px;pointer-events:none;z-index:4;overflow:visible; }
 .neo-glass-label-copy { position:absolute;display:flex;align-items:center;justify-content:center;border-radius:99px;white-space:nowrap;pointer-events:none; }
-.neo-glass-pill[data-label-lensing] > a > :is(.neo-glass-icon,.neo-glass-label) { opacity:0; }
-.neo-glass-pill[data-label-lensing] > a { z-index:3; }
+.neo-glass-pill[data-label-lensing] :is(a, button[role=radio]) > :is(.neo-glass-icon,.neo-glass-label) { opacity:0; }
+.neo-glass-pill[data-label-lensing] :is(a, button[role=radio]) { z-index:3; }
 .compound-study { padding-top:52px;padding-bottom:30px; }
 .compound-study h2 { max-width:650px; }
 .compound-explanation { max-width:600px;font-size:14px;line-height:1.7;color:var(--muted); }

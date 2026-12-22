@@ -70,3 +70,70 @@
     .press-scene .lab-material-button:is([data-material=Glass],[data-material=Frost]) { color:CanvasText;background:Canvas; }
 }
 @media(max-width:370px) { .press-tools output { display:none; } }
+
+/* Keep the two studies directly linkable and share the material switcher. */
+.motion-studies { max-width:1440px;margin:0 auto 18px;display:flex;gap:24px;border-bottom:1px solid var(--line); }
+.motion-studies a { font-size:15px;color:var(--muted);font-weight:580;padding:0 2px 12px;text-decoration:none;border-bottom:2px solid transparent; }
+.motion-studies a[aria-current] { color:var(--ink);border-color:var(--accent); }
+.selection-scene {
+    position:relative;isolation:isolate;overflow:hidden;border-radius:28px;
+    height:clamp(500px,68vh,750px);display:flex;flex-direction:column;align-items:center;
+    justify-content:space-evenly;gap:16px;padding:24px 12px;
+}
+.selection-scene > img { position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1; }
+[data-palette=dark] .selection-scene > img { filter:brightness(.48) saturate(1.3); }
+.selection-scene .press-title h1 { font-size:clamp(41px,4.6vw,72px);margin:5px 0; }
+.selection-scene .neo-glass-pill {
+    --glass-tint:66%;--glass-rim:72%;--selected:color-mix(in srgb,var(--paper) 92%,transparent);
+    --glass-frost-blur:10px;user-select:none;-webkit-user-select:none;
+}
+.selection-scene .neo-glass-optics [data-rim] { display:none; }
+.selection-scene .view-switch { padding:5px; }
+.selection-scene .view-options { display:flex;gap:0; }
+.selection-scene .view-options button {
+    display:flex;position:relative;align-items:center;justify-content:center;gap:7px;
+    width:94px;height:44px;padding:0 10px;color:inherit;background:transparent;
+    font-size:14px;font-weight:600;border-radius:99px;transition:none;
+}
+.selection-scene .view-switch .neo-glass-active { top:5px;bottom:5px; }
+.selection-scene .neo-glass-active { box-shadow:0 2px 6px #102e3226; }
+.selection-scene .stop-nav a { min-width:105px;padding:0 14px;font-size:14px; }
+.selection-scene .neo-glass-pill :is(a,button):focus-visible { border-radius:99px;outline-offset:1px; }
+.selection-scene .neo-glass-pill:not([data-glass-ready]) [aria-checked=true] { background:var(--selected); }
+.selection-study .lab-adjust p { font-size:14px;line-height:1.5;color:var(--muted);margin-top:14px; }
+.selection-study .lab-adjust label.lab-range { margin:13px 0; }
+.selection-study .press-tools { justify-content:space-between; }
+.selection-study .press-tools output { display:block; }
+[data-preset=Classic] .selection-scene .neo-glass-surface,
+[data-preset=Sculpted] .selection-scene .neo-glass-surface { background:var(--paper);backdrop-filter:none;-webkit-backdrop-filter:none; }
+.trip-route {
+    width:min(320px,90%);aspect-ratio:320/124;border-radius:20px;overflow:hidden;
+    background:color-mix(in srgb,var(--paper) 94%,transparent);box-shadow:0 10px 24px #0c202729;
+}
+.trip-route svg { display:block; }
+.trip-route > svg { width:100%;height:100%;background:#88c5d0; }
+.trip-route ol { display:grid;grid-template-rows:repeat(3,1fr);height:100%;padding:6px; }
+.trip-route li { display:flex;align-items:center;gap:10px;padding:0 12px;color:var(--muted);font-size:14px; }
+.trip-route li[data-current=true] { color:var(--ink);background:var(--selected);font-weight:650;border-radius:15px; }
+.trip-route li span { margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums; }
+@media(max-width:790px) {
+    .motion-studies { margin-bottom:4px;justify-content:center; }
+    .motion-studies a { font-size:14px;padding-bottom:8px; }
+    .selection-scene { height:clamp(326px,44svh,450px);padding:14px 6px;gap:9px;border-radius:20px; }
+    .selection-scene .press-title span { display:none; }
+    .selection-scene .press-title h1 { font-size:32px;margin:0; }
+    .selection-scene .stop-nav a { min-width:0;flex:1;padding:0 4px;gap:5px;font-size:13px; }
+    .selection-scene .stop-nav { width:min(330px,96%); }
+    .selection-scene .trip-route { width:min(270px,88%); }
+    .selection-scene .trip-route li { font-size:13px; }
+    .selection-study input { scroll-margin-top:calc(44svh + 70px); }
+}
+@media(max-width:365px) {
+    .selection-scene .stop-nav .neo-glass-icon { display:none; }
+    .selection-study .press-tools output { display:none; }
+}
+@media(max-height:660px) { .selection-study .press-preview { position:static; } }
+@media(forced-colors:active) {
+    .selection-scene [aria-checked=true] { outline:2px solid Highlight; }
+    .trip-route li[data-current=true] { outline:2px solid Highlight; }
+}

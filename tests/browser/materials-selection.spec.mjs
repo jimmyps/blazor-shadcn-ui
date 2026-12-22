@@ -1,0 +1,153 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium, webkit} from 'playwright';
+
+const url = new URL('/experiments/glass/interactions/', process.env.NEOUI_DEMO_URL || 'http://127.0.0.1:5179');
+const wk = process.env.NEOUI_WEBKIT === '1';
+const launch = () => wk ? webkit.launch({executablePath:webkit.executablePath()}) :
+    chromium.launch({executablePath:process.env.CHROMIUM || undefined, args:['--enable-unsafe-swiftshader']});
+const midpoint = async item => {
+    const r = await item.boundingBox();
+    return [r.x+r.width/2, r.y+r.height/2];
+};
+
+test('selection previews movement, stretches with speed and commits once on release', async () => {
+    const browser = await launch();
+    try {
+        const page = await browser.newPage({viewport:{width:1240,height:850}});
+        const errors = [];
+        page.on('pageerror', e=>errors.push(e.message));
+        await page.goto(url.href);
+        await page.getByRole('link',{name:'Selection',exact:true}).click();
+        await page.waitForSelector('.stop-nav[data-selection-ready]');
+        const route = page.locator('.trip-route');
+        const list = page.getByRole('radio',{name:'List',exact:true});
+        const map = page.getByRole('radio',{name:'Map',exact:true});
+        const beach = page.getByRole('link',{name:'Beach',exact:true});
+        const island = page.getByRole('link',{name:'Island',exact:true});
+        const face = page.locator('.stop-nav .neo-glass-active');
+        const drag = async item => {
+            await page.mouse.move(...await midpoint(item));
+            await page.mouse.down();
+            await page.waitForFunction(el=>Number(el.style.getPropertyValue('--selection-lift'))>.99,
+                await item.evaluateHandle(el=>el.closest('.neo-glass-pill').querySelector('.neo-glass-active')));
+        };
+        await list.focus();
+        await page.keyboard.press('ArrowRight');
+        await page.waitForSelector('.trip-route[data-view=map]');
+        assert.equal(await map.evaluate(el=>el===document.activeElement && el.matches(':focus-visible')),true);
+        await map.press('ArrowLeft');
+        await page.waitForSelector('.trip-route[data-view=list]');
+        await page.evaluate(()=>{
+            window.activations = [];
+            document.addEventListener('click',e=>{
+                const item = e.target.closest('.neo-glass-pill :is(a,button)');
+                if(item && !e.isTrusted) window.activations.push(item.textContent.trim());
+            },true);
+        });
+        await drag(list);
+        await page.mouse.move(...await midpoint(map));
+        assert.equal(await route.getAttribute('data-view'),'list');
+        await page.mouse.up();
+        await page.waitForSelector('.trip-route[data-view=map]');
+        assert.equal(await map.getAttribute('aria-checked'),'true');
+        const [x,y] = await midpoint(beach);
+        const [end] = await midpoint(island);
+        const width = (await beach.boundingBox()).width;
+        const probe = async dx=>{
+            await face.evaluate(el=>{
+                window.maxWidth = 0;
+                const observer = new MutationObserver(()=>{
+                    window.maxWidth = Math.max(window.maxWidth,el.getBoundingClientRect().width);
+                });
+                observer.observe(el,{attributes:true,attributeFilter:['style']});
+                window.stopProbe = ()=>{observer.disconnect();return window.maxWidth};
+            });
+            await page.mouse.move(x+dx,y);
+            await page.waitForFunction(([el,target])=>{
+                const r=el.getBoundingClientRect();
+                return Math.abs(r.x+r.width/2-target)<.35;
+            },[await face.elementHandle(),x+dx]);
+            return page.evaluate(()=>window.stopProbe());
+        };
+        const optics = () => face.evaluate(el=>{
+            const surface=el.querySelector('.neo-glass-surface');
+            return el.dataset.glassRenderer==='webgl-picture'
+                ? surface.querySelector('canvas')?.dataset.textureUploads : surface.style.backdropFilter;
+        });
+        await drag(beach);
+        const before = await optics();
+        assert.ok(before && before!=='none');
+        const slow = await probe(9);
+        const fast = await probe(end-x);
+        assert.ok(fast>slow+3 && fast<=width+55, JSON.stringify({slow,fast,width}));
+        assert.equal(await optics(),before);
+        assert.equal(await beach.getAttribute('aria-current'),'location');
+        await page.mouse.move(end+175,y);
+        await page.waitForFunction(([el,end])=>{
+            const r=el.getBoundingClientRect(), delta=r.x+r.width/2-end;
+            return delta>10 && delta<=14;
+        },[await face.elementHandle(),end]);
+        await page.mouse.up();
+        await page.waitForSelector('.stop-nav [aria-current=location][href*="stop=island"]');
+        assert.equal(await route.getAttribute('data-view'),'map');
+        assert.deepEqual(await page.evaluate(()=>window.activations),['Map','Island']);
+        await page.waitForSelector('[data-selection-lifted]',{state:'detached'});
+        const toggle = page.getByRole('checkbox',{name:'Velocity stretch'});
+        await toggle.uncheck();
+        assert.equal(await page.getByRole('slider',{name:'Max stretch'}).isDisabled(),true);
+        await page.getByRole('slider',{name:'Width',exact:true}).press('Home');
+        await drag(island);
+        assert.ok(Math.abs(await probe(0)-width)<1);
+        await page.mouse.up();
+        await page.getByRole('button',{name:'Reset selection motion'}).click();
+        assert.equal(await toggle.isChecked(),true);
+        assert.equal(await page.getByRole('slider',{name:'Width',exact:true}).inputValue(),'20');
+        await page.emulateMedia({reducedMotion:'reduce'});
+        await island.press('Enter');
+        await page.waitForSelector('.stop-nav [aria-current=location][href*="stop=island"]');
+        assert.equal(await page.locator('[data-selection-lifted]').count(),0);
+        assert.ok(Math.abs((await midpoint(face))[0]-end)<1);
+        await page.getByRole('link',{name:'Buttons',exact:true}).click();
+        await page.waitForSelector('.press-scene [data-glass-ready]');
+        await page.goBack();
+        await page.waitForSelector('.stop-nav[data-selection-ready]');
+        assert.equal(await page.locator('.selection-scene .neo-glass-active').count(),2);
+        assert.deepEqual(errors,[]);
+    } finally { await browser.close(); }
+});
+
+test('touch drag selects a segment, while cancellation and vertical scrolling retain the stop', {skip:wk}, async () => {
+    const browser = await launch();
+    try {
+        const page = await browser.newPage({viewport:{width:390,height:780},isMobile:true,hasTouch:true});
+        const errors = [];
+        page.on('pageerror', e=>errors.push(e.message));
+        await page.goto(url.href+'?demo=selection');
+        await page.waitForSelector('.view-switch[data-selection-ready]');
+        const session = await page.context().newCDPSession(page);
+        const touch = (type, x, y) => session.send('Input.dispatchTouchEvent',{
+            type:'touch'+type,touchPoints:x==null?[]:[{x,y,id:1}]
+        });
+        const [start,top] = await midpoint(page.getByRole('radio',{name:'List'}));
+        await touch('Start',start,top);
+        await touch('Move',start+95,top);
+        await touch('End');
+        await page.waitForSelector('.trip-route[data-view=map]');
+        const [x,y] = await midpoint(page.getByRole('link',{name:'Beach'}));
+        await touch('Start',x,y);
+        await touch('Move',x+120,y);
+        await page.waitForSelector('.stop-nav[data-selection-lifted]');
+        await touch('Cancel');
+        await page.waitForSelector('[data-selection-lifted]',{state:'detached'});
+        await touch('Start',x,y);
+        await touch('Move',x,y-45);
+        await touch('Move',x,y-110);
+        await touch('End');
+        await page.waitForFunction(()=>window.scrollY>0);
+        await page.waitForSelector('[data-selection-lifted]',{state:'detached',timeout:2500});
+        assert.equal(await page.locator('.stop-nav [aria-current]').innerText(),'Beach');
+        assert.equal(await page.locator('[data-selection-lifted]').count(),0);
+        assert.deepEqual(errors,[]);
+    } finally { await browser.close(); }
+});
