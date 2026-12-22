@@ -140,9 +140,7 @@ function maps(w, h, depth, exponent, radius = h / 2, contrast = 0) {
 function selectionMap(pose,settings,box) {
     const w=Math.max(1,Math.round(pose.width)), h=pose.height;
     const depth=Math.max(.42,settings.depth);
-    // A modest center magnification keeps glyphs legible at the extremes
-    // of the inspection sliders. Bound the bend at the end caps separately.
-    const zoom=1+Math.min(.22,(settings.zoom-1)*1.45), bend=settings.bend*.65;
+    const zoom=pose.zoom, bend=settings.bend*.65;
     const ax=box ? pose.barWidth : 1, ay=box ? pose.barHeight : 1;
     return packedMap(`selection:${w}:${h}:${depth}:${bend}:${zoom}:${ax}:${ay}`,()=>{
         const fields=maps(w,h,depth,2);

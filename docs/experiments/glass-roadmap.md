@@ -33,11 +33,11 @@ The offset is the median absolute distance between the pointer target and the tr
 | Build and browser | Median offset | Rectangle reads | SVG writes |
 | --- | ---: | ---: | ---: |
 | v44 Chrome | 10.9 px | 5.8 | 37.6 |
-| Packed selection, Chrome | 3.3 px | 0.5 | 4.0 |
+| v45 packed selection, Chrome | 3.3 px | 0.5 | 4.0 |
 | v44 WebKit | 10.0 px | 6.1 | 68.8 |
-| Packed selection, WebKit | 3.6 px | 0.0 | 4.1 |
+| v45 packed selection, WebKit | 3.6 px | 0.0 | 4.1 |
 
-The browser regression test also compares screenshots of a held selection with the label filter enabled and bypassed. The Map icon and text must change inside the lens. List must stay identical outside it.
+The browser regression test also compares screenshots of a held selection with magnification enabled and bypassed. The Map icon and text must change inside the lens. List must stay identical outside it. A second check measures the painted bounds of the Harbor and Map icons and labels separately. Each must grow while its vertical center stays within two device pixels of its resting position at 1.5× scale.
 
 ### P0 button comparison (before foreground stretch)
 

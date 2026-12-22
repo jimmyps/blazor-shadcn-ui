@@ -201,11 +201,11 @@ test('dragged glass samples the tinted bar and confines label distortion to the 
         const [outside,inside] = await pixels();
         for (const [r,g,b] of [outside,inside]) assert.ok(b>160 && r<75 && g<120, JSON.stringify({outside,inside}));
         await hide.evaluate(el=>el.remove());
-        // Compare actual glyphs with the same lifted frame, filter bypassed.
+        // Compare actual glyphs with the same lifted frame, magnification bypassed.
         // A boundary-only test also passes if the optics silently stop working.
         const shot = async () => (await bar.screenshot({scale:'css'})).toString('base64');
         const bent = await shot();
-        const bypass = await page.addStyleTag({content:'.view-switch .neo-glass-label-overlay {filter:none!important}'});
+        const bypass = await page.addStyleTag({content:'.view-switch .neo-glass-label-zoom {transform:none!important}'});
         const straight = await shot();
         await bypass.evaluate(el=>el.remove());
         const changes = await page.evaluate(async images=>{
@@ -228,12 +228,12 @@ test('dragged glass samples the tinted bar and confines label distortion to the 
         },[bent,straight]);
         assert.equal(changes[0],0,'List must stay untouched');
         assert.ok(changes[1]>35,'Map text and icon must visibly refract');
-        // Simulate an offset filter affecting the whole strip. The outer label
+        // Darken the whole magnified strip. The outer label
         // must still paint the clean copy, even after reversing the drag.
         await page.addStyleTag({content:`
             .view-switch .neo-glass-label-copy {background:white}
             .view-switch .neo-glass-label-copy > * {visibility:hidden}
-            .view-switch .neo-glass-label-overlay[style*="filter:"] {filter:brightness(0)!important}
+            .view-switch .neo-glass-label-zoom {filter:brightness(0)!important}
         `});
         const levels = async () => (await pixels()).map(([r])=>r);
         assert.deepEqual(await levels(),[255,0]);
@@ -242,5 +242,68 @@ test('dragged glass samples the tinted bar and confines label distortion to the 
         await page.mouse.up();
         await page.waitForSelector('.neo-glass-label-overlay',{state:'detached'});
         assert.equal(await bar.locator(':scope > .neo-glass-surface').evaluate(el=>el.style.filter),'');
+    } finally { await browser.close(); }
+});
+
+test('lifted icons and labels stay centered on the original row as they grow', async () => {
+    const browser = await launch();
+    try {
+        const page = await browser.newPage({viewport:{width:1240,height:850},deviceScaleFactor:1.5});
+        await page.goto(url.href+'?demo=selection&stop=island');
+        await page.waitForSelector('.stop-nav[data-selection-ready]');
+        // Distinguish icon and text ink in the final composite, including any
+        // filter displacement that would be invisible to DOM measurements.
+        await page.addStyleTag({content:`
+            .neo-glass-pill .neo-glass-icon {color:red!important}
+            .neo-glass-pill .neo-glass-label {color:blue!important}
+        `});
+        for (const [selector,role,from,to] of [
+            ['.stop-nav','link','Island','Harbor'], ['.view-switch','radio','List','Map']
+        ]) {
+            const bar = page.locator(selector);
+            const item = name=>bar.getByRole(role,{name,exact:true});
+            const box = await bar.boundingBox(), target = await item(to).boundingBox();
+            const ink = async () => {
+                const image = await bar.screenshot();
+                return page.evaluate(async ({png,left,right})=>{
+                    const img = new Image();
+                    img.src = 'data:image/png;base64,'+png;
+                    await img.decode();
+                    const ctx = document.createElement('canvas').getContext('2d');
+                    ctx.canvas.width = img.width;
+                    ctx.canvas.height = img.height;
+                    ctx.drawImage(img,0,0);
+                    const {data} = ctx.getImageData(0,0,img.width,img.height);
+                    return [0,2].map(channel=>{
+                        let min = img.height, max = -1;
+                        for(let y=0;y<img.height;y++) for(let x=Math.ceil(left*img.width);x<right*img.width;x++){
+                            const i = (y*img.width+x)*4;
+                            if(data[i+channel] > Math.max(data[i+1],data[i+2-channel])+110){
+                                min = Math.min(y,min);
+                                max = Math.max(y,max);
+                            }
+                        }
+                        return {center:(min+max)/2,height:max-min+1};
+                    });
+                },{png:image.toString('base64'),left:(target.x-box.x)/box.width,right:(target.x+target.width-box.x)/box.width});
+            };
+            const base = await ink();
+            await page.mouse.move(...await midpoint(item(from)));
+            await page.mouse.down();
+            await page.mouse.move(...await midpoint(item(to)));
+            await page.waitForFunction(({selector,x})=>{
+                const face = document.querySelector(selector+' .neo-glass-active');
+                const r = face.getBoundingClientRect();
+                return Math.abs(r.x+r.width/2-x)<1.5 && +face.style.getPropertyValue('--selection-lift')>.999;
+            },{selector,x:target.x+target.width/2});
+            const held = await ink();
+            await page.mouse.up();
+            for (const [i,name] of ['icon','text'].entries()) {
+                const detail = to+' '+name+' '+JSON.stringify([base[i],held[i]]);
+                assert.ok(base[i].height>8 && held[i].height>base[i].height,detail);
+                assert.ok(Math.abs(held[i].center-base[i].center)<=2,detail);
+            }
+            await page.waitForSelector('.neo-glass-label-overlay',{state:'detached'});
+        }
     } finally { await browser.close(); }
 });

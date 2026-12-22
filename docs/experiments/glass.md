@@ -253,12 +253,13 @@ map cache to 64 entries, accept the demo's superellipse exponent, and release
 unused caches/empty filter registries after the final lens is destroyed.
 Consumers receive plain static ES modules; no React, npm or TypeScript runtime.
 
-A lifted selection uses a single packed SVG displacement map for text and icons.
-The map combines center magnification with a curved edge and fades to neutral
-at its perimeter. The same filter bends the painted surface on WebGL bars.
-The moving label pass uses one displacement per pixel and does not split
-colors or add a second frost blur. The compound content inspector retains
-the full optical controls. Original anchors and radio buttons keep their
+A lifted selection refracts the painted bar. Native SVG samples the backdrop
+directly. WebGL bars use a packed displacement map on the painted surface.
+Icons and text magnify together about the moving lens center on the bar’s
+horizontal midline. Keeping them outside the displacement filter prevents
+the lettering from drifting above or below its resting position.
+The compound content inspector retains the full optical controls.
+Original anchors and radio buttons keep their
 accessible names, hit targets and focus outlines. The two inert visual copies
 are clipped to complementary areas and removed when the selection settles.
 

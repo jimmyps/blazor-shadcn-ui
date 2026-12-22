@@ -42,6 +42,7 @@ export function createSelection(bar, paintLens) {
         const w=width*scaleX, h=height*scaleY;
         paintLens(face, raised, settings, {
             x:shift+(width-w)/2, y:(barHeight-h)/2, w, h,
+            zoom:1+Math.min(.22,(settings.zoom-1)*1.45),
             rx:Math.min(w,height*scaleX)/2, width, height, barWidth, barHeight
         });
     }

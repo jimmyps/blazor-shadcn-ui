@@ -170,6 +170,7 @@
 .neo-glass-active > .neo-glass-surface { visibility:hidden;opacity:var(--selection-lift,0); }
 .neo-glass-pill[data-selection-lifted] .neo-glass-active { border-color:transparent;box-shadow:var(--neo-cast-shadow,0 5px 14px #092b3529); }
 .neo-glass-pill[data-selection-lifted] .neo-glass-active > .neo-glass-surface { visibility:visible; }
+.neo-glass-pill[data-selection-ready][data-glass-mode=enhanced] a { -webkit-user-drag:none; }
 .neo-glass-pill[data-selection-lifted] a { user-select:none;-webkit-user-select:none; }
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
  .neo-glass-pill[data-selection-ready] .neo-glass-active { background:var(--selected); }
@@ -179,7 +180,8 @@
 /* The optical label copy is visual only; the original links retain their hit
    targets, accessible names and unfiltered focus outlines. */
 .neo-glass-label-overlay { position:absolute;inset:0;pointer-events:none;z-index:4;overflow:visible; }
-.neo-glass-label-copy { position:absolute;display:flex;align-items:center;justify-content:center;border-radius:99px;white-space:nowrap;pointer-events:none; }
+.neo-glass-label-zoom { position:absolute;inset:0; }
+.neo-glass-label-copy { position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;border-radius:99px;white-space:nowrap;pointer-events:none; }
 .neo-glass-pill[data-label-lensing] :is(a, button[role=radio]) > :is(.neo-glass-icon,.neo-glass-label) { opacity:0; }
 .neo-glass-pill[data-label-lensing] :is(a, button[role=radio]) { z-index:3; }
 .compound-study { padding-top:52px;padding-bottom:30px; }

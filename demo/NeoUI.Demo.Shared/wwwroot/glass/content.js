@@ -32,8 +32,8 @@ export function createContentRefraction(glass,content,{makeLens=createLens}={}) 
     };
 }
 let nextSelection=0;
-// The selection uses one two-channel displacement map for the entire drag.
-// Ink and the painted WebGL bar share coordinates, with no canvas readback.
+// Refract the painted WebGL bar with one map throughout the drag. Keep
+// the lettering out of this filter's coordinate space.
 function selectionFilter() {
     function svg(name,attributes) {
         const node=document.createElementNS('http://www.w3.org/2000/svg',name);
@@ -68,9 +68,12 @@ function selectionFilter() {
 }
 export function createLabelRefraction(bar,surface,makeMap) {
     const overlay=document.createElement('span');overlay.className='neo-glass-label-overlay';overlay.setAttribute('aria-hidden','true');overlay.setAttribute('inert','');
-    // Clip independently of SVG filter placement. Even a delayed or offset
-    // filter frame can only replace ink inside the current stretched face.
     const plain=overlay.cloneNode(false);
+    // The clip stays in bar coordinates. Only the inner strip is magnified,
+    // around the moving lens center and the same midline as the resting row.
+    const zoomed=document.createElement('span');
+    zoomed.className='neo-glass-label-zoom';
+    overlay.append(zoomed);
     let filter, map, fit;
     function clipInk({x,y,w,h,rx,barWidth:width,barHeight:height}) {
         const ry=h/2;
@@ -82,13 +85,25 @@ export function createLabelRefraction(bar,surface,makeMap) {
     const sync=()=>{
         const tabs=selectionItems(bar),box=bar.getBoundingClientRect();
         const scale=box.width/(parseFloat(getComputedStyle(bar).width)||bar.offsetWidth)||1;
-        const records=tabs.map(tab=>{const style=getComputedStyle(tab),r=tab.getBoundingClientRect(),geometry=[(r.left-box.left)/scale,(r.top-box.top)/scale,r.width/scale,r.height/scale].map(n=>Number(n.toFixed(3)));return {tab,style,geometry,key:[...geometry,tab.innerHTML,style.font,style.color,style.gap,style.padding].join('|')};});
-        const key=records.map(r=>r.key).join(';');if(layout===key)return;layout=key;overlay.replaceChildren();plain.replaceChildren();
-        for(const {tab,style,geometry:[left,top,width,height]}of records){
-            const copy=document.createElement('span');copy.className='neo-glass-label-copy';
-            copy.style.cssText=`left:${left}px;top:${top}px;width:${width}px;height:${height}px;font:${style.font};color:${style.color};gap:${style.gap};padding:${style.padding};flex-direction:${style.flexDirection}`;
+        const records=tabs.map(tab=>{
+            const style=getComputedStyle(tab), r=tab.getBoundingClientRect();
+            const left=(r.left-box.left)/scale, width=r.width/scale;
+            const font=style.font || `${style.fontWeight} ${style.fontSize}/${style.lineHeight} ${style.fontFamily}`;
+            const css=`left:${left}px;width:${width}px;font:${font};color:${style.color};gap:${style.gap};`+
+                `padding-inline:${style.paddingLeft} ${style.paddingRight};flex-direction:${style.flexDirection}`;
+            return {tab,css};
+        });
+        const key=records.map(({tab,css})=>css+tab.innerHTML).join(';');
+        if(layout===key)return;
+        layout=key;
+        zoomed.replaceChildren();
+        plain.replaceChildren();
+        for(const {tab,css} of records){
+            const copy=document.createElement('span');
+            copy.className='neo-glass-label-copy';
+            copy.style.cssText=css;
             for(const child of tab.children)if(child.matches('.neo-glass-icon,.neo-glass-label')){const clone=child.cloneNode(true);clone.removeAttribute('id');clone.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));copy.append(clone);}
-            overlay.append(copy);plain.append(copy.cloneNode(true));
+            zoomed.append(copy);plain.append(copy.cloneNode(true));
         }
     };
     function deactivate() {
@@ -104,16 +119,18 @@ export function createLabelRefraction(bar,surface,makeMap) {
             if(gone)return;
             if(amount<=.01 || !settings.refract){deactivate();return;}
             if(!overlay.isConnected){sync();bar.append(plain,overlay);}
-            filter ??= selectionFilter();
-            // Keep the fitted shape throughout the lift, including across
-            // unequal labels. Only the filter's placement moves every frame.
-            const key=[pose.barWidth,pose.barHeight,settings.bend,settings.depth,settings.zoom].join(':');
-            if(key!==fit){map=makeMap(pose,settings,filter.box);fit=key;}
-            filter.place(map,amount,pose);
             clipInk(pose);
-            if(overlay.style.filter!==filter.url)overlay.style.filter=filter.url;
-            const barFilter=native?'':filter.url;
-            if(surface.style.filter!==barFilter)surface.style.filter=barFilter;
+            zoomed.style.transformOrigin=`${pose.x+pose.w/2}px 50%`;
+            zoomed.style.transform=`scale(${1+amount*(pose.zoom-1)})`;
+            if(!native) {
+                filter ??= selectionFilter();
+                const key=[pose.barWidth,pose.barHeight,settings.bend,settings.depth,pose.zoom].join(':');
+                if(key!==fit){map=makeMap(pose,settings,filter.box);fit=key;}
+                filter.place(map,amount,pose);
+                if(surface.style.filter!==filter.url)surface.style.filter=filter.url;
+            } else if(filter && surface.style.filter===filter.url) {
+                surface.style.removeProperty('filter');
+            }
             if(!bar.hasAttribute('data-label-lensing'))bar.dataset.labelLensing='true';
         },
         destroy(){if(gone)return;gone=true;deactivate();filter?.destroy();}
