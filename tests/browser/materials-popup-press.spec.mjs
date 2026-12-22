@@ -86,10 +86,18 @@ test('Liquid transfers a held press into the positioned popup and settles once',
             await press(trigger);
             await close(trigger);
         }
+        // The very first contact must work while the optional optics
+        // module is still downloading on a cold visit to Notes.
+        let resume;
+        const pending=new Promise(resolve=>{ resume=resolve; });
+        await page.route('**/glass/glass.js',async route=>{ await pending; await route.continue(); });
         await page.goto(host+'/experiments/glass/notes/');
         const more=page.locator('.note-more[data-state]');
         await more.waitFor();
-        await press(more);
+        await page.waitForFunction(()=>window.FloatingUIDOM!=null);
+        assert.equal(await page.evaluate(()=>!!customElements.get('neo-lab-edge')),false);
+        try { await press(more); } finally { resume(); }
+        await page.waitForFunction(()=>!!customElements.get('neo-lab-edge'));
         const row=page.getByRole('menuitem',{name:'Recent Notes'});
         await press(row,true);
         await close(row);
@@ -118,6 +126,7 @@ test('reopening during return retains the visible shape and text opacity',async(
             ['notes','.note-more','.note-popup[data-state=open] .note-frame','.note-return']
         ]) {
             await page.goto(host+'/experiments/glass/'+route+'/');
+            await page.waitForFunction(()=>window.FloatingUIDOM!=null);
             const trigger=page.locator(button+'[data-state]');
             await trigger.press('Enter');
             const menu=page.locator(panel);

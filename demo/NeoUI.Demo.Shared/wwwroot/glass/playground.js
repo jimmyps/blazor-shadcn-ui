@@ -129,12 +129,14 @@ export function start(root) {
     };
 }
 
-export async function startNotes(root) {
-    if (window.customElements && !customElements.get('neo-lab-edge')) {
-        const { installEdgeElement } = await import('./glass.js');
-        installEdgeElement();
-    }
+export function startNotes(root) {
+    // The Notes toolbar is usable as soon as the browser menu is mounted.
+    // Upgrade its CSS rim independently, even on a slow first visit.
     acquirePositioning();
     const destroy = observeNoteMenus(root);
+    if (window.customElements && !customElements.get('neo-lab-edge')) {
+        import('./glass.js').then(({installEdgeElement})=>installEdgeElement())
+            .catch(error=>console.warn('Notes kept the CSS rim', error));
+    }
     return {destroy() { destroy(); releasePositioning(); }};
 }
