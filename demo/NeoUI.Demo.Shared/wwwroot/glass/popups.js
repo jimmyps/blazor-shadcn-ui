@@ -1,3 +1,5 @@
+import { mountButtonPress, takePopupPress } from './press.js';
+
 // Animate only a decorative shell between the two rectangles. NeoUI retains
 // focus, hit testing, selection and the floating portal's position transform.
 const motion = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active), (prefers-reduced-transparency: reduce), (prefers-contrast: more)');
@@ -15,6 +17,13 @@ function stop(state) {
     state.sheet = state.ghost = state.flight = state.fades = null;
 }
 
+// Reversing a close must resume the visible ink, including the early
+// fade-out keyframe. Animation progress alone is not its opacity.
+function labelOpacity(state, open) {
+    const label=state.fades?.[0]?.effect.target;
+    return label ? Number(getComputedStyle(label).opacity) : open ? 0 : 1;
+}
+
 // Animate the glass and its labels on one browser timeline. Real portal
 // content keeps its final layout and hit targets throughout the opening.
 function animatePopup(state, {open,target,box,start,end,radius,labels,textOpacity}) {
@@ -27,7 +36,7 @@ function animatePopup(state, {open,target,box,start,end,radius,labels,textOpacit
         };
     };
     state.fades = labels.map(label=>open
-        ? label.animate([{opacity:0},{opacity:1}],{...timing,easing:'cubic-bezier(.45,0,.35,1)'})
+        ? label.animate([{opacity:textOpacity},{opacity:1}],{...timing,easing:'cubic-bezier(.45,0,.35,1)'})
         : label.animate([{opacity:textOpacity,easing:'ease-out'},{offset:.6,opacity:0},{opacity:0}],timing));
     const from = shape(start,open ? Math.min(start.width,start.height)/2 : radius);
     const to = shape(end,open ? radius : Math.min(end.width,end.height)/2);
@@ -71,7 +80,7 @@ export function observePopups(root,onPanel) {
         // An inert portal may already have moved to (0,0) on dismissal.
         // Resolve the interrupted shape relative to its last open position.
         let current = state.ghost?.getBoundingClientRect();
-        const textOpacity = state.fades?.[0]?.effect.getComputedTiming().progress ?? 1;
+        const textOpacity = labelOpacity(state,open);
         if (state.sheet && box) {
             const rect=state.sheet.getBoundingClientRect();
             const parent=state.panel.getBoundingClientRect();
@@ -85,8 +94,7 @@ export function observePopups(root,onPanel) {
 
         // Open from the adjoining button edge so its label stays visible,
         // including when Floating UI flips the menu above the trigger.
-        const origin = {width:button.width,height:button.height,left:button.left,
-            top:box.top<button.top ? button.top-button.height : button.bottom};
+        const origin = popupOrigin(open ? takePopupPress(trigger,button) : button,box);
         const start = current?.width && current.height ? current : open ? origin : box;
         const end = open ? box : origin;
         // Transform only the material, leaving the portal, rows and hit targets
@@ -162,10 +170,17 @@ export function observePopups(root,onPanel) {
         }
         schedule();
     }
-    const observer = new MutationObserver(schedule);
+    // NeoUI sets data-state once placement is final. Consume the contact
+    // before paint, even when placement completes inside an animation frame.
+    const observer = new MutationObserver(records=>{
+        if (records.some(record=>record.attributeName==='data-state')) {
+            cancelAnimationFrame(frame);
+            sync();
+        } else schedule();
+    });
     for (const t of root.querySelectorAll('[data-popup]')) {
         states.set(t,{open:false,attempts:0});
-        observer.observe(t,{attributes:true,attributeFilter:['aria-expanded']});
+        observer.observe(t,{attributeFilter:['data-state']});
     }
     observer.observe(document.body,{childList:true,subtree:true});
     motion.addEventListener('change',refresh);
@@ -185,9 +200,9 @@ export function observePopups(root,onPanel) {
     return {refresh,destroy};
 }
 
-// NeoUI places each Notes menu in its own portal. Use the positioned edge
-// next to the trigger, including a submenu flipped to the left or shifted up.
-function noteOrigin(button,box,child) {
+// Start at the touching edge, including panels above the button and
+// submenus flipped to the left or shifted up by Floating UI.
+function popupOrigin(button,box,child=false) {
     if (!child) return {width:button.width,height:button.height,left:button.left,
         top:box.top<button.top ? button.top-button.height : button.bottom};
     const size=Math.min(button.height,box.width,box.height);
@@ -227,6 +242,26 @@ function returningNote(state,frame,glass,rows) {
 
 export function observeNoteMenus(root) {
     const states=new Map();
+    // The submenu triggers live in the main portal, outside the Notes root.
+    // Bind them only while their parent is open, never on inert exit copies.
+    const presses=new Map();
+    function syncPresses() {
+        const active=new Set();
+        const main=root.querySelector('.note-more');
+        if (main && root.dataset.preset==='Liquid') {
+            active.add(main);
+            const panel=document.getElementById(main.getAttribute('aria-controls'));
+            if (panel?.dataset.state==='open') {
+                for (const row of panel.querySelectorAll('[role=menuitem][aria-haspopup=menu]')) active.add(row);
+            }
+        }
+        for (const [trigger,dispose] of presses) {
+            if (!active.has(trigger)) { dispose(); presses.delete(trigger); }
+        }
+        for (const trigger of active) {
+            if (!presses.has(trigger)) presses.set(trigger,mountButtonPress(trigger,trigger));
+        }
+    }
     function transition(panel) {
         const open=panel.dataset.state==='open';
         const frame=panel.querySelector('.note-frame');
@@ -245,7 +280,9 @@ export function observeNoteMenus(root) {
             state??={};
             state.child=child;
             state.box=box;
-            state.origin=noteOrigin(trigger.getBoundingClientRect(),box,child);
+            const anchor=trigger.getBoundingClientRect();
+            state.origin=popupOrigin(anchor,box,child);
+            state.start=popupOrigin(takePopupPress(trigger,anchor),box,child);
             state.radius=parseFloat(getComputedStyle(frame).borderTopLeftRadius);
             states.set(panel,state);
         }
@@ -253,7 +290,7 @@ export function observeNoteMenus(root) {
         // The dismissed portal may already be at (0,0). Recover an interrupted
         // expansion relative to its last visible rectangle.
         let current=state.ghost?.firstElementChild.getBoundingClientRect();
-        const textOpacity=state.fades?.[0]?.effect.getComputedTiming().progress ?? 1;
+        const textOpacity=labelOpacity(state,open);
         if (!open && state.flight) {
             const rect=glass.getBoundingClientRect(),base=frame.getBoundingClientRect();
             current={left:box.left+rect.left-base.left,top:box.top+rect.top-base.top,
@@ -264,7 +301,7 @@ export function observeNoteMenus(root) {
         if (motion.matches || root.dataset.preset==='Classic' || !box.width || !box.height || !origin.width) return;
         const layers=open ? {target:glass,labels:[rows]} : returningNote(state,frame,glass,rows);
         animatePopup(state,{...layers,open,box,radius,textOpacity,
-            start:current ?? (open ? origin : box),end:open ? box : origin});
+            start:current ?? (open ? state.start : box),end:open ? box : origin});
     }
     function reset() {
         for (const state of states.values()) stop(state);
@@ -274,10 +311,14 @@ export function observeNoteMenus(root) {
     // before paint so an unanimated full-size menu never flashes first.
     const observer=new MutationObserver(records=>{
         for (const {target} of records) {
-            if (target===root) reset();
-            else if (target.matches('.note-popup')) transition(target);
+            if (target===root) { reset(); syncPresses(); }
+            else if (target.matches('.note-popup')) {
+                transition(target);
+                if (!target.classList.contains('note-child')) syncPresses();
+            }
         }
     });
+    syncPresses();
     observer.observe(document.body,{subtree:true,attributeFilter:['data-state']});
     observer.observe(root,{attributeFilter:['data-preset']});
     motion.addEventListener('change',reset);
@@ -286,6 +327,8 @@ export function observeNoteMenus(root) {
         observer.disconnect();
         motion.removeEventListener('change',reset);
         window.removeEventListener('resize',reset);
+        for (const dispose of presses.values()) dispose();
+        presses.clear();
         reset();
     };
 }

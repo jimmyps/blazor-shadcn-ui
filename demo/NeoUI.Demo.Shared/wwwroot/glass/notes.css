@@ -179,3 +179,20 @@ neo-lab-edge { display:none; }
     .note-app .app-glass,.note-popup .app-glass { background:Canvas!important;color:CanvasText;border:1px solid CanvasText;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important; }
     .note-frame [role=menuitem]:focus { outline:2px solid Highlight; }
 }
+
+/* Keep the toolbar and submenu anchors stationary for Floating UI. The
+   selected fill and foreground share the contact pose inside the row. */
+:is(.note-app,.note-frame)[data-preset=Liquid] :is(.note-more,[role=menuitem][aria-haspopup=menu]) {
+    position:relative;isolation:isolate;background:transparent;
+    --press-touch-grow:7;--press-mouse-grow:4;--press-travel:4;
+}
+:is(.note-app,.note-frame)[data-preset=Liquid] :is(.note-more,[role=menuitem][aria-haspopup=menu])::before {
+    content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
+    transform:var(--press-transform,none);
+}
+:is(.note-app,.note-frame)[data-preset=Liquid] :is(.note-more,[role=menuitem][aria-haspopup=menu]):is(:hover,:focus-visible,[data-highlighted],[data-pressed],[aria-expanded=true])::before {
+    background:var(--selected);
+}
+:is(.note-app,.note-frame)[data-preset=Liquid] :is(.note-more,[role=menuitem][aria-haspopup=menu]) > :is(svg,span) {
+    transform:var(--press-transform,none);
+}

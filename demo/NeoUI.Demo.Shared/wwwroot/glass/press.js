@@ -2,6 +2,13 @@
 // MIT © 2026 Kelvin Zhang. Full notice in GLISSE-LICENSE.txt.
 import { createSpring } from './spring.js';
 
+// Popup positioning uses the stationary control. Only the decorative sheet
+// needs the pose of its glass at the instant the portal is ready.
+const popupPresses = new WeakMap();
+export function takePopupPress(trigger, anchor) {
+    return popupPresses.get(trigger)?.(anchor) ?? anchor;
+}
+
 const rest = [1, 1, 0, 0];
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 
@@ -36,6 +43,7 @@ export function mountButtonPress(button, face) {
     const events = new AbortController();
     const options = { signal: events.signal };
     const quiet = matchMedia('(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)');
+    const popup = button.hasAttribute('aria-haspopup');
     const disabled = () => button.matches(':disabled,[aria-disabled="true"]');
     let held = null, releaseTimer = 0;
     const values = [...rest];
@@ -82,7 +90,7 @@ export function mountButtonPress(button, face) {
 
     function begin(id, point) {
         if (releaseTimer) release();
-        if (held || disabled()) return;
+        if (held || disabled() || (popup && button.getAttribute('aria-expanded') === 'true')) return;
         const rect = button.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
         const feel = response(button, point?.pointerType);
@@ -104,17 +112,43 @@ export function mountButtonPress(button, face) {
         else release();
     }
 
-    function release() {
+    function endContact() {
         clearTimeout(releaseTimer);
         releaseTimer = 0;
         if (!held) return;
-        const { feel } = held;
         held = null;
         window.removeEventListener('pointermove', move);
         face.removeAttribute('data-pressed');
+    }
+
+    function release() {
+        if (!held) return;
+        const { feel } = held;
+        endContact();
         target(rest, feel.release, quiet.matches);
     }
 
+    function handoff(anchor) {
+        endContact();
+        if (quiet.matches || values.every((v,i) => v === rest[i])) {
+            // A tap can open the menu before the first spring frame.
+            target(rest, [418, 29], true);
+            return anchor;
+        }
+        const [sx, sy, dx, dy] = values;
+        const width = anchor.width * sx, height = anchor.height * sy;
+        const left = anchor.left + dx + (anchor.width - width) / 2;
+        const top = anchor.top + dy + (anchor.height - height) / 2;
+        // Stop momentum from carrying the trigger past its resting size.
+        // The popup takes over the expansion on this same frame.
+        springs.forEach((spring, i) => {
+            spring.tune(1600, 80);
+            spring.set(rest[i], false, 0);
+        });
+        return { left, top, width, height, right:left+width, bottom:top+height };
+    }
+
+    if (popup) popupPresses.set(button, handoff);
     button.addEventListener('pointermove', event => {
         if (!held && !event.buttons && event.pointerType === 'mouse' && !disabled()) {
             const track = getComputedStyle(button).getPropertyValue('--press-track').trim() !== '0';
@@ -149,6 +183,7 @@ export function mountButtonPress(button, face) {
 
     return () => {
         clearTimeout(releaseTimer);
+        if (popup) popupPresses.delete(button);
         events.abort();
         observer.disconnect();
         springs.forEach(s => s.stop());

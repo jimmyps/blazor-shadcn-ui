@@ -16,13 +16,19 @@ These milestones track input and motion separately from the renderer work below.
 | --- | --- | --- |
 | P0 · Implemented | Button and circular icon press, contact lighting, directional stretch, release and a tuning playground | Compare Touch and Mouse at full and quarter speed. A rapid tap activates once. Dragging stretches the glass, text and icons together while the native hit target and focus ring stay fixed. Cancel, remount, keyboard and reduced motion work. |
 | P1 · Implemented | [Navigation pill and List / Map segmented control](glass-material.md#selection-interactions) | Lift into a lens and stretch with movement speed. Let the leading edge follow the finger and the trailing edge catch up. Resist overscroll at either end. Commit selection once and keep vertical scrolling available. |
-| P2 · Next | Select, Dropdown, Popover and Notes | Hand off the press pose to the existing popup morph. Avoid a second bounce or a flash at the trigger. Keep the existing synchronized text motion and keyboard focus through interruption and nested menus. |
-| P3 | Switch, Slider and Toggle | A switch thumb stretches and snaps. A slider lens exposes the value beneath the finger. A toggle keeps its selected state distinct from temporary contact feedback. |
+| P2 · Implemented | [Select, Dropdown, Popover and Notes](glass-material.md#popup-playground) | Hand off the press pose to the existing popup morph. Avoid a second bounce or a flash at the trigger. Keep the existing synchronized text motion and keyboard focus through interruption and nested menus. |
+| P3 · Next | Switch, Slider and Toggle | A switch thumb stretches and snaps. A slider lens exposes the value beneath the finger. A toggle keeps its selected state distinct from temporary contact feedback. |
 | P4 | Device and accessibility qualification | Compare the previous and new behavior on physical Safari and Chromium devices, including 60 and 120 Hz displays. Check latency, scroll cancellation, energy, idle work, keyboard and screen readers before selecting defaults. |
 
 For each phase, record the renderer and backdrop, compare identical gestures on the previous build and check idle callbacks, map identity and texture uploads. Follow [Apple’s interaction principles](https://developer.apple.com/videos/play/wwdc2025/219/) and compare with [Glisse](https://github.com/0kzh/glisse/blob/main/src/internal/press.ts). Velocity-dependent selection stretch is a NeoUI experiment. The [Selection playground](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/glass/interactions/?demo=selection) exposes lift, maximum extension, sensitivity, travel speed, damping, edge resistance and quarter-speed playback.
 
 The P1 browser test compares a small movement and a flick, checks the settled size with lift and stretch disabled, and verifies that the native filter identity or WebGL texture upload count stays unchanged while dragging. It also checks keyboard selection, release, remount and reduced motion. Chromium adds touch cancellation and vertical scrolling. Physical iPhone and high-refresh comparisons remain open.
+
+### P2 popup interactions
+
+In Liquid, hold a trigger in Materials, pull toward its edge and release inside it. In Notes, try the ellipsis and the two submenu rows. The glass opens from the pressed edge as the trigger settles once. Press Escape mid-open and open again before the return finishes. The labels resume at their visible opacity and the original NeoUI controls retain focus handling.
+
+Run `node --test tests/browser/materials-popup-press.spec.mjs` against the running host with `NEOUI_DEMO_URL` set. Repeat with `NEOUI_WEBKIT=1`. The test checks first-frame alignment within one CSS pixel, monotonic settling, stationary anchors, interrupted returns and reduced motion. The separate renderer and physical-device milestones below remain open.
 
 ### P1 drag comparison
 
