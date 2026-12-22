@@ -20,6 +20,8 @@ test('selection previews movement, stretches with speed and commits once on rele
         await page.goto(url.href);
         await page.getByRole('link',{name:'Selection',exact:true}).click();
         await page.waitForSelector('.stop-nav[data-selection-ready]');
+        // The bar and the browser-managed ToggleGroup mount independently.
+        await page.locator('.view-switch [data-neo-state-ready=true]').waitFor({state:'attached'});
         const route = page.locator('.trip-route');
         const list = page.getByRole('radio',{name:'List',exact:true});
         const map = page.getByRole('radio',{name:'Map',exact:true});

@@ -72,6 +72,7 @@ test('switch previews, commits once, resists a short drag and follows keyboard s
         await held.waitFor({state:'detached'});
         assert.deepEqual(await page.evaluate(()=>window.changes),['true']);
         assert.ok(await page.locator('.camera-grid').evaluate(el=>+getComputedStyle(el).opacity>0));
+        await settleColor();
         assert.equal(await color(),green);
         await down(51);
         await page.mouse.move(box.x+25,y);
