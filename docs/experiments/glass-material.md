@@ -4,6 +4,8 @@ The proposed NeoUI API gives an application one material preference alongside it
 
 ## Consumer contract
 
+**Keep consumer Razor unchanged.** An existing Button, Switch, Slider, ToggleGroup or menu keeps its parameters, bindings and child content. The proposed library integration requires no wrapper, mandatory `GlassScope`, backdrop registration, script tag, initialization call, React or consumer npm install. A theme change applies to already mounted controls and future instances, including portals. An explicitly supplied backdrop can improve rendering where the browser cannot sample arbitrary HTML. Missing or unsupported sources fall back to CSS.
+
 The proposed default is `Standard`. The switcher presents four presets using three underlying material values, `Standard`, `Frost`, and `Glass`. Sculpted pairs Standard with directional lighting. A supported component would default to `Inherit`. Resolve an explicit component choice first, then the nearest optional material scope, then the application default. Accessibility preferences determine what can actually be drawn. An application can set a different material around a toolbar or directly on a control. The app-wide workflow needs only the ordinary provider.
 
 In the proposed library integration, `ThemeService` owns the selected default and raises its existing theme-change notification. `AppProvider` cascades the material separately from `StyleVariant`. `ThemeSwitcher` writes to the service. Preserve user preference according to the same startup and persistence rules as the other theme choices. Portal hosts must carry the same resolved material as their triggering subtree.
@@ -43,6 +45,26 @@ Blazor owns values, navigation, selection, and event callbacks. NeoUI's existing
 - A marked still image can use a WebGL2 lens. Mark only regions where the picture represents the actual backdrop. The browser SVG path sees live text. A bounded content lens can sample explicit compound content. CSS frost remains the fallback.
 - Share frame scheduling, geometry work and picture resources. A screen with static glass should sleep. Wake for input, geometry, scene and visibility changes. Avoid unbounded caches and release resources on the last user.
 - Press, hover, sliding selection and trigger-to-popup motion are behavior. They can be tuned independently of material. Portal motion must follow the final positioned rectangle, leave content interactive and release any decorative exit layer promptly.
+
+## Internal browser primitives
+
+The names below describe responsibilities inside NeoUI. They introduce no public Razor components. The implementation lives under [the demo static assets](../../demo/NeoUI.Demo.Shared/wwwroot/glass/) until the library integration is qualified.
+
+| Responsibility | Implementation | Boundary |
+| --- | --- | --- |
+| GlassSurface | `surface.js` and the renderer in `glass.js` | Bind one host to one renderer handle. Reuse an existing face or create an inert decorative layer. Only its owner removes it. |
+| GlassLens | `glass-lens.js`, `packed.js` and the selection overlay in `content.js` | Fit a map to the painted source. Move it with measured geometry. Magnify clipped icons and text independently of surface scale. |
+| GlassMotion | `thumb-motion.js`, `spring.js` and `frames.js` | Normalize response settings, share the spring clock, and batch invalidated surfaces. Sleep at rest. |
+| GlassInteraction | `selection.js`, `controls.js`, `press.js` and `popups.js` | Translate gestures into preview poses. Preserve activation, native hit targets, focus, cancellation and committed values. |
+
+A navigation pill and segmented control share one selection implementation. Native SVG backdrop support lets the raised surface sample the bar directly. Otherwise the moving lens filters the bar already painted by the renderer. The switch and slider use that same filter path over their tracks. The switch supplies its own curved-end map. Dragging changes placement and optical strength without refitting the map or reading geometry back from the transformed face. Each mounted lens owns its SVG nodes. Identical shapes may share immutable packed maps within the bounded cache.
+
+### Library integration target
+
+1. The provider resolves material and palette. Components apply CSS tokens to their existing hosts and propagate resolved values through portals. Keep parameter binding, keyboard and accessibility semantics in NeoUI.
+2. After interactive render, an internal adapter imports the shared static asset on demand. It passes a host reference, role and normalized options. Only the adapter knows the browser handle. A late import or mount must check the current lifetime before applying it.
+3. Update the existing binding when appearance changes. On downgrade, cancel pending work and release filters, observers and borrowed styles. Preserve the semantic control, its value and focus. On disposal or remount, remove only renderer-owned decoration. A disconnected circuit must not leave an active frame loop.
+4. Keep the packaged runtime free of playground selectors and settings panels. CSS supplies the baseline before hydration and when enhancement is unavailable. No animation frame crosses the Blazor interop boundary.
 
 ## Shared implementation
 

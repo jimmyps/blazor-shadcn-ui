@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {thumbMotion} from '../../demo/NeoUI.Demo.Shared/wwwroot/glass/thumb-motion.js';
+import {thumbMotion, motionModeChanged, motionSettings} from '../../demo/NeoUI.Demo.Shared/wwwroot/glass/thumb-motion.js';
 
 // Advance the real spring scheduler at a fixed cadence without wall-clock
 // timing assertions. This test runs isolated from the browser suite.
@@ -47,4 +47,26 @@ for (const hz of [60,120]) test('lens response at '+hz+' Hz',t=>{
     assert.equal(lens.amount,0);
     assert.equal(lens.expansion,0);
     assert.ok(!frame,'no idle frames');
+});
+
+test('motion options keep the longer selection travel and the original response independent',()=>{
+    const values = new Map();
+    const style = {getPropertyValue:key=>values.get(key) ?? ''};
+    const defaults = motionSettings(style,true,1);
+    assert.deepEqual(defaults,{slow:1,refined:true,acceleration:true,flex:1,
+        separate:true,bounce:.38,optics:1,hold:220});
+    assert.equal(motionSettings(style,true,1,250).flex,.4);
+    assert.equal(motionSettings(style,true,1,0).flex,0);
+    const original = motionSettings(style,false,1);
+    assert.equal(original.separate,false);
+    assert.equal(original.flex,0);
+    assert.ok(motionModeChanged(defaults,original));
+    values.set('--thumb-bounce','0');
+    values.set('--thumb-hold','0');
+    const tuned = motionSettings(style,true,4);
+    assert.equal(tuned.bounce,0);
+    assert.equal(tuned.hold,0);
+    assert.equal(motionModeChanged(defaults,tuned),false);
+    values.set('--thumb-flex','0');
+    assert.ok(motionModeChanged(tuned,motionSettings(style,true,4)));
 });

@@ -8,6 +8,38 @@ The [Materials](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/gla
 
 **Order of work.** Qualify scrolling, menu motion and power on physical devices first. In parallel, finish the shared material contract and validate List / Map on devices. The experimental release decision follows those three milestones. The Notes experiment brings part of wave 7 forward for validation. The first rollout wave remains common actions and navigation.
 
+## Shared primitives and library integration
+
+The [consumer contract](glass-material.md#consumer-contract) keeps existing Razor and bindings valid. Theme selection is the app-wide opt-in. Local overrides remain optional.
+
+| Step | Status | Acceptance evidence |
+| --- | --- | --- |
+| Extract browser primitives inside the demo | First pass implemented | Share surface bindings, moving filters and motion settings across the existing controls. Preserve the switch map, native backdrop path, label alignment and the public demo entry points. |
+| Qualify rendering and cost | In progress | Compare held controls in both palettes across builds using identical viewports. Track map identity, frame intervals, DOM reads, SVG writes, texture uploads and teardown. Repeat on a physical iPhone before drawing device or energy conclusions. |
+| Integrate the provider and adapters | Planned | Exercise unmodified consumer examples on Server and WebAssembly. Switch presets with a field focused, a portal open and an import pending. Verify values, callbacks, focus and disposal. No mandatory scope, extra imports or per-control initialization. |
+| Package the shared assets | Planned after qualification | Move the internal JS and CSS behind the library static asset boundary. Retain upstream notices, lazy loading and solid fallbacks. Keep playground controls and demo artwork out of the package. |
+
+### First extraction results
+
+The comparison uses WebAssembly Release builds of `e76dd86` (public v53 source) and the first extraction. [Reproduction instructions](glass.md#compare-the-shared-lens-primitives) cover both the captures and the drag benchmark. We served the local build files to Playwright at the same origin, using 1240 × 850 viewports and a 1.5 device scale.
+
+All 16 held-state PNGs matched byte for byte after settling. The comparison covers four controls, light and dark, and two browser engines. In a separate check, 60 movements across unequal tab widths changed placement and width with a single map fit and no replacement image uploads. Changing optical bend refitted the map. Repeating an identical pose wrote no SVG attributes.
+
+The table summarizes three isolated 90-frame navigation drags per engine and build. Each cell gives the median of the three run-level statistics. Interval measurements use animation callbacks. The offset includes the intentional trailing stretch.
+
+| Engine and build | Median interval | p95 interval | Median offset | Rect reads / frame | SVG writes / frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chrome · v53 | 16.7 ms | 16.8 ms | 2.55 px | 0.47 | 0.01 |
+| Chrome · shared | 16.7 ms | 16.8 ms | 2.54 px | 0.47 | 0.01 |
+| WebKit · v53 | 16 ms | 29 ms | 2.50 px | 0 | 4.16 |
+| WebKit · shared | 16 ms | 30 ms | 2.50 px | 0 | 4.19 |
+
+Chrome used the native SVG backdrop. Playwright WebKit used a WebGL picture with a moving SVG filter on the painted bar. WebKit p95 intervals ranged from 26 to 45 ms on v53 and 29 to 33 ms after extraction. These runs cannot reliably distinguish a 1 ms change from run-to-run variation.
+
+The switch and slider no longer import the entire surface renderer through their map helper. Counting reachable static ES modules and their published Brotli files, the controls entry falls from 14 modules (61,009 bytes) to 7 (26,433 bytes). The full glass entry grows from 13 modules (57,135 bytes) to 15 (59,107 bytes). The playground's separate heart can still load the full renderer. Measuring whole-page transfer requires accounting for that shared import and the browser cache.
+
+Physical touch latency, frame presentation and power draw remain open device checks. Software WebKit tail intervals vary between runs. Keep the device milestone even when all visual and lifecycle checks pass.
+
 ## Interaction priorities
 
 These milestones track input and motion separately from the renderer work below. Start with [Interactions](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/glass/interactions/). The [motion settings and implementation notes](glass-material.md#button-interactions) describe the first experiment. Choose final growth, rim width and light intensity by component family and palette after reviewing the combinations on devices.

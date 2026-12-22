@@ -12,6 +12,7 @@ release configuration are unchanged.
 - `/experiments/glass/material` opens the four-preset live switcher with real NeoUI buttons.
 - `/experiments/glass/materials` opens the coastal popup playground, journal, theme settings and picture lens.
 - `/experiments/glass/notes` opens an editable sample notebook. Open the ellipsis menu and choose **Recent Notes** to see the two levels of glass.
+- `/experiments/glass/interactions/?demo=selection` and `?demo=controls` exercise the shared lens and motion primitives.
 - `/experiments/glass/lighting` opens the accepted bar and composer study.
 
 The recovered v26 Site source at `72b5e3f0` records the original local `feat/neoui-glass-poc` at `00ffe0f41cac12da3782e08f427a25bd747025a5`. The development branch was reconstructed on upstream `0f063ee0`. The Site archive retained Razor files, provider, router, docs and renderer assets. It omitted the layout, test suite and the original Git history. The restored layout, gallery entry and focused tests were recreated here.
@@ -84,7 +85,7 @@ same renderer. Tab/Shift+Tab/Enter, touch, URL history and deep links remain
 native/Blazor interactions. Active state reflects the selected URL destination;
 manual scrolling is not scrollspy.
 
-`wwwroot/glass/glass.js` is one dependency-free ES module with:
+`wwwroot/glass/glass.js` is the Blazor entry point for the [internal browser modules](glass-material.md#internal-browser-primitives). It exposes the following lifecycle.
 
 - `mount(element, options) -> handle`
 - `update(handle, options)`
@@ -145,7 +146,7 @@ The framework-independent geometry, quartic bezel and RGB recombination adapt
 with [refraction.ts](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/src/internal/refraction.ts)
 as a pipeline reference. Control ranges come from its `site/src/pages/pages.tsx`.
 Glisse is copyright (c) 2026 Kelvin Zhang, MIT licensed. The complete notice is
-embedded in `glass.js` and shipped as `GLISSE-LICENSE.txt`. The shader in `picture.js` is copied from its `internal/optics.ts` with the full
+embedded in `glass.js` and `packed.js` and shipped as `GLISSE-LICENSE.txt`. The shader in `picture.js` is copied from its `internal/optics.ts` with the full
 MIT notice. No React wrappers, upstream photographs, or runtime dependencies
 are imported.
 `landscape.svg` and card illustrations are original local artwork.
@@ -158,6 +159,24 @@ From the repository root, install the browser fixtures and run against a local h
 npm ci --prefix tests/browser
 CHROMIUM=/usr/bin/chromium NEOUI_DEMO_URL=http://127.0.0.1:3000 node --test --test-concurrency=1 tests/browser/glass-lab.spec.mjs tests/browser/materials*.spec.mjs
 ```
+
+### Compare the shared lens primitives
+
+Run these checks against each WebAssembly build in turn. Use the same browser versions, viewport, device scale and hardware. Give each build its own output directory. The capture script waits for the spring and color transitions to finish while the pointer is still held. Compare matching crops from the navigation pill, segmented control, switch and slider in both palettes.
+
+```sh
+export NEOUI_DEMO_URL=http://127.0.0.1:3000
+export MATERIAL_SCREENSHOTS=./lens-captures/candidate
+node --test tests/browser/thumb-motion.spec.mjs tests/browser/materials-frames.spec.mjs
+for engine in 0 1; do
+  export NEOUI_WEBKIT=$engine
+  node --test --test-concurrency=1 tests/browser/materials-{primitives,selection,controls}.spec.mjs
+  node tests/browser/materials-lens-captures.mjs
+  node tests/browser/materials-selection-bench.mjs
+done
+```
+
+The selection benchmark measures callback intervals, distance from the pointer target and DOM activity during a 90-frame drag. Run it separately from other tests. The primitive tests check resource ownership, map reuse across unequal widths, repeated poses, cleanup and fallback after a failed rasterization.
 
 ## Repeat the rendering benchmark
 

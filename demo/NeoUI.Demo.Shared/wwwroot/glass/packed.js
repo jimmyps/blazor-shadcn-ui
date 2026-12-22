@@ -1,3 +1,27 @@
+/*
+MIT License
+
+Copyright (c) 2026 Kelvin Zhang
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+// Rounded geometry and quartic profile adapted from Glisse lens.ts.
 // The SVG primitive has a single scale for both axes. Store signed pixel
 // offsets in R/G and derive the scale from the largest actual displacement.
 const cache = new Map();
@@ -39,4 +63,71 @@ export function packedMap(key, fields, w, h, bend, zoom) {
         cache.delete(oldest);
     }
     return entry;
+}
+
+// Glisse's round/superellipse edge geometry, limited to a small lens surface.
+function edge(x, y, w, h, exponent, radius) {
+    const qx = Math.abs(x) - w / 2 + radius, qy = Math.abs(y) - h / 2 + radius;
+    if (qx <= 0) return { distance: qy - radius, nx: 0, ny: Math.sign(y) };
+    if (qy <= 0) return { distance: qx - radius, nx: Math.sign(x), ny: 0 };
+    const level = (qx ** exponent + qy ** exponent) ** (1 / exponent);
+    const gx = (qx / Math.max(level, .001)) ** (exponent - 1);
+    const gy = (qy / Math.max(level, .001)) ** (exponent - 1);
+    const length = Math.hypot(gx, gy) || 1;
+    return { distance: (level - radius) / length, nx: Math.sign(x) * gx / length, ny: Math.sign(y) * gy / length };
+}
+// Quartic bezel profile adapted from lens.ts. Normalized Snell refraction.
+const profile = Array.from({length:256}, (_, i) => {
+    const t=Math.max(.004,i/255), surface=(1-(1-t)**4)**.25;
+    const incident=Math.atan((1-t)**3/surface**3);
+    return Math.tan(incident-Math.asin(Math.sin(incident)/1.5))*(.6+surface);
+});
+const maximum = Math.max(...profile);
+export function maps(w, h, depth, exponent, radius = h / 2, contrast = 0) {
+    const data=Array.from({length:4},()=>new Float32Array(w*h));
+    // The displacement map has a spare blue channel. Use it as a soft
+    // mask for the outer part of the bezel without another image upload.
+    if (contrast) data.push(new Uint8Array(w*h));
+    const band=depth*h/2,reach=3.2*band;
+    for (let row=0;row<h;row++) for (let col=0;col<w;col++) {
+        const x=col+.5-w/2,y=row+.5-h/2,at=edge(x,y,w,h,exponent,radius);
+        const t=Math.min(1,Math.max(0,-at.distance/band));
+        const index=t*255, low=Math.floor(index);
+        const amount=at.distance<0 && -at.distance<band ? (profile[low]+(profile[Math.min(255,low+1)]-profile[low])*(index-low))/maximum : 0;
+        const offset=row*w+col;
+        data[0][offset]=-at.nx*amount*band/w;data[1][offset]=-at.ny*amount*band/h;
+        if (contrast) {
+            const u=Math.max(0,1-t*(contrast<0 ? 3 : 1.25));
+            data[4][offset]=Math.round(255*u*u*(3-2*u));
+        }
+        // Ease magnification near the edge so it can still see the color
+        // beneath it. Limit the shift on long bars and narrow bezels.
+        if (contrast>0 && data[4][offset]) {
+            const lift=data[4][offset]/255;
+            data[2][offset]=(-x+lift*Math.max(-reach,Math.min(reach,.55*x)))/w;
+            data[3][offset]=(-y+lift*Math.max(-reach,Math.min(reach,.55*y)))/h;
+        } else {
+            data[2][offset]=-x/w;data[3][offset]=-y/h;
+        }
+    }
+    return data;
+}
+// Fit the moving selection once. Its interior magnifies the source and the
+// curved shoulders pull the image inward. The mask fades to neutral off-face.
+export function selectionMap(pose,settings,box) {
+    const w=Math.max(1,Math.round(pose.width)), h=pose.height;
+    const depth=Math.max(.42,settings.depth);
+    const zoom=pose.zoom, bend=settings.bend*.65;
+    const ax=box ? pose.barWidth : 1, ay=box ? pose.barHeight : 1;
+    return packedMap(`selection:${w}:${h}:${depth}:${bend}:${zoom}:${ax}:${ay}`,()=>{
+        const fields=maps(w,h,depth,2);
+        for(let i=0;i<w*h;i++){
+            const x=i%w+.5-w/2, y=Math.floor(i/w)+.5-h/2;
+            const inside=h/2-Math.hypot(Math.max(0,Math.abs(x)-(w-h)/2),y);
+            const fade=Math.max(0,Math.min(1,inside/Math.min(7,h*.15)));
+            fields[0][i]*=fade/ax;fields[2][i]*=fade/ax;
+            fields[1][i]*=fade/ay;fields[3][i]*=fade/ay;
+        }
+        return fields;
+    },w,h,bend,zoom);
 }

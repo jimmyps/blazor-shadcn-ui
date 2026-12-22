@@ -1,5 +1,6 @@
 import {selectionItems} from './selection.js';
-import {boxUnits,createLens,releaseUnusedLensCaches} from './upstream/lens.js';
+import {createGlassLens} from './glass-lens.js';
+import {createLens,releaseUnusedLensCaches} from './upstream/lens.js';
 // Browser-only adapter around Glisse's SVG DOM-content engine. No raster DOM
 // screenshot: the browser paints text, SVG icons and CSS layers into the filter.
 export function createContentRefraction(glass,content,{makeLens=createLens}={}) {
@@ -31,42 +32,7 @@ export function createContentRefraction(glass,content,{makeLens=createLens}={}) 
         destroy(){if(gone)return;gone=true;lens.destroy();glass.style.removeProperty('--neoui-lens-exponent');glass.style.removeProperty('--lg-lens-shine');releaseUnusedLensCaches();}
     };
 }
-let nextSelection=0;
-// Refract the painted WebGL bar with one map throughout the drag. Keep
-// the lettering out of this filter's coordinate space.
-export function selectionFilter() {
-    function svg(name,attributes) {
-        const node=document.createElementNS('http://www.w3.org/2000/svg',name);
-        for(const [k,v] of Object.entries(attributes))node.setAttribute(k,v);
-        return node;
-    }
-    const box=boxUnits(), units=box?'objectBoundingBox':'userSpaceOnUse';
-    const root=svg('svg',{width:0,height:0,'aria-hidden':true});
-    root.style.cssText='position:absolute;pointer-events:none';
-    const id='neo-selection-'+(++nextSelection);
-    const filter=svg('filter',{id,filterUnits:'objectBoundingBox',primitiveUnits:units,
-        x:0,y:0,width:1,height:1,'color-interpolation-filters':'sRGB'});
-    const image=svg('feImage',{preserveAspectRatio:'none',result:'lens'});
-    const displacement=svg('feDisplacementMap',{in:'SourceGraphic',in2:'field',xChannelSelector:'R',yChannelSelector:'G'});
-    filter.append(image,svg('feFlood',{'flood-color':'rgb(128,128,128)',result:'neutral'}),
-        svg('feComposite',{in:'lens',in2:'neutral',operator:'over',result:'field'}),displacement);
-    root.append(filter);
-    document.body.append(root);
-    let last,scale;
-    return {
-        box, url:`url("#${id}")`,
-        place(map,amount,{x,y,w,h,barWidth,barHeight}) {
-            if(map!==last){image.setAttribute('href',map.url);last=map;}
-            const sx=box?barWidth:1,sy=box?barHeight:1;
-            image.setAttribute('x',x/sx);image.setAttribute('y',y/sy);
-            image.setAttribute('width',w/sx);image.setAttribute('height',h/sy);
-            const reach=amount*map.scale;
-            if(reach!==scale){displacement.setAttribute('scale',reach);scale=reach;}
-        },
-        destroy(){root.remove();}
-    };
-}
-export function createLabelRefraction(bar,surface,makeMap) {
+function createLabelRefraction(bar) {
     const overlay=document.createElement('span');overlay.className='neo-glass-label-overlay';overlay.setAttribute('aria-hidden','true');overlay.setAttribute('inert','');
     const plain=overlay.cloneNode(false);
     // The clip stays in bar coordinates. Only the inner strip is magnified,
@@ -74,7 +40,6 @@ export function createLabelRefraction(bar,surface,makeMap) {
     const zoomed=document.createElement('span');
     zoomed.className='neo-glass-label-zoom';
     overlay.append(zoomed);
-    let filter, map, fit;
     function clipInk({x,y,w,h,rx,barWidth:width,barHeight:height}) {
         const ry=h/2;
         const pill=`M${x+rx} ${y}H${x+w-rx}a${rx} ${ry} 0 0 1 0 ${h}H${x+rx}a${rx} ${ry} 0 0 1 0 ${-h}Z`;
@@ -108,14 +73,12 @@ export function createLabelRefraction(bar,surface,makeMap) {
     };
     function deactivate() {
         if(!overlay.isConnected && !bar.hasAttribute('data-label-lensing'))return;
-        surface.style.removeProperty('filter');
         delete bar.dataset.labelLensing;
         overlay.remove();plain.remove();
-        fit=null;
     }
     return {
         refreshLayout(){if(overlay.isConnected)sync();},
-        update(amount,settings,pose,native){
+        update(amount,settings,pose){
             if(gone)return;
             if(amount<=.01 || !settings.refract){deactivate();return;}
             if(!overlay.isConnected){sync();bar.append(plain,overlay);}
@@ -124,17 +87,59 @@ export function createLabelRefraction(bar,surface,makeMap) {
             // Label magnification leaves the underlying bar's displacement map intact.
             const contentScale = pose.contentScale || pose.zoom;
             zoomed.style.transform=`scale(${1+amount*(contentScale-1)})`;
-            if(!native) {
-                filter ??= selectionFilter();
-                const key=[pose.barWidth,pose.barHeight,settings.bend,settings.depth,pose.zoom].join(':');
-                if(key!==fit){map=makeMap(pose,settings,filter.box);fit=key;}
-                filter.place(map,amount,pose);
-                if(surface.style.filter!==filter.url)surface.style.filter=filter.url;
-            } else if(filter && surface.style.filter===filter.url) {
-                surface.style.removeProperty('filter');
-            }
             if(!bar.hasAttribute('data-label-lensing'))bar.dataset.labelLensing='true';
         },
-        destroy(){if(gone)return;gone=true;deactivate();filter?.destroy();}
+        destroy(){if(gone)return;gone=true;deactivate();}
+    };
+}
+
+// One pose drives both the magnified ink and the sampled surface. Keep
+// the native backdrop on the moving face, never on top of a filtered bar.
+export function createSelectionOverlay(bar, surface, bindSurface) {
+    const labels = createLabelRefraction(bar);
+    const lens = createGlassLens(surface);
+    let binding, key;
+    function paint(face, amount, settings, pose) {
+        labels.update(amount, settings, pose);
+        if (amount <= .01) {
+            lens.hide();
+            if (key) binding.update({...settings, selection:true, inspector:false, enhanced:false, statusId:null});
+            key = null;
+            face.removeAttribute('data-glass-renderer');
+            return;
+        }
+        if (!binding) {
+            binding = bindSurface(face);
+            face.style.setProperty('--glass-tint','var(--selection-tint,0%)');
+        }
+        if (!settings.useNative || !settings.refract) {
+            binding.release();
+            key = null;
+            if (settings.refract) lens.draw(amount, pose, settings);
+            else lens.hide();
+            const renderer = settings.refract ? 'svg-content' : 'frost';
+            if (face.dataset.glassMode !== 'enhanced') face.dataset.glassMode = 'enhanced';
+            if (face.dataset.glassRenderer !== renderer) face.dataset.glassRenderer = renderer;
+            return;
+        }
+        lens.hide();
+        // CSS transforms carry the native map through lift and stretch.
+        const strength = settings.renderer ? 1 : amount;
+        const next = [settings.renderer,settings.rimWidth,settings.bend,settings.zoom,
+            settings.depth,settings.saturation,settings.dispersion,settings.lensBlur,
+            settings.edgeContrast,settings.packed,strength,Math.round(pose.width),pose.height].join(':');
+        if (next === key) return;
+        key = next;
+        binding.update({...settings, selection:true, inspector:false, enhanced:true, statusId:null,
+            zoom:1+(settings.zoom-1)*strength, bend:settings.bend*strength});
+    }
+    return {
+        paint,
+        refreshLayout: labels.refreshLayout,
+        destroy() {
+            labels.destroy();
+            lens.clear();
+            binding?.destroy();
+        }
     };
 }

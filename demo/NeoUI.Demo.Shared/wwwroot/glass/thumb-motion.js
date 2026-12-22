@@ -2,6 +2,29 @@
 // pointer position never wait for any of these springs.
 import { createSpring } from './spring.js';
 
+// Read only on configuration changes. Each control keeps its own travel
+// distance and flex sensitivity, while the response and defaults are shared.
+export function motionSettings(style, refined, slow, flexDivisor = 100) {
+    function read(name, fallback) {
+        const value = parseFloat(style.getPropertyValue('--thumb-' + name));
+        return Number.isFinite(value) ? value : fallback;
+    }
+    const acceleration = refined && !!read('acceleration', 1);
+    return {
+        slow, refined, acceleration,
+        flex: acceleration && flexDivisor ? read('flex', 100) / flexDivisor : 0,
+        separate: refined && !!read('separate', 1),
+        bounce: read('bounce', 38) / 100,
+        optics: read('optics', 100) / 100,
+        hold: read('hold', 220)
+    };
+}
+
+export function motionModeChanged(previous, next) {
+    return previous && (previous.refined !== next.refined || previous.separate !== next.separate ||
+        previous.acceleration !== next.acceleration || (previous.flex > 0) !== (next.flex > 0));
+}
+
 export function thumbMotion(draw, linked = { stiffness:625, damping:42 }) {
     let size = 0, light = 0, fast = 0, slow = 0;
     let settings, pressedAt = -Infinity, timer;

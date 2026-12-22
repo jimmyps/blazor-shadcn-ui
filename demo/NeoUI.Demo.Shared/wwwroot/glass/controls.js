@@ -1,17 +1,16 @@
 // The actual switch, native range and toggle retain NeoUI's browser field
 // controllers. Only the decorative tracks and thumbs use these springs.
 import { createSpring } from './spring.js';
-import { thumbMotion } from './thumb-motion.js';
-import { selectionFilter } from './content.js';
+import { thumbMotion, motionSettings, motionModeChanged } from './thumb-motion.js';
+import { createGlassLens } from './glass-lens.js';
 import { packedMap } from './packed.js';
-import { selectionMap } from './glass.js';
 
 const clamp = value => Math.max(0, Math.min(1, value));
 
 // Pull the ends of the live track into the raised switch. A normal magnifier
 // samples mostly solid green here. The narrow return at the rim is sampled at
 // 4x so the curved track boundary stays smooth on high-density displays.
-function switchMap({barWidth,barHeight},box) {
+function switchMap({barWidth,barHeight},settings,box) {
     const w=34*4, h=28*4;
     const sx=box ? barWidth : 1, sy=box ? barHeight : 1;
     return packedMap(`switch:${sx}:${sy}`,()=>{
@@ -27,41 +26,25 @@ function switchMap({barWidth,barHeight},box) {
     },w,h,1,1);
 }
 
-// Refract the painted rail (including ticks) directly in both Chromium and
-// WebKit. Fit a small displacement map once, then move it with the thumb.
+// Measure the track on resize. Both controls pass their local pose to the
+// same painted-source lens as the selection overlay.
 function trackLens(track, width) {
-    let filter, map, compressed, barWidth, barHeight, failed = false;
-    function clear() {
-        track.style.removeProperty('filter');
-        filter?.destroy();
-        filter = map = null;
-    }
+    const lens = createGlassLens(track);
+    const settings = {depth:.6, bend:1.4};
+    const pose = {width, height:28, zoom:1.2};
     return {
         resize() {
-            barWidth = track.offsetWidth;
-            barHeight = track.offsetHeight;
-            map = null;
+            pose.barWidth = track.offsetWidth;
+            pose.barHeight = track.offsetHeight;
         },
         draw(center, w, h, amount, compress = false) {
-            if (failed || !barWidth || !barHeight || amount < .01) {
-                if (filter) track.style.removeProperty('filter');
-                return;
-            }
-            filter ??= selectionFilter();
-            const pose = {barWidth, barHeight, width, height:28, zoom:1.2,
-                x:center-w/2, y:(barHeight-h)/2, w, h};
-            if (!map || compressed !== compress) {
-                compressed = compress;
-                try {
-                    map = compress ? switchMap(pose,filter.box) :
-                        selectionMap(pose, {depth:.6, bend:1.4}, filter.box);
-                }
-                catch { failed = true; clear(); return; } // Keep the CSS thumb on restricted canvases.
-            }
-            filter.place(map, amount, pose);
-            if (!track.style.filter) track.style.filter = filter.url;
+            pose.x = center - w/2;
+            pose.y = (pose.barHeight - h)/2;
+            pose.w = w;
+            pose.h = h;
+            lens.draw(amount, pose, settings, compress ? switchMap : undefined);
         },
-        clear
+        clear: lens.clear
     };
 }
 
@@ -267,14 +250,11 @@ export function mount(root) {
         slide.tune(1024*speed*speed,64*speed*read('switch-damping')/100);
         trail.tune(625/(slow*slow),42/slow);
         const previous = feel;
-        feel = { slow, refined:root.dataset.refined==='true', tint:read('drag-tint')/100,
-            acceleration:!!read('thumb-acceleration'), flex:read('thumb-flex')/100, separate:!!read('thumb-separate'),
-            bounce:read('thumb-bounce')/100, optics:read('thumb-optics')/100, hold:read('thumb-hold') };
-        if (!feel.acceleration) feel.flex = 0;
+        feel = motionSettings(root.style, root.dataset.refined==='true', slow);
+        feel.tint = read('drag-tint')/100;
         toggle.configure(feel);
         exposure.configure(feel);
-        if (!motion || !previousMotion || previous.refined !== feel.refined || previous.separate !== feel.separate ||
-            previous.acceleration !== feel.acceleration || (previous.flex > 0) !== (feel.flex > 0)) cancel();
+        if (!motion || !previousMotion || motionModeChanged(previous, feel)) cancel();
         if (!motion) {
             switchGlass.clear();
             sliderGlass.clear();

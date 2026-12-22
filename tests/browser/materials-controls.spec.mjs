@@ -203,8 +203,17 @@ test('phone touch commits and cancels switch drags and moves the native range', 
             await touch('Move',r.x+52,r.y+24);
             await page.waitForSelector('.switch-track[style*="filter"]');
             assert.equal(await page.locator('.grid-switch').getAttribute('data-preview'),'true');
+            // CDP can acknowledge a touch before the browser delivers its pointer event.
+            // Check the preview immediately after that event reaches the window.
+            await page.evaluate(type=>{
+                window.previewAtRelease = undefined;
+                window.addEventListener(type,()=>{
+                    window.previewAtRelease = document.querySelector('.grid-switch').getAttribute('data-preview');
+                },{once:true});
+            },action==='Cancel' ? 'pointercancel' : 'pointerup');
             await touch(action);
-            assert.equal(await page.locator('.grid-switch').getAttribute('data-preview'),null);
+            await page.waitForFunction(()=>window.previewAtRelease!==undefined);
+            assert.equal(await page.evaluate(()=>window.previewAtRelease),null);
             await page.waitForSelector('.switch-track[style*="filter"]',{state:'detached'});
             assert.equal(await grid.getAttribute('aria-checked'),String(action==='End'));
         }

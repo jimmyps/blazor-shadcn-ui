@@ -30,10 +30,12 @@ SOFTWARE.
 import { attachPaperEdge } from './paper.js';
 import { createPictureLens, rimLight } from './picture.js';
 import { mountButtonPress } from './press.js';
-import { packedMap } from './packed.js';
+import { packedMap, maps } from './packed.js';
+export { selectionMap } from './packed.js';
+import { createGlassSurface } from './surface.js';
 import { createFrameTask } from './frames.js';
 import { createSelection } from './selection.js';
-import { createContentRefraction, createLabelRefraction } from './content.js';
+import { createContentRefraction, createSelectionOverlay } from './content.js';
 import { drawsLens, createDrawnLens } from './upstream/drawn.js';
 const NS = 'http://www.w3.org/2000/svg';
 const instances = new Map();
@@ -78,17 +80,6 @@ function appearance(state, options) {
     if(state.resetKey!==options.resetKey){state.offsetX=state.offsetY=0;state.resetKey=options.resetKey;}
 }
 
-// Glisse's round/superellipse edge geometry, limited to a small lens surface.
-function edge(x, y, w, h, exponent, radius) {
-    const qx = Math.abs(x) - w / 2 + radius, qy = Math.abs(y) - h / 2 + radius;
-    if (qx <= 0) return { distance: qy - radius, nx: 0, ny: Math.sign(y) };
-    if (qy <= 0) return { distance: qx - radius, nx: Math.sign(x), ny: 0 };
-    const level = (qx ** exponent + qy ** exponent) ** (1 / exponent);
-    const gx = (qx / Math.max(level, .001)) ** (exponent - 1);
-    const gy = (qy / Math.max(level, .001)) ** (exponent - 1);
-    const length = Math.hypot(gx, gy) || 1;
-    return { distance: (level - radius) / length, nx: Math.sign(x) * gx / length, ny: Math.sign(y) * gy / length };
-}
 function outline(w, h, exponent) {
     const r = h / 2, points = [];
     for (const [cx, cy, sx, sy, reverse] of [[w-r,r,1,-1,true],[w-r,h-r,1,1,false],[r,h-r,-1,1,true],[r,r,-1,-1,false]]) {
@@ -98,61 +89,6 @@ function outline(w, h, exponent) {
         }
     }
     return `M${points.join('L')}Z`;
-}
-// Quartic bezel profile adapted from lens.ts. Normalized Snell refraction.
-const profile = Array.from({length:256}, (_, i) => {
-    const t=Math.max(.004,i/255), surface=(1-(1-t)**4)**.25;
-    const incident=Math.atan((1-t)**3/surface**3);
-    return Math.tan(incident-Math.asin(Math.sin(incident)/1.5))*(.6+surface);
-});
-const maximum = Math.max(...profile);
-function maps(w, h, depth, exponent, radius = h / 2, contrast = 0) {
-    const data=Array.from({length:4},()=>new Float32Array(w*h));
-    // The displacement map has a spare blue channel. Use it as a soft
-    // mask for the outer part of the bezel without another image upload.
-    if (contrast) data.push(new Uint8Array(w*h));
-    const band=depth*h/2,reach=3.2*band;
-    for (let row=0;row<h;row++) for (let col=0;col<w;col++) {
-        const x=col+.5-w/2,y=row+.5-h/2,at=edge(x,y,w,h,exponent,radius);
-        const t=Math.min(1,Math.max(0,-at.distance/band));
-        const index=t*255, low=Math.floor(index);
-        const amount=at.distance<0 && -at.distance<band ? (profile[low]+(profile[Math.min(255,low+1)]-profile[low])*(index-low))/maximum : 0;
-        const offset=row*w+col;
-        data[0][offset]=-at.nx*amount*band/w;data[1][offset]=-at.ny*amount*band/h;
-        if (contrast) {
-            const u=Math.max(0,1-t*(contrast<0 ? 3 : 1.25));
-            data[4][offset]=Math.round(255*u*u*(3-2*u));
-        }
-        // Ease magnification near the edge so it can still see the color
-        // beneath it. Limit the shift on long bars and narrow bezels.
-        if (contrast>0 && data[4][offset]) {
-            const lift=data[4][offset]/255;
-            data[2][offset]=(-x+lift*Math.max(-reach,Math.min(reach,.55*x)))/w;
-            data[3][offset]=(-y+lift*Math.max(-reach,Math.min(reach,.55*y)))/h;
-        } else {
-            data[2][offset]=-x/w;data[3][offset]=-y/h;
-        }
-    }
-    return data;
-}
-// Fit the moving selection once. Its interior magnifies the label and the
-// curved shoulders pull the image inward. The mask fades to neutral off-face.
-export function selectionMap(pose,settings,box) {
-    const w=Math.max(1,Math.round(pose.width)), h=pose.height;
-    const depth=Math.max(.42,settings.depth);
-    const zoom=pose.zoom, bend=settings.bend*.65;
-    const ax=box ? pose.barWidth : 1, ay=box ? pose.barHeight : 1;
-    return packedMap(`selection:${w}:${h}:${depth}:${bend}:${zoom}:${ax}:${ay}`,()=>{
-        const fields=maps(w,h,depth,2);
-        for(let i=0;i<w*h;i++){
-            const x=i%w+.5-w/2, y=Math.floor(i/w)+.5-h/2;
-            const inside=h/2-Math.hypot(Math.max(0,Math.abs(x)-(w-h)/2),y);
-            const fade=Math.max(0,Math.min(1,inside/Math.min(7,h*.15)));
-            fields[0][i]*=fade/ax;fields[2][i]*=fade/ax;
-            fields[1][i]*=fade/ay;fields[3][i]*=fade/ay;
-        }
-        return fields;
-    },w,h,bend,zoom);
 }
 // Lift chroma around the sampled luminance in daylight. Neutral paper
 // stays neutral. Dark glass uses the existing screen curve.
@@ -304,7 +240,7 @@ function paint(state) {
         if(element.style.getPropertyValue('--active-width')!==width)element.style.setProperty('--active-width',width);
     }
     render(state);
-    state.labelLens?.refreshLayout();
+    state.overlay?.refreshLayout();
     state.selectionController?.update(state);
 }
 
@@ -495,6 +431,11 @@ function renderCompound(state,solid,source) {
     attribute(state.element,'data-glass-renderer',state.drawnContent?'webgl-content':'svg-content');
     status(state,'enhanced',state.drawnContent?'WebGL content lens · text and images':'SVG compound lens · live text, image and CSS layers');
 }
+const renderer = { mount, update, refresh, cleanup };
+export function bindSurface(host) {
+    return createGlassSurface(host, renderer);
+}
+
 export function mount(element, options={}) {
     for (const state of instances.values()) if (state.element===element) cleanup(state.id);
     const id=++nextId;
@@ -515,42 +456,8 @@ export function mount(element, options={}) {
         return () => render(state,{box,source});
     });
     if(!state.inspector && !state.selection && !options.surfaceOnly) {
-        state.labelLens=createLabelRefraction(element,state.surface,selectionMap);
-        state.selectionController=createSelection(element,(face,amount,settings,pose)=>{
-            const native=settings.useNative && settings.refract;
-            state.labelLens.update(amount,settings,pose,native);
-            if(amount>.01) {
-                if(!state.selectionSurface){
-                    state.selectionSurface=document.createElement('span');state.selectionSurface.className='neo-glass-surface';
-                    face.append(state.selectionSurface);face.style.setProperty('--glass-tint','var(--selection-tint,0%)');
-                }
-                if(!native) {
-                    if(state.selectionHandle!=null) {
-                        cleanup(state.selectionHandle);
-                        state.selectionHandle=null;
-                    }
-                    attribute(face,'data-glass-mode','enhanced');
-                    attribute(face,'data-glass-renderer',settings.refract?'svg-content':'frost');
-                    return;
-                }
-                // Native backdrop sampling tracks the transformed face on its
-                // own. Only changes in optics or layout require a new paint.
-                const strength=settings.renderer ? 1 : amount;
-                const key=[settings.renderer,settings.rimWidth,settings.bend,settings.zoom,
-                    settings.depth,settings.saturation,settings.dispersion,settings.lensBlur,
-                    settings.edgeContrast,settings.packed,strength,Math.round(pose.width),pose.height].join(':');
-                if(state.selectionHandle!=null && state.selectionKey===key)return;
-                state.selectionKey=key;
-                const options={...settings,selection:true,inspector:false,enhanced:true,statusId:null,
-                    zoom:1+(settings.zoom-1)*strength,bend:settings.bend*strength};
-                if(state.selectionHandle==null)state.selectionHandle=mount(face,options);
-                else update(state.selectionHandle,options);
-            } else {
-                if(state.selectionHandle!=null && state.selectionKey)update(state.selectionHandle,{...settings,selection:true,inspector:false,enhanced:false,statusId:null});
-                state.selectionKey=null;
-                face.removeAttribute('data-glass-renderer');
-            }
-        });
+        state.overlay=createSelectionOverlay(element,state.surface,bindSurface);
+        state.selectionController=createSelection(element,state.overlay.paint);
     }
     state.visibility=()=>paint(state);document.addEventListener('visibilitychange',state.visibility);
     // A changed label can move its siblings without changing their sizes.
@@ -641,10 +548,8 @@ export function cleanup(id) {
     const state=instances.get(id);if(!state)return;
     state.releasePress?.();
     state.selectionController?.destroy();
-    state.labelLens?.destroy();
+    state.overlay?.destroy();
     releaseContent(state);
-    if(state.selectionHandle!=null)cleanup(state.selectionHandle);
-    state.selectionSurface?.remove();
     state.task.destroy();document.removeEventListener('visibilitychange',state.visibility);
     state.intersection?.disconnect();state.resize.disconnect();state.theme.disconnect();
     if(state.down) {

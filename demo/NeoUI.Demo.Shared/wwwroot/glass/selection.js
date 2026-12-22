@@ -1,5 +1,5 @@
 import { createSpring } from './spring.js';
-import { thumbMotion } from './thumb-motion.js';
+import { thumbMotion, motionSettings, motionModeChanged } from './thumb-motion.js';
 // Plain-browser adaptation of Glisse segments.tsx's slide/lift choreography.
 // MIT, Copyright (c) 2026 Kelvin Zhang. Full notice: ./GLISSE-LICENSE.txt.
 const itemSelector = 'a[href],button[role=radio]';
@@ -38,7 +38,7 @@ export function createSelection(bar, paintLens) {
         const scaleX = 1 + liftX * expansion + stretch / width;
         const scaleY = (1 + liftY * expansion) / (1 + .28 * stretch / width);
         const key = [shift,width,scaleX,scaleY,raised,settings.enhanced,settings.renderer,settings.rimWidth,settings.bend,settings.depth,
-            settings.dispersion,settings.zoom,contentScale,settings.saturation,settings.lensBlur,color,rim].join(':');
+            settings.dispersion,settings.zoom,contentScale,settings.saturation,settings.lensBlur,settings.edgeContrast,settings.packed,color,rim].join(':');
         if (key === lastPaint) return;
         lastPaint = key;
         face.style.width = width + 'px';
@@ -96,17 +96,11 @@ export function createSelection(bar, paintLens) {
         rim = read('--glass-rim',0);
         color = style.color;
         const refined = read('--selection-refined',0) === 1;
-        const acceleration = refined && !!read('--thumb-acceleration',1);
-        const previousFeel = feel;
-        // These bars span several thumb lengths. Normalize flex sensitivity
-        // so a fast sweep has room to grow before reaching the stretch limit.
-        feel = { refined, acceleration, slow, flex:acceleration && extra ? read('--thumb-flex',100)/250 : 0,
-            separate:refined && !!read('--thumb-separate',1), bounce:read('--thumb-bounce',38)/100,
-            optics:read('--thumb-optics',100)/100, hold:read('--thumb-hold',220) };
+        // A longer sweep needs more room before reaching maximum flex.
+        const nextFeel = motionSettings(style, refined, slow, extra ? 250 : 0);
+        const changed = motionModeChanged(feel, nextFeel);
+        feel = nextFeel;
         lens.configure(feel);
-        const changed = previousFeel && (previousFeel.refined !== refined ||
-            previousFeel.separate !== feel.separate || previousFeel.acceleration !== acceleration ||
-            (previousFeel.flex > 0) !== (feel.flex > 0));
         tune(gesture?.moved);
         // Measure only on layout or state changes. Centers handle unequal
         // labels and the nested ToggleGroup without relying on offsetParent.

@@ -46,7 +46,7 @@ export function start(root) {
     const handles=new Map(),panels=new Map();
     let optics, revision=0, settings, scene;
     function clear() {
-        for (const id of handles.values()) optics.cleanup(id);
+        for (const surface of handles.values()) surface.destroy();
         handles.clear();
         scene?.destroy();
         scene=null;
@@ -65,13 +65,13 @@ export function start(root) {
             zoom:panel ? 1 : settings.zoom,
             quality:settings.quality==='auto' ? (kind==='control'||panel?'standard':'advanced') : settings.quality
         };
-        if(handles.has(host)) optics.update(handles.get(host),options);
-        else handles.set(host,optics.mount(host,options));
+        if(!handles.has(host)) handles.set(host,optics.bindSurface(host));
+        handles.get(host).update(options);
     }
     const popups=observePopups(root,(panel,open)=>{
         if (!open) {
             const host=panels.get(panel);
-            if (handles.has(host)) optics.cleanup(handles.get(host));
+            handles.get(host)?.destroy();
             handles.delete(host);
             host?.remove();
             panels.delete(panel);
@@ -112,8 +112,8 @@ export function start(root) {
                 scene?.destroy();
                 scene=null;
             } else scene ??= createMaterialsScene(root,()=>{
-                for(const [host,id] of handles) {
-                    if (host.dataset.materialFace==='nav' || host.dataset.materialFace==='panel') optics.refresh(id);
+                for(const [host,surface] of handles) {
+                    if (host.dataset.materialFace==='nav' || host.dataset.materialFace==='panel') surface.refresh();
                 }
             });
             for (const host of root.querySelectorAll('[data-material-face]')) applyFace(host);
