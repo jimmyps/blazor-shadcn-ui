@@ -14,7 +14,7 @@ These milestones track input and motion separately from the renderer work below.
 
 | Priority | Scope | Review criterion |
 | --- | --- | --- |
-| P0 · Implemented | Button and circular icon press, contact lighting, directional stretch, release and a tuning playground | Compare Touch and Mouse at full and quarter speed. A rapid tap activates once. Dragging changes the glass while content and hit targets stay fixed. Cancel, remount, keyboard and reduced motion work. |
+| P0 · Implemented | Button and circular icon press, contact lighting, directional stretch, release and a tuning playground | Compare Touch and Mouse at full and quarter speed. A rapid tap activates once. Dragging stretches the glass, text and icons together while the native hit target and focus ring stay fixed. Cancel, remount, keyboard and reduced motion work. |
 | P1 · Next | Navigation pill and List / Map segmented control | Lift into a lens and stretch with movement speed. Let the leading edge follow the finger and the trailing edge catch up. Resist overscroll at either end. Commit selection once and keep vertical scrolling available. |
 | P2 | Select, Dropdown, Popover and Notes | Hand off the press pose to the existing popup morph. Avoid a second bounce or a flash at the trigger. Keep the existing synchronized text motion and keyboard focus through interruption and nested menus. |
 | P3 | Switch, Slider and Toggle | A switch thumb stretches and snaps. A slider lens exposes the value beneath the finger. A toggle keeps its selected state distinct from temporary contact feedback. |
@@ -22,7 +22,7 @@ These milestones track input and motion separately from the renderer work below.
 
 For each phase, record the renderer and backdrop, compare identical gestures on the previous build and check idle callbacks, map identity and texture uploads. Follow [Apple’s interaction principles](https://developer.apple.com/videos/play/wwdc2025/219/) and compare with [Glisse](https://github.com/0kzh/glisse/blob/main/src/internal/press.ts). Velocity-dependent selection stretch is a proposed NeoUI experiment.
 
-### P0 button comparison
+### P0 button comparison (before foreground stretch)
 
 On the WebAssembly live switcher route, compare **Record visit** in Liquid using Chrome headless with software WebGL at 1152 × 800. Send one synthetic touch move per animation frame along a 55 × 16 px elliptical path. Discard 12 frames and measure 130 more. Two runs per build, ordered previous → candidate → candidate → previous, produced the following results.
 

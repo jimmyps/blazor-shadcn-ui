@@ -19,7 +19,13 @@
 .material-trigger .lab-glass-face { z-index:-1; --glass-rim:inherit; box-shadow:none; }
 /* The CSS inset highlights follow Rim. A second, uniform SVG stroke flattens the bevel. */
 .material-trigger .neo-glass-optics [data-rim] { display:none; }
-.material-trigger .neo-glass-surface { transform:var(--press-transform,none); }
+/* Select supplies its own value and chevron as separate flex items. */
+.material-trigger > .lab-material-label { display:inline-flex;align-items:center;gap:inherit; }
+.material-trigger > :is(.lab-material-label,[data-neo-placeholder],svg) { pointer-events:none; }
+@media (prefers-reduced-motion:no-preference) {
+    .material-trigger .neo-glass-surface,
+    .material-trigger > :is(.lab-material-label,[data-neo-placeholder],svg) { transform:var(--press-transform,none); }
+}
 @media (hover:hover) and (pointer:fine) { .material-trigger:hover .lab-glass-face::after { opacity:.3; } }
 .material-trigger .lab-glass-face[data-pressed]::after { opacity:.95;transition:none; }
 .trip-output { position:absolute;bottom:30px;color:white;font-size:14px;text-shadow:0 1px 4px #092c2e;padding:0 20px;text-align:center; }

@@ -39,10 +39,12 @@ export function mountButtonPress(button, face) {
     const disabled = () => button.matches(':disabled,[aria-disabled="true"]');
     let held = null, releaseTimer = 0;
     const values = [...rest];
+    // Both the glass and the foreground inherit this pose. Keep the button
+    // itself stationary for hit testing, focus and popup positioning.
     function paint() {
         const [sx, sy, x, y] = values;
-        if (sx === 1 && sy === 1 && !x && !y) face.style.removeProperty('--press-transform');
-        else face.style.setProperty('--press-transform', `translate(${x}px,${y}px) scale(${sx},${sy})`);
+        if (sx === 1 && sy === 1 && !x && !y) button.style.removeProperty('--press-transform');
+        else button.style.setProperty('--press-transform', `translate(${x}px,${y}px) scale(${sx},${sy})`);
     }
     const springs = rest.map((v, i) => createSpring(v, 418, 29, n => values[i] = n, paint));
     function target(next, tuning, instant = false) {
@@ -151,8 +153,8 @@ export function mountButtonPress(button, face) {
         observer.disconnect();
         springs.forEach(s => s.stop());
         face.removeAttribute('data-pressed');
-        for (const name of ['--press-transform', '--glass-contact-x', '--glass-contact-y']) {
-            face.style.removeProperty(name);
-        }
+        button.style.removeProperty('--press-transform');
+        face.style.removeProperty('--glass-contact-x');
+        face.style.removeProperty('--glass-contact-y');
     };
 }

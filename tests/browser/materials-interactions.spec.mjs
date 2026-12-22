@@ -7,7 +7,7 @@ const wk = process.env.NEOUI_WEBKIT === '1';
 const launch = () => wk ? webkit.launch({executablePath:webkit.executablePath()}) :
     chromium.launch({executablePath:process.env.CHROMIUM || undefined, args:['--enable-unsafe-swiftshader']});
 
-test('glass press stretches only the face, tracks contact and returns to idle', async () => {
+test('glass press stretches the label with the face, tracks contact and returns to idle', async () => {
     const browser = await launch();
     try {
         const page = await browser.newPage({viewport:{width:1260,height:840}});
@@ -54,14 +54,27 @@ test('glass press stretches only the face, tracks contact and returns to idle', 
         assert(sx>growth && sy<growth && dx>0 && dx<=8);
         assert(parseFloat(await face.evaluate(el=>el.style.getPropertyValue('--glass-contact-x'))) > 150);
         assert.deepEqual(await save.boundingBox(),rect);
-        assert.deepEqual(await save.locator('.lab-material-label').boundingBox(),label);
+        // Read both layers within one frame, including the translation.
+        const checkContent = async axis => {
+            const pose = await save.evaluate(el=>{
+                const label = el.querySelector('.lab-material-label');
+                const surface = el.querySelector('.neo-glass-surface');
+                const {width,height} = label.getBoundingClientRect();
+                return {glass:getComputedStyle(surface).transform, content:getComputedStyle(label).transform,width,height};
+            });
+            assert.equal(pose.content,pose.glass);
+            assert(pose[axis] > label[axis]*1.1);
+        };
+        await checkContent('width');
         await page.mouse.move(x,y+85);
         await pose('vertical');
         const [vx,vy,,dy] = await transform();
         assert(vy>vx && dy>0 && dy<=8);
+        await checkContent('height');
         await page.mouse.up();
         await page.waitForFunction(()=>!document.querySelector('.press-scene [style*="--press-transform"]'));
         assert(await save.isVisible(), 'releasing off the mouse target must not save');
+        assert.deepEqual(await save.locator('.lab-material-label').boundingBox(),label);
         assert.deepEqual(await optics(),before);
         await button('Mouse').click();
         await page.getByLabel('Stretch enabled').uncheck();
@@ -82,6 +95,7 @@ test('glass press stretches only the face, tracks contact and returns to idle', 
         await page.keyboard.down('Space');
         await page.waitForSelector('[data-pressed]');
         assert.equal(await page.locator('[data-pressed] .neo-glass-surface').evaluate(el=>getComputedStyle(el).transform),'none');
+        assert.equal(await button('Saved').locator('.lab-material-label').evaluate(el=>getComputedStyle(el).transform),'none');
         await page.keyboard.up('Space');
         await save.waitFor();
         assert(await save.evaluate(el=>document.activeElement===el));
@@ -113,7 +127,10 @@ test('phone can switch stops, cancel a stretch and keep the real button usable',
         await page.getByLabel('Free drag').check();
         await page.locator('[data-free-drag=true]').waitFor();
         await page.waitForTimeout(150);
+        await page.waitForFunction(()=>!document.querySelector('.press-scene [style*="--press-transform"]'));
         const rect = await next.boundingBox();
+        const icon = next.locator('.lab-material-label svg');
+        const originalIcon = await icon.boundingBox();
         const pointer = (type, dy=0) => next.dispatchEvent(type,{
             pointerType:'touch',pointerId:7,isPrimary:true,button:0,
             clientX:rect.x+24,clientY:rect.y+24+dy
@@ -124,8 +141,13 @@ test('phone can switch stops, cancel a stretch and keep the real button usable',
             const m = new DOMMatrix(getComputedStyle(el.querySelector('.neo-glass-surface')).transform);
             return m.d>m.a && m.f>0;
         },await next.elementHandle());
+        await page.waitForFunction(([icon,original])=>icon.getBoundingClientRect().height>original.height*1.15,
+            [await icon.elementHandle(),originalIcon]);
+        assert.deepEqual(await next.boundingBox(),rect);
         await pointer('pointercancel');
         await page.waitForSelector('[data-pressed]',{state:'detached'});
+        await page.waitForFunction(()=>!document.querySelector('.press-scene [style*="--press-transform"]'));
+        assert.deepEqual(await icon.boundingBox(),originalIcon);
         await next.tap();
         await page.getByText('Pine Island').waitFor();
     } finally { await browser.close(); }

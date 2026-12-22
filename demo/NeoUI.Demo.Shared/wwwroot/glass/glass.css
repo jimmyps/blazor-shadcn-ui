@@ -222,7 +222,11 @@
 .lab-glass-face[data-glass-mode=enhanced] > .neo-glass-surface { background:transparent; }
 .lab-glass-face[data-glass-mode=enhanced] > .neo-glass-surface::after { content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--paper) var(--glass-tint),transparent); }
 .lab-material-label { position:relative; }
-/* The face moves independently of the native button, its label and its sampling bounds. */
+/* Move the label and its icons with the lens. Visual overflow cannot
+   enlarge the native hit target or move the focus outline. */
+.lab-material-button[data-material=Glass] > .lab-material-label {
+ display:inline-flex;align-items:center;pointer-events:none;transform:var(--press-transform,none);
+}
 .lab-material-button:is([data-material=Frost],[data-material=Glass]):active { transform:none;translate:none;scale:none; }
 .lab-material-button[data-material=Glass] .neo-glass-surface { transform:var(--press-transform,none); }
 .lab-glass-face::after {
@@ -239,7 +243,7 @@
 .lab-material-button:enabled .lab-glass-face[data-pressed]::after,
 .lab-material-button:enabled:active .lab-glass-face::after { opacity:1;transition:none; }
 @media(prefers-reduced-motion:reduce) {
- .lab-material-button[data-material=Glass] .neo-glass-surface,.lab-glass-face::after { transform:none; }
+ .lab-material-button[data-material=Glass] :is(.neo-glass-surface,.lab-material-label),.lab-glass-face::after { transform:none; }
  .lab-glass-face::after,.lab-material-button[data-material=Frost]::before { transition:none; }
 }
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {

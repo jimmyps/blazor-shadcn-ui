@@ -14,7 +14,7 @@
     <DropdownMenu InteractionMode="InteractionMode.Browser">
         <DropdownMenuTrigger Class="material-trigger" data-popup="trip-menu">
             @Face
-            <LucideIcon Name="ellipsis" Size="18" /> Actions
+            <span class="lab-material-label"><LucideIcon Name="ellipsis" Size="18" /> Actions</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent Class="material-popup lit-surface trip-menu">
             <DropdownMenuItem OnClick="ToggleBookmark">@(Bookmarked ? "Remove bookmark" : "Bookmark")</DropdownMenuItem>
@@ -25,7 +25,7 @@
     <Popover InteractionMode="InteractionMode.Browser">
         <PopoverTrigger class="material-trigger" data-popup="trip-details">
             @Face
-            <LucideIcon Name="map" Size="16" /> Guide
+            <span class="lab-material-label"><LucideIcon Name="map" Size="16" /> Guide</span>
         </PopoverTrigger>
         <PopoverContent Class="material-popup lit-surface trip-details" aria-label="Coast guide">
             <strong>@Destination</strong>
