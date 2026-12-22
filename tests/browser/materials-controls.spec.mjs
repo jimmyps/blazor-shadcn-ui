@@ -39,18 +39,34 @@ test('switch previews, commits once, resists a short drag and follows keyboard s
             observer.observe(el,{attributeFilter:['aria-checked']});
         });
         const held = page.locator('.switch-track[style*="filter"]');
+        const color = () => page.locator('.switch-track').evaluate(el=>getComputedStyle(el,'::before').backgroundColor);
+        const muted = await color();
         await down(21);
         await held.waitFor();
         await page.mouse.move(box.x+45,y,{steps:4});
         assert.equal(await grid.getAttribute('aria-checked'),'false');
+        const green = await color();
+        assert.notEqual(green,muted);
+        await page.mouse.move(box.x+36,y);
+        assert.equal(await color(),green,'a small reversal retains the preview');
+        await page.mouse.move(box.x+29,y);
+        assert.equal(await color(),muted);
+        await page.mouse.move(box.x+45,y);
+        await page.waitForFunction(()=>+document.querySelector('.camera-switch [data-neo-field-state]').style.getPropertyValue('--knob-tint')<.03);
+        assert.equal(await page.locator('.camera-grid').evaluate(el=>getComputedStyle(el).opacity),'0');
         assert.ok((await knob.boundingBox()).width>34);
         assert.deepEqual(await grid.boundingBox(),box);
         await page.mouse.up();
         await held.waitFor({state:'detached'});
         assert.deepEqual(await page.evaluate(()=>window.changes),['true']);
         assert.ok(await page.locator('.camera-grid').evaluate(el=>+getComputedStyle(el).opacity>0));
+        assert.equal(await color(),green);
         await down(51);
+        await page.mouse.move(box.x+25,y);
+        assert.equal(await color(),muted,'preview off before committing');
+        assert.equal(await grid.getAttribute('aria-checked'),'true');
         await page.mouse.move(box.x+42,y);
+        assert.equal(await color(),green);
         await page.mouse.up();
         assert.equal(await grid.getAttribute('aria-checked'),'true');
         await grid.press('Space');
@@ -70,6 +86,9 @@ test('exposure, toggle and motion controls survive live theme changes and reset 
     const browser = await launch();
     try {
         const {page,range,heart,grid,role,errors} = await open(browser,{viewport:{width:1160,height:850}});
+        assert.equal(await role('checkbox','Show value').isChecked(),false);
+        await role('slider','Drag tint').press('Home');
+        await role('checkbox','Show value').check();
         const thumb = page.locator('.exposure-thumb');
         const rail = page.locator('.exposure-track');
         const lens = thumb.locator('span');
@@ -77,6 +96,7 @@ test('exposure, toggle and motion controls survive live theme changes and reset 
         await page.mouse.move(r.x+18+.6*(r.width-36),y);
         await page.mouse.down();
         await page.waitForFunction(()=>document.querySelector('.exposure-thumb').getBoundingClientRect().height>38);
+        await page.waitForFunction(()=>+document.querySelector('.exposure-thumb').style.getPropertyValue('--knob-tint')<.01);
         const filter = await rail.evaluate(el=>el.style.filter);
         assert.match(filter,/neo-selection-/);
         for(const f of [.25,.78]) {
@@ -87,6 +107,8 @@ test('exposure, toggle and motion controls survive live theme changes and reset 
             assert.equal(Number(await lens.textContent()),current);
             const rect = await lens.boundingBox();
             assert.ok(Math.abs(rect.x+rect.width/2-x)<4 && Math.abs(rect.y+rect.height/2-y)<1);
+            const fill=await rail.locator('span').boundingBox();
+            assert.ok(Math.abs(fill.x+fill.width-x)<4, 'live fill follows the native value');
             assert.equal(await rail.evaluate(el=>el.style.filter),filter);
             assert.equal(await page.locator('.camera').evaluate(el=>+el.style.getPropertyValue('--exposure')),current/100);
         }
@@ -124,7 +146,8 @@ test('exposure, toggle and motion controls survive live theme changes and reset 
         await role('checkbox','Slow motion · ¼×').check();
         await role('button','Reset control settings').click();
         assert.equal(await role('slider','Lens lift').inputValue(),'14');
-        assert.equal(await role('checkbox','Show value').isChecked(),true);
+        assert.equal(await role('slider','Drag tint').inputValue(),'2');
+        assert.equal(await role('checkbox','Show value').isChecked(),false);
         assert.equal(await role('checkbox','Slow motion · ¼×').isChecked(),false);
         assert.equal(await range.inputValue(),'0');
         await role('checkbox','Disable controls').check();
@@ -160,7 +183,9 @@ test('phone touch commits and cancels switch drags and moves the native range', 
             await touch('Start',r.x+21,r.y+24);
             await touch('Move',r.x+52,r.y+24);
             await page.waitForSelector('.switch-track[style*="filter"]');
+            assert.equal(await page.locator('.grid-switch').getAttribute('data-preview'),'true');
             await touch(action);
+            assert.equal(await page.locator('.grid-switch').getAttribute('data-preview'),null);
             await page.waitForSelector('.switch-track[style*="filter"]',{state:'detached'});
             assert.equal(await grid.getAttribute('aria-checked'),String(action==='End'));
         }
@@ -199,6 +224,8 @@ test('Original and Refined preserve the camera and allow independent comparisons
         await original.click();
         assert.equal(await original.getAttribute('aria-pressed'),'true');
         assert.equal(await flex.count(),0);
+        assert.equal(await role('checkbox','Show value').isChecked(),true);
+        assert.equal(await role('slider','Drag tint').count(),0);
         assert.equal(await grid.getAttribute('aria-checked'),'true');
         assert.equal((await knob.boundingBox()).height,28);
         await range.press('End');
@@ -206,6 +233,7 @@ test('Original and Refined preserve the camera and allow independent comparisons
         await refined.click();
         assert.equal(await range.inputValue(),'100');
         assert.equal(await hold.inputValue(),'350');
+        assert.equal(await role('slider','Drag tint').inputValue(),'2');
         await springs.uncheck();
         assert.equal(await hold.count(),0);
         assert.ok(await flex.isChecked());

@@ -2,7 +2,8 @@
 @using NeoUI.Demo.Shared.Common.Glass
 @inject IJSRuntime JS
 
-<main class="controls-study" @ref="Root" style="@Settings" data-liquid="@(Liquid ? "true" : "false")">
+<main class="controls-study" @ref="Root" style="@Settings" data-liquid="@(Liquid ? "true" : "false")"
+      data-refined="@(Liquid && Refined ? "true" : "false")">
     <div class="press-preview">
         <section class="camera" aria-label="Field camera">
             <img class="camera-art" data-glass-backdrop="local" src="_content/NeoUI.Demo.Shared/glass/landscape.svg" alt="Coastal print with an orange sun and a blue arch" />
@@ -33,7 +34,7 @@
                         <span class="exposure-reading" aria-hidden="true">@Exposure%</span>
                     </div>
                     <div class="exposure-rail">
-                        <span class="exposure-track" aria-hidden="true"></span>
+                        <span class="exposure-track" aria-hidden="true"><span></span></span>
                         <span class="exposure-thumb" aria-hidden="true"><span></span></span>
                         <label class="exposure-input">
                             <span class="camera-sr">Exposure</span>
@@ -55,7 +56,7 @@
             <h2>Control feel</h2>
             <button aria-label="Reset control settings" title="Reset control settings" @onclick="Reset"><LucideIcon Name="rotate-ccw" Size="17" /></button>
         </div>
-        <p>@(Liquid ? "Compare the grid switch and exposure slider. Try a quick tap, then drag and stop." : "Choose Liquid to tune the controls. Your camera settings stay in place.")</p>
+        <p>@(Liquid ? "Drag the switch across and back before releasing. Watch the exposure rail through the lens." : "Choose Liquid to tune the controls. Your camera settings stay in place.")</p>
         <fieldset disabled="@(!Liquid)">
             <div class="lab-presets thumb-modes" role="group" aria-label="Switch and slider motion">
                 <button type="button" aria-pressed="@(Refined ? "false" : "true")" @onclick="() => Refined = false">Original</button>
@@ -63,6 +64,7 @@
             </div>
             @if (Refined)
             {
+                @Range("Drag tint", DragTint, 0, 80, "%", v => DragTint = v)
                 <label>Acceleration stretch <input type="checkbox" @bind="Acceleration" /></label>
                 @if (Acceleration)
                 {
@@ -77,7 +79,7 @@
                 }
             }
             <h3>Switch</h3>
-            @Range("Stretch", SwitchStretch, 0, 18, "px", v => SwitchStretch = v, "Switch stretch")
+            @Range("Stretch", SwitchStretch, 0, 28, "px", v => SwitchStretch = v, "Switch stretch")
             @Range("Snap speed", Snap, 50, 180, "%", v => Snap = v)
             @Range("Damping", Damping, 50, 140, "%", v => Damping = v, "Switch damping")
             <div class="press-group">
@@ -86,7 +88,10 @@
             </div>
             @Range("Lens lift", Lift, 0, 22, "px", v => Lift = v)
             @Range("Stretch", SliderStretch, 0, 20, "px", v => SliderStretch = v, "Slider stretch")
-            @Range("Value zoom", Zoom, 100, 150, "%", v => Zoom = v)
+            @if (ShowValue)
+            {
+                @Range("Value zoom", Zoom, 100, 150, "%", v => Zoom = v)
+            }
             <h3>Toggle</h3>
             @Range("Growth", Growth, 0, 12, "px", v => Growth = v)
             @Range("Travel", Travel, 0, 14, "px", v => Travel = v)
@@ -100,13 +105,24 @@
     private bool Liquid => Preset == LabPreset.Liquid;
     private bool Grid, Favorite, Disabled, Slow;
     private double Exposure = 60;
-    private int SwitchStretch = 11, Snap = 100, Damping = 85;
+    private int OriginalStretch = 11, RefinedStretch = 21, Snap = 100, Damping = 85;
+    private int SwitchStretch
+    {
+        get => Refined ? RefinedStretch : OriginalStretch;
+        set { if (Refined) RefinedStretch = value; else OriginalStretch = value; }
+    }
     private int Lift = 14, SliderStretch = 12, Zoom = 120;
     private int Growth = 8, Travel = 7, ReturnDamping = 18;
     private bool Refined = true, Acceleration = true, Separate = true;
     private int Flex = 100, Bounce = 38, Optics = 100, Hold = 220;
-    private bool ShowValue = true;
-    private string Settings => $"--switch-stretch:{SwitchStretch};--switch-snap:{Snap};--switch-damping:{Damping};"
+    private int DragTint = 2;
+    private bool OriginalValue = true, RefinedValue;
+    private bool ShowValue
+    {
+        get => Refined ? RefinedValue : OriginalValue;
+        set { if (Refined) RefinedValue = value; else OriginalValue = value; }
+    }
+    private string Settings => $"--drag-tint:{DragTint};--switch-stretch:{SwitchStretch};--switch-snap:{Snap};--switch-damping:{Damping};"
         + $"--slider-lift:{Lift};--slider-stretch:{SliderStretch};--value-zoom:{Zoom};--show-value:{(ShowValue ? 1 : 0)};"
         + $"--thumb-acceleration:{(Refined && Acceleration ? 1 : 0)};--thumb-flex:{Flex};--thumb-separate:{(Refined && Separate ? 1 : 0)};"
         + $"--thumb-bounce:{Bounce};--thumb-optics:{Optics};--thumb-hold:{Hold};"
@@ -114,12 +130,14 @@
         + $"--press-touch-settle:{ReturnDamping};--press-mouse-settle:{ReturnDamping};--press-slow:{(Slow ? 4 : 1)};";
     private void Reset()
     {
-        (SwitchStretch, Snap, Damping) = (11, 100, 85);
+        (OriginalStretch, RefinedStretch, Snap, Damping) = (11, 21, 100, 85);
         (Lift, SliderStretch, Zoom) = (14, 12, 120);
         (Growth, Travel, ReturnDamping) = (8, 7, 18);
         Refined = Acceleration = Separate = true;
         (Flex, Bounce, Optics, Hold) = (100, 38, 100, 220);
-        ShowValue = true;
+        DragTint = 2;
+        OriginalValue = true;
+        RefinedValue = false;
         Slow = false;
     }
     private RenderFragment Range(string name, int value, int min, int max, string unit, Action<int> change, string? accessible = null) =>

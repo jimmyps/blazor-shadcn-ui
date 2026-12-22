@@ -223,6 +223,15 @@
     box-shadow:inset 0 1px 3px #0923312b;
 }
 .grid-switch:has([aria-checked=true]) .switch-track::before { background:#16835d; }
+/* Only the track previews a drag. Camera grid and field semantics stay
+   committed until release, even when the user reverses mid-gesture. */
+[data-refined=true] .grid-switch { --track-on:#1ec76a; }
+[data-palette=dark] [data-refined=true] .grid-switch { --track-on:#31d66d; }
+[data-refined=true] .grid-switch:has([aria-checked=true]) .switch-track::before,
+[data-refined=true] .grid-switch[data-preview=true] .switch-track::before { background:var(--track-on); }
+[data-refined=true] .grid-switch[data-preview=false] .switch-track::before {
+    background:color-mix(in srgb,var(--ink) 32%,transparent);
+}
 .camera-switch > [data-neo-field-state],.exposure-thumb {
     position:absolute;display:grid;place-items:center;top:10px;left:4px;width:34px;height:28px;
     margin:0;translate:none;transform:none;transition:none;pointer-events:none;overflow:hidden;
@@ -237,6 +246,13 @@
 .exposure-track::before {
     left:18px;right:18px;top:21px;height:6px;border-radius:5px;
     background:linear-gradient(to right,var(--accent) calc(var(--exposure)*100%),color-mix(in srgb,var(--ink) 18%,transparent) 0);
+}
+/* Paint the fill inside the filtered track so its rounded tip and the
+   ticks share one displacement map and the exact native value. */
+[data-refined=true] .exposure-track::before { background:color-mix(in srgb,var(--ink) 18%,transparent); }
+[data-refined=true] .exposure-track > span {
+    position:absolute;left:18px;top:21px;height:6px;width:calc((100% - 36px) * var(--exposure));
+    border-radius:5px;background:var(--accent);
 }
 .exposure-track::after {
     inset:11px 18px;
@@ -256,6 +272,24 @@
     background:linear-gradient(165deg,#fff9,transparent 45%,#fff5),rgb(255 255 255 / var(--knob-tint,.86));
     box-shadow:inset 0 1px 2px #fff,inset 1px 0 2px #fffb,inset -1px -1px 2px #fff7,
                inset 0 -2px 4px #194e6226,0 1px 3px #0c40442b,0 5px 10px #0a2d3826;
+}
+/* Keep the center clear so the live rail, its fill and its ticks remain
+   visible. Put the reflection at the perimeter instead of washing the face. */
+[data-refined=true] .camera :is(.camera-switch > span,.exposure-thumb) {
+    background:rgb(255 255 255 / var(--knob-tint,.92));
+    box-shadow:inset 0 1px 1px #fffffff0,inset 1px 0 1px #ffffff80,
+               inset 0 -1px 1px #ffffff91,inset -1px -1px 3px #05202933,
+               0 0 0 .5px #102b3542,0 2px 4px #06262924,0 6px 12px #09233123;
+}
+[data-refined=true] .exposure-thumb span {
+    text-shadow:0 0 2px white,0 0 4px white,0 0 6px white;
+}
+[data-palette=dark] [data-refined=true] .exposure-thumb span {
+    color:white;text-shadow:0 0 2px #102e32,0 0 4px #102e32,0 0 6px #102e32;
+}
+[data-refined=true] .camera-heart .lab-glass-face[data-pressed] { --glass-tint:calc(var(--drag-tint) * 1%); }
+[data-refined=true] .camera-heart:has([data-pressed]) .lab-material-label {
+    filter:drop-shadow(0 0 2px var(--paper));
 }
 .camera :is(button.camera-switch,button.camera-heart):focus-visible,
 .exposure-rail:has(:focus-visible) { outline:3px solid var(--accent);outline-offset:2px;border-radius:99px;box-shadow:0 0 0 3px var(--paper); }

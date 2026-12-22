@@ -182,6 +182,10 @@
 .neo-glass-label-overlay { position:absolute;inset:0;pointer-events:none;z-index:4;overflow:visible; }
 .neo-glass-label-zoom { position:absolute;inset:0; }
 .neo-glass-label-copy { position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;border-radius:99px;white-space:nowrap;pointer-events:none; }
+/* Only the magnified ink takes the selection color. The clipped strip
+   follows the lens across a boundary without changing the selected item. */
+.neo-glass-label-zoom .neo-glass-label-copy > :is(.neo-glass-label,.neo-glass-icon) { color:#004d87; }
+[data-palette=dark] .neo-glass-label-zoom .neo-glass-label-copy > :is(.neo-glass-label,.neo-glass-icon) { color:#94deff; }
 .neo-glass-pill[data-label-lensing] :is(a, button[role=radio]) > :is(.neo-glass-icon,.neo-glass-label) { opacity:0; }
 .neo-glass-pill[data-label-lensing] :is(a, button[role=radio]) { z-index:3; }
 .compound-study { padding-top:52px;padding-bottom:30px; }

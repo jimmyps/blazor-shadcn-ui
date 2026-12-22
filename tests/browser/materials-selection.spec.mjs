@@ -46,6 +46,10 @@ test('selection previews movement, stretches with speed and commits once on rele
             },true);
         });
         await drag(list);
+        const ink = page.locator('.view-switch .neo-glass-label-copy .neo-glass-label');
+        const colors = await ink.evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).color));
+        assert.equal(colors.length,4);
+        assert.notEqual(colors[0],colors[2],'magnified labels take the preview color');
         await page.mouse.move(...await midpoint(map));
         assert.equal(await route.getAttribute('data-view'),'list');
         await page.mouse.up();
