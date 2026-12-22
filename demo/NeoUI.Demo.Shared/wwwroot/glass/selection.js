@@ -17,7 +17,7 @@ export function createSelection(bar, paintLens) {
     let slots = [], chosen, gesture, pending, suppressClick = false, gone = false;
     let barWidth, barHeight, center = 0, width = 0, velocity = 0, height = 44, lastPaint = '';
     let settings = {}, growX, growY, rim, color, extra, sensitivity, edge, speed, damping, slow;
-    let feel;
+    let feel, glassScale, contentScale;
     const lens = thumbMotion(draw, {stiffness:676, damping:47.8});
     const animated = () => settings.enhanced && !quiet.matches && !reduced.matches;
     function draw() {
@@ -31,10 +31,14 @@ export function createSelection(bar, paintLens) {
         const stretch = extra * raised * flex;
         const direction = feel.acceleration ? Math.tanh(velocity * slow / 180) : Math.sign(rate);
         const shift = center - width / 2 - direction * stretch * (gesture?.moved ? .12 : .24);
-        const scaleX = 1 + (growX * expansion + stretch) / width;
-        const scaleY = (1 + growY * expansion / height) / (1 + .28 * stretch / width);
+        // A percentage targets the resting size on both axes. Original and
+        // other bars keep their pixel lift. Travel flex is transient in either mode.
+        const liftX = glassScale ? glassScale - 1 : growX / width;
+        const liftY = glassScale ? glassScale - 1 : growY / height;
+        const scaleX = 1 + liftX * expansion + stretch / width;
+        const scaleY = (1 + liftY * expansion) / (1 + .28 * stretch / width);
         const key = [shift,width,scaleX,scaleY,raised,settings.enhanced,settings.renderer,settings.rimWidth,settings.bend,settings.depth,
-            settings.dispersion,settings.zoom,settings.saturation,settings.lensBlur,color,rim].join(':');
+            settings.dispersion,settings.zoom,contentScale,settings.saturation,settings.lensBlur,color,rim].join(':');
         if (key === lastPaint) return;
         lastPaint = key;
         face.style.width = width + 'px';
@@ -47,7 +51,7 @@ export function createSelection(bar, paintLens) {
         const w=width*scaleX, h=height*scaleY;
         paintLens(face, raised, settings, {
             x:shift+(width-w)/2, y:(barHeight-h)/2, w, h,
-            zoom:1+Math.min(.22,(settings.zoom-1)*1.45),
+            zoom:1+Math.min(.22,(settings.zoom-1)*1.45), contentScale,
             rx:Math.min(w,height*scaleX)/2, width, height, barWidth, barHeight
         });
     }
@@ -79,6 +83,8 @@ export function createSelection(bar, paintLens) {
             return Number.isFinite(value) ? value : fallback;
         };
         height = face.offsetHeight || 44;
+        glassScale = read('--selection-glass-scale',0) / 100;
+        contentScale = read('--selection-content-scale',0) / 100;
         growX = read('--selection-grow-x',27);
         growY = read('--selection-grow-y',20);
         extra = read('--selection-stretch',34);

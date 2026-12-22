@@ -150,7 +150,9 @@ Open [Interactions → Selection](https://neoui-glass-lab.jimmyps-ong.chatgpt.si
 | Drag tint | 2% | Set to zero to remove the moving lens fill while keeping the bar tint |
 | Acceleration stretch / flex strength | On / 100% | Stretch as the gesture starts, relax at steady speed and compress when braking |
 | Independent springs | On | Compare size bounce (38%), optical speed (100%) and minimum lift (220 ms) with a single lift spring |
-| Lift width / height | 20 / 14 px | Extra size while held still |
+| Glass scale (Refined) | 120% | Size of the raised lens relative to the resting selection, from 100% to 150% |
+| Content scale (Refined) | 114.5% | Magnification of icons and text inside the lens, from 100% to 130% |
+| Lift width / height (Original) | 20 / 14 px | Extra size while held still |
 | Velocity stretch | On in Original | Also available when acceleration stretch is off. Turn off for lift alone. |
 | Max stretch | 34 px | Upper bound on extra width from travel |
 | Velocity sensitivity | 100% | At this setting a fully lifted lens reaches half its maximum stretch at 600 CSS px/s |
@@ -158,13 +160,13 @@ Open [Interactions → Selection](https://neoui-glass-lab.jimmyps-ong.chatgpt.si
 | Edge travel | 14 px | Limit on the target displacement beyond the outer item centers |
 | Slow motion | Off | Quarter-speed spring playback with velocity compensation |
 
-The preview scopes these overrides to both controls. Reset leaves the current stop and view alone. Values are provisional. The existing navigation outside this preview keeps its own lift dimensions.
+Nav pill and Segmented control each have their own scale settings. Hold still until stretch settles to judge the ratios. At 100% the corresponding layer stays at its resting size. Other motion settings apply to both controls. Reset leaves the current stop and view alone. Values are provisional. The existing navigation outside this preview keeps its own lift dimensions.
 
 Both studies use `LensMotionEditor` and the same `thumb-motion.js` springs. Selection scales flex sensitivity for longer travel and limits compression to keep labels readable. Original uses the slide spring’s signed velocity, with 62% of extra width trailing during direct manipulation and 74% trailing after release. Switching modes preserves the view and stop. The Materials pill uses Refined with its existing lift dimensions. At the default speed and damping, drag uses a critically damped spring (stiffness 15625, damping 250). Keyboard travel and release keep the softer spring (1024, 58.9). The lens compresses slightly along the other axis. Pausing removes stretch while preserving lift. All spring frames run in the browser.
 
 The raised face bends the **painted bar**, including its tint. Chromium samples that layer with a native SVG backdrop filter. When WebGL draws the bar, a small SVG content filter acts on the existing surface while lifted. It reuses the bar’s canvas without another artwork sample or texture upload. The controller passes the live position and stretched size directly to the filter and its clips. The native backdrop tracks the moving face automatically.
 
-The Selection demo uses 1.1× background zoom and 1.145× label zoom. The raised face magnifies icons and labels uniformly around the moving horizontal center and the original row’s vertical center. The label strip scales inside the clip, so stretching the capsule never changes the text baseline independently of its icon. The two inert copies show magnified content inside the lens and unscaled content outside. Both are removed when the lift settles.
+The Selection demo starts at 1.1× background zoom and 1.145× label zoom. Changing content scale leaves the background displacement map intact. The raised face magnifies icons and labels uniformly around the moving horizontal center and the original row’s vertical center. The label strip scales inside the clip, so stretching the capsule never changes the text baseline independently of its icon. The two inert copies show magnified content inside the lens and unscaled content outside. Both are removed when the lift settles.
 
 Horizontal movement past 6 CSS px captures the pointer. Only release activates the nearest available item. Vertical scrolling, cancellation and loss of capture return the preview to the committed value. Changes to the actual aria-current or aria-checked attributes also move the selection. Reduced motion, reduced transparency and increased contrast suppress lift and stretch. The links and radio buttons remain operable.
 

@@ -10,7 +10,7 @@
                 <span>COASTAL TRAIL &nbsp; / &nbsp; 0@(Index + 1) OF 03</span>
                 <h1>@Stops[Index].Name</h1>
             </div>
-            <div class="neo-glass-pill view-switch" @ref="Segments" role="radiogroup" aria-label="Itinerary view">
+            <div class="neo-glass-pill view-switch" style="@(Motion.Refined ? SegmentScale.Variables : null)" @ref="Segments" role="radiogroup" aria-label="Itinerary view">
                 <span class="neo-glass-surface" aria-hidden="true"></span>
                 <span class="neo-glass-active" aria-hidden="true"></span>
                 <ToggleGroup Class="view-options" InteractionMode="InteractionMode.Browser" Type="ToggleGroupType.Single" Required @bind-Value="View">
@@ -52,7 +52,7 @@
                     </svg>
                 }
             </div>
-            <nav class="neo-glass-pill stop-nav" @ref="Pill" aria-label="Trail stops">
+            <nav class="neo-glass-pill stop-nav" style="@(Motion.Refined ? NavScale.Variables : null)" @ref="Pill" aria-label="Trail stops">
                 <span class="neo-glass-surface" aria-hidden="true"></span>
                 <span class="neo-glass-active" aria-hidden="true"></span>
                 @foreach (var stop in Stops)
@@ -77,11 +77,21 @@
         <p>@(Liquid ? "Drag List to Map or slide between stops. Try a quick reversal, then hold still." : "Choose Liquid to tune the movement of both selections.")</p>
         <fieldset disabled="@(!Liquid)">
             <LensMotionEditor Label="Navigation and segmented motion" @bind-Value="Motion" />
-            <h3>Lift</h3>
-            @Range("Width", GrowthX, 0, 38, "px", v => GrowthX = v)
-            @Range("Height", GrowthY, 0, 26, "px", v => GrowthY = v)
+            @if (Motion.Refined)
+            {
+                @ScaleControls("Nav pill", NavScale, v => NavScale = v)
+                @ScaleControls("Segmented control", SegmentScale, v => SegmentScale = v)
+                <p>Hold still to compare sizes. Glass scales the lens. Content scales the icons and text inside it.</p>
+            }
+            else
+            {
+                <h3>Lift</h3>
+                @Range("Width", GrowthX, 0, 38, "px", v => GrowthX = v)
+                @Range("Height", GrowthY, 0, 26, "px", v => GrowthY = v)
+            }
             @if (UseAcceleration)
             {
+                <h3>Stretch</h3>
                 @Range("Max stretch", Extra, 0, 60, "px", v => Extra = v)
             }
             else
@@ -99,7 +109,7 @@
             @Range("Speed", Speed, 50, 175, "%", v => Speed = v)
             @Range("Damping", Damping, 60, 150, "%", v => Damping = v)
             @Range("Edge travel", Edge, 0, 32, "px", v => Edge = v)
-            <p>Lift adds to the resting size. Edge travel limits how far you can pull beyond the first or last item.</p>
+            <p>Edge travel limits how far you can pull beyond the first or last item.</p>
         </fieldset>
     </aside>
 </main>
@@ -117,6 +127,11 @@
     private string Current => Stops[Index].Id;
     private string? View = "list";
     private int GrowthX = 20, GrowthY = 14, Speed = 100, Damping = 100, Extra = 34, Sensitivity = 100, Edge = 14;
+    private sealed record LiftScale(int Glass = 120, decimal Content = 114.5m)
+    {
+        public string Variables => FormattableString.Invariant($"--selection-glass-scale:{Glass};--selection-content-scale:{Content};");
+    }
+    private LiftScale NavScale = new(), SegmentScale = new();
     private bool Stretch = true, Slow;
     private LensMotionEditor.Settings Motion = new();
     private bool UseAcceleration => Motion.Refined && Motion.Acceleration;
@@ -126,9 +141,24 @@
     {
         (GrowthX, GrowthY, Speed, Damping, Extra, Sensitivity, Edge) = (20, 14, 100, 100, 34, 100, 14);
         Motion = new();
+        NavScale = new();
+        SegmentScale = new();
         Stretch = true;
         Slow = false;
     }
+    private RenderFragment ScaleControls(string name, LiftScale scale, Action<LiftScale> change) =>
+        @<fieldset aria-label="@name" class="lift-scales">
+            <h3>@name</h3>
+            @Range("Glass scale", scale.Glass, 100, 150, "%", v => change(scale with { Glass = v }))
+            <label class="lab-range">
+                <span>Content scale</span>
+                <input type="range" aria-label="Content scale" min="100" max="130" step="0.5"
+                       value="@scale.Content.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                       @oninput="e => change(scale with { Content = Convert.ToDecimal(e.Value, System.Globalization.CultureInfo.InvariantCulture) })" />
+                <output>@scale.Content%</output>
+            </label>
+        </fieldset>;
+
     private RenderFragment Range(string name, int value, int min, int max, string unit, Action<int> change) =>
         @<label class="lab-range">
             <span>@name</span>

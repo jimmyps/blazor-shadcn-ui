@@ -76,11 +76,11 @@
 .motion-studies a { font-size:15px;color:var(--muted);font-weight:580;padding:0 2px 12px;text-decoration:none;border-bottom:2px solid transparent; }
 .motion-studies a[aria-current] { color:var(--ink);border-color:var(--accent); }
 .selection-scene {
-    position:relative;isolation:isolate;overflow:hidden;border-radius:28px;
+    position:relative;isolation:isolate;border-radius:28px;
     height:clamp(500px,68vh,750px);display:flex;flex-direction:column;align-items:center;
     justify-content:space-evenly;gap:16px;padding:24px 12px;
 }
-.selection-scene > img { position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1; }
+.selection-scene > img { border-radius:inherit;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1; }
 [data-palette=dark] .selection-scene > img { filter:brightness(.48) saturate(1.3); }
 .selection-scene .press-title h1 { font-size:clamp(41px,4.6vw,72px);margin:5px 0; }
 .selection-scene .neo-glass-pill {
@@ -100,6 +100,7 @@
 .selection-scene .stop-nav a { min-width:105px;padding:0 14px;font-size:14px; }
 .selection-scene .neo-glass-pill :is(a,button):focus-visible { border-radius:99px;outline-offset:1px; }
 .selection-scene .neo-glass-pill:not([data-glass-ready]) [aria-checked=true] { background:var(--selected); }
+.selection-study .lab-adjust .lift-scales label.lab-range { grid-template-columns:94px 1fr 49px; }
 .selection-study .lab-adjust p { font-size:14px;line-height:1.5;color:var(--muted);margin-top:14px; }
 .selection-study .press-tools { justify-content:space-between; }
 .selection-study .press-tools output { display:block; }
@@ -123,6 +124,7 @@
     .selection-scene .press-title h1 { font-size:32px;margin:0; }
     .selection-scene .stop-nav a { min-width:0;flex:1;padding:0 4px;gap:5px;font-size:13px; }
     .selection-scene .stop-nav { width:min(330px,96%); }
+    .interaction-lab:has(.selection-study) { overflow-x:clip; }
     .selection-scene .trip-route { width:min(270px,88%); }
     .selection-scene .trip-route li { font-size:13px; }
     .selection-study :is(input,.thumb-modes button) { scroll-margin-top:calc(44svh + 70px); }

@@ -89,7 +89,7 @@ test('selection previews movement, stretches with speed and commits once on rele
         assert.ok(before && before!=='none');
         const slow = await probe(9);
         const fast = await probe(end-x);
-        assert.ok(fast>slow+3 && fast<=width+55, JSON.stringify({slow,fast,width}));
+        assert.ok(fast>slow+3 && fast<=width*1.2+34+1, JSON.stringify({slow,fast,width}));
         assert.equal(await optics(),before);
         assert.equal(await beach.getAttribute('aria-current'),'location');
         await page.mouse.move(end+175,y);
@@ -133,7 +133,7 @@ test('selection previews movement, stretches with speed and commits once on rele
         await page.getByRole('button',{name:'Reset selection motion'}).click();
         assert.equal(await page.getByRole('checkbox',{name:'Acceleration stretch'}).isChecked(),true);
         assert.equal(await tint.inputValue(),'2');
-        assert.equal(await page.getByRole('slider',{name:'Width',exact:true}).inputValue(),'20');
+        assert.equal(await page.getByRole('group',{name:'Nav pill'}).getByRole('slider',{name:'Glass scale'}).inputValue(),'120');
         // WebKit can deliver the change in a later rendering step. Wait for
         // the preference event, then require the keyboard change to be instant.
         await page.evaluate(()=>{
@@ -153,6 +153,51 @@ test('selection previews movement, stretches with speed and commits once on rele
         assert.equal(await page.locator('.selection-scene .neo-glass-active').count(),2);
         assert.deepEqual(errors,[]);
     } finally { await browser.close(); }
+});
+
+test('nav and segmented controls scale the raised glass and content independently',async()=>{
+    const browser=await launch();
+    try {
+        const page=await browser.newPage({viewport:{width:1240,height:850}});
+        await page.goto(url.href+'?demo=selection');
+        await page.locator('.view-switch [data-neo-state-ready=true]').waitFor({state:'attached'});
+        await page.waitForSelector('.stop-nav[data-selection-ready]');
+        const slider=(control,name)=>page.getByRole('group',{name:control,exact:true}).getByRole('slider',{name});
+        const size=slider('Nav pill','Glass scale'), ink=slider('Nav pill','Content scale');
+        assert.equal(await size.inputValue(),'120');
+        assert.equal(await ink.inputValue(),'114.5');
+        await size.press('End');
+        await ink.press('Home');
+        await slider('Segmented control','Glass scale').press('Home');
+        await slider('Segmented control','Content scale').press('End');
+        await page.getByRole('button',{name:'Original',exact:true}).click();
+        assert.equal(await size.count(),0);
+        await page.getByRole('button',{name:'Refined',exact:true}).click();
+        assert.equal(await size.inputValue(),'150');
+        for(const [selector,glass,content] of [['.stop-nav',1.5,1],['.view-switch',1,1.3]]) {
+            const bar=page.locator(selector);
+            const face=bar.locator('.neo-glass-active');
+            const rest=await face.boundingBox();
+            await page.mouse.move(...await midpoint(face));
+            await page.mouse.down();
+            await page.waitForFunction(sel=>{
+                const el=document.querySelector(sel+' .neo-glass-active');
+                return Number(el.style.getPropertyValue('--selection-lift'))===1;
+            },selector);
+            const held=await face.boundingBox();
+            const zoom=await bar.locator('.neo-glass-label-zoom').evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).a);
+            assert.ok(Math.abs(held.width/rest.width-glass)<.01);
+            assert.ok(Math.abs(held.height/rest.height-glass)<.01);
+            assert.ok(Math.abs(zoom-content)<.001);
+            await page.mouse.up();
+            await bar.locator('.neo-glass-label-zoom').waitFor({state:'detached'});
+        }
+        await page.getByRole('button',{name:'Reset selection motion'}).click();
+        for(const name of ['Nav pill','Segmented control']) {
+            assert.equal(await slider(name,'Glass scale').inputValue(),'120');
+            assert.equal(await slider(name,'Content scale').inputValue(),'114.5');
+        }
+    } finally {await browser.close();}
 });
 
 test('touch drag selects a segment, while cancellation and vertical scrolling retain the stop', {skip:wk}, async () => {

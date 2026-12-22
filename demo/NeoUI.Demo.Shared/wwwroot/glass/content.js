@@ -121,7 +121,9 @@ export function createLabelRefraction(bar,surface,makeMap) {
             if(!overlay.isConnected){sync();bar.append(plain,overlay);}
             clipInk(pose);
             zoomed.style.transformOrigin=`${pose.x+pose.w/2}px 50%`;
-            zoomed.style.transform=`scale(${1+amount*(pose.zoom-1)})`;
+            // Label magnification leaves the underlying bar's displacement map intact.
+            const contentScale = pose.contentScale || pose.zoom;
+            zoomed.style.transform=`scale(${1+amount*(contentScale-1)})`;
             if(!native) {
                 filter ??= selectionFilter();
                 const key=[pose.barWidth,pose.barHeight,settings.bend,settings.depth,pose.zoom].join(':');
