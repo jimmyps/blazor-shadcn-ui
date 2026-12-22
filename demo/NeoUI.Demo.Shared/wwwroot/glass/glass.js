@@ -522,7 +522,7 @@ export function mount(element, options={}) {
             if(amount>.01) {
                 if(!state.selectionSurface){
                     state.selectionSurface=document.createElement('span');state.selectionSurface.className='neo-glass-surface';
-                    face.append(state.selectionSurface);face.style.setProperty('--glass-tint','0%');
+                    face.append(state.selectionSurface);face.style.setProperty('--glass-tint','var(--selection-tint,0%)');
                 }
                 if(!native) {
                     if(state.selectionHandle!=null) {

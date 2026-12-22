@@ -1,8 +1,8 @@
-// Shared visual response for the two Controls lenses. The real field and its
+// Shared visual response for the control and selection lenses. The real field and its
 // pointer position never wait for any of these springs.
 import { createSpring } from './spring.js';
 
-export function thumbMotion(draw) {
+export function thumbMotion(draw, linked = { stiffness:625, damping:42 }) {
     let size = 0, light = 0, fast = 0, slow = 0;
     let settings, pressedAt = -Infinity, timer;
     const geometry = createSpring(0,625,42,v=>size=v,draw);
@@ -36,7 +36,8 @@ export function thumbMotion(draw) {
         configure(next) {
             const rate = 1/next.slow;
             const opticalRate = 25*next.optics*rate;
-            geometry.tune(625*rate*rate,(next.separate ? 50*(1-next.bounce) : 42)*rate);
+            geometry.tune((next.separate ? 625 : linked.stiffness)*rate*rate,
+                (next.separate ? 50*(1-next.bounce) : linked.damping)*rate);
             optics.tune(opticalRate*opticalRate,2*opticalRate);
             recent.tune(3600*rate*rate,120*rate);
             history.tune(400*rate*rate,40*rate);

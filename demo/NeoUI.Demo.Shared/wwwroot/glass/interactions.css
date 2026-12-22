@@ -41,7 +41,7 @@
 .press-group label { margin:0;font-size:13px; }
 .press-group .lab-presets { width:auto;padding:3px; }
 .press-group .lab-presets button { font-size:12px;padding:6px 12px; }
-.interaction-lab .lab-adjust label.lab-range { grid-template-columns:85px 1fr 45px;margin:7px 0; }
+.interaction-lab .lab-adjust label.lab-range { grid-template-columns:88px 1fr 47px;margin:7px 0; }
 .interaction-lab label.lab-range output { color:var(--muted); }
 .interaction-lab :is(input,button,a):focus-visible { outline:3px solid var(--accent);outline-offset:4px; }
 @media(max-width:960px) {
@@ -101,7 +101,6 @@
 .selection-scene .neo-glass-pill :is(a,button):focus-visible { border-radius:99px;outline-offset:1px; }
 .selection-scene .neo-glass-pill:not([data-glass-ready]) [aria-checked=true] { background:var(--selected); }
 .selection-study .lab-adjust p { font-size:14px;line-height:1.5;color:var(--muted);margin-top:14px; }
-.selection-study .lab-adjust label.lab-range { margin:13px 0; }
 .selection-study .press-tools { justify-content:space-between; }
 .selection-study .press-tools output { display:block; }
 [data-preset=Classic] .selection-scene .neo-glass-surface,
@@ -126,7 +125,7 @@
     .selection-scene .stop-nav { width:min(330px,96%); }
     .selection-scene .trip-route { width:min(270px,88%); }
     .selection-scene .trip-route li { font-size:13px; }
-    .selection-study input { scroll-margin-top:calc(44svh + 70px); }
+    .selection-study :is(input,.thumb-modes button) { scroll-margin-top:calc(44svh + 70px); }
 }
 @media(max-width:365px) {
     .selection-scene .stop-nav .neo-glass-icon { display:none; }
@@ -206,9 +205,8 @@
 .exposure-reading { font-variant-numeric:tabular-nums; }
 .grid-switch,.exposure-rail { position:relative;height:48px; }
 .grid-switch { width:72px; }
-.controls-study .thumb-modes { margin:14px 0; }
-.controls-study .thumb-modes button { flex:1; }
-.controls-study .lab-adjust label.lab-range { grid-template-columns:88px 1fr 47px; }
+.interaction-lab .thumb-modes { margin:14px 0; }
+.interaction-lab .thumb-modes button { flex:1; }
 @media(max-width:790px) {
     .controls-study .thumb-modes button { scroll-margin-top:calc(39svh + 90px); }
 }
@@ -231,6 +229,16 @@
 [data-refined=true] .grid-switch[data-preview=true] .switch-track::before { background:var(--track-on); }
 [data-refined=true] .grid-switch[data-preview=false] .switch-track::before {
     background:color-mix(in srgb,var(--ink) 32%,transparent);
+}
+/* The preview and committed state share a single animated color. Changing
+   the destination mid-flight lets CSS reverse from the displayed shade. */
+@media (prefers-reduced-motion:no-preference) {
+    [data-refined=true] .grid-switch .switch-track::before {
+        transition:background-color calc(var(--color-off) * var(--press-slow)) cubic-bezier(.25,.04,.24,1);
+    }
+    [data-refined=true] .grid-switch:is([data-preview=true],:not([data-preview]):has([aria-checked=true])) .switch-track::before {
+        transition-duration:calc(var(--color-on) * var(--press-slow));
+    }
 }
 .camera-switch > [data-neo-field-state],.exposure-thumb {
     position:absolute;display:grid;place-items:center;top:10px;left:4px;width:34px;height:28px;

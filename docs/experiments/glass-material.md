@@ -127,11 +127,12 @@ Open [Interactions → Controls](https://neoui-glass-lab.jimmyps-ong.chatgpt.sit
 **Original** reproduces the fixed switch growth, speed-based slider stretch and shared optical and size response. **Refined** starts with both experiments on. Switch between them without resetting the camera or losing your tuning. The heart keeps its press motion settings in both modes.
 
 - **Drag tint** starts at 2% in Refined. It controls the white fill of each lifted thumb and the pressed heart’s surface tint. Set it to zero to keep only the edge lighting and refraction. The switch samples a wider area of its actual track to reveal the curved end inside the lens. Its landing state changes at 55% going right and 45% going left. Cancellation restores the committed color. The accessible value and camera grid stay unchanged until release.
+- **Color on** and **Color off** tune the Refined switch track from 0 to 800 ms. The 380 ms green and 250 ms muted defaults approximate the first switch sequence in [Moerat’s recording](https://x.com/moeratmo/status/2134747216396820859/video/1). The transition starts when the preview crosses the threshold. Reversing blends from the current shade. Release continues the same transition without delaying the field change. Original and reduced motion change color instantly.
 - The slider refracts the rounded fill and ticks together. The percentage stays above the rail. Enable **Show value** for an optional second reading inside the lens. The two modes remember their own value visibility and switch stretch. Original defaults to 11 px stretch and the in-lens value.
 - **Acceleration stretch** compares how quickly the thumb moves over two time scales. Make a brisk start, keep moving steadily, then stop with your finger down. The lens lengthens, relaxes and compresses. Flex strength adjusts sensitivity (100% initially). Zero removes flex while retaining lift. Switching the experiment off restores the original stretch behavior.
 - **Independent springs** lets the lens grow past its resting target while refraction and transparency stay bounded. Size bounce starts at 38% and optical speed at 100%. Minimum lift time starts at 220 ms from pointer down. A quick tap commits immediately and the lens finishes lifting. A long press can settle immediately on release. Cancellation skips the hold.
 
-**Slow motion** plays the spring movements at quarter speed. Direct manipulation still follows the pointer. **Disable controls** lets you inspect disabled states. **Reset control settings** restores the motion settings without changing the shot. The settings are local to this study and are provisional.
+**Slow motion** plays spring movements and switch color transitions at quarter speed. Direct manipulation still follows the pointer. **Disable controls** lets you inspect disabled states. **Reset control settings** restores the motion settings without changing the shot. The settings are local to this study and are provisional.
 
 `ControlsPlayground.razor` binds the three NeoUI components in browser interaction mode. `thumb-motion.js` runs both lenses on the shared spring scheduler. It estimates speed from frame displacement and elapsed time. The visual response leaves field positions under native input control. `controls.js` uses a dedicated switch map and shares the packed selection map for the slider. It filters the painted rail beneath each thumb, including the slider tick marks. The numeric readout scales independently about the thumb center. A switch drag previews travel locally and commits only a changed selection through the real button. The slider retains NeoUI’s standard input notifications for changed values. Animation frames make no .NET calls. The heart uses the same `LabGlassFace` and press controller as Buttons.
 
@@ -145,17 +146,21 @@ Open [Interactions → Selection](https://neoui-glass-lab.jimmyps-ong.chatgpt.si
 
 | Setting | Playground start | What to compare |
 | --- | ---: | --- |
+| Motion | Refined | Original links lift to optical strength and uses velocity stretch |
+| Drag tint | 2% | Set to zero to remove the moving lens fill while keeping the bar tint |
+| Acceleration stretch / flex strength | On / 100% | Stretch as the gesture starts, relax at steady speed and compress when braking |
+| Independent springs | On | Compare size bounce (38%), optical speed (100%) and minimum lift (220 ms) with a single lift spring |
 | Lift width / height | 20 / 14 px | Extra size while held still |
-| Velocity stretch | On | Turn off for lift alone |
+| Velocity stretch | On in Original | Also available when acceleration stretch is off. Turn off for lift alone. |
 | Max stretch | 34 px | Upper bound on extra width from travel |
-| Sensitivity | 100% | At this setting a fully lifted lens reaches half its maximum stretch at 600 CSS px/s |
+| Velocity sensitivity | 100% | At this setting a fully lifted lens reaches half its maximum stretch at 600 CSS px/s |
 | Speed / damping | 100 / 100% | Travel time and rebound |
 | Edge travel | 14 px | Limit on the target displacement beyond the outer item centers |
 | Slow motion | Off | Quarter-speed spring playback with velocity compensation |
 
 The preview scopes these overrides to both controls. Reset leaves the current stop and view alone. Values are provisional. The existing navigation outside this preview keeps its own lift dimensions.
 
-The shared browser controller reads the slide spring’s signed velocity once per frame. The extra width grows continuously with speed, with 62% trailing during direct manipulation and 74% during travel after release. At the default speed and damping, drag uses a critically damped spring (stiffness 15625, damping 250). Keyboard travel and release keep the softer spring (1024, 58.9). The lens compresses slightly along the other axis. Pausing removes stretch while preserving lift. All spring frames run in the browser.
+Both studies use `LensMotionEditor` and the same `thumb-motion.js` springs. Selection scales flex sensitivity for longer travel and limits compression to keep labels readable. Original uses the slide spring’s signed velocity, with 62% of extra width trailing during direct manipulation and 74% trailing after release. Switching modes preserves the view and stop. The Materials pill uses Refined with its existing lift dimensions. At the default speed and damping, drag uses a critically damped spring (stiffness 15625, damping 250). Keyboard travel and release keep the softer spring (1024, 58.9). The lens compresses slightly along the other axis. Pausing removes stretch while preserving lift. All spring frames run in the browser.
 
 The raised face bends the **painted bar**, including its tint. Chromium samples that layer with a native SVG backdrop filter. When WebGL draws the bar, a small SVG content filter acts on the existing surface while lifted. It reuses the bar’s canvas without another artwork sample or texture upload. The controller passes the live position and stretched size directly to the filter and its clips. The native backdrop tracks the moving face automatically.
 

@@ -160,6 +160,17 @@
 
 .neo-glass-webgl { position:absolute;inset:0;width:100%;height:100%;pointer-events:none; }
 
+/* A clear lens sits on top of the bar. Its own tint and rim must not
+   replace the material being sampled underneath. */
+:is(.selection-study[data-refined=true],.material-lab[data-preset=Liquid]) .neo-glass-pill {
+ --selection-refined:1;--selection-tint:calc(var(--drag-tint,2) * 1%);
+}
+:is(.selection-study[data-refined=true],.material-lab[data-preset=Liquid]) .neo-glass-active > .neo-glass-surface {
+ border-color:transparent;
+ box-shadow:inset 0 1px 1px #ffffffeb,inset 1px 0 1px #ffffff80,inset 0 -1px 1px #ffffff80,
+            inset -1px -1px 3px #05202933,0 0 0 .5px #102b3542;
+}
+
 /* Lifted selection: the same silhouette at rest; glass only while travelling.
    Growth matches Glisse's tab-bar defaults (27px across, 20px tall). */
 .neo-glass-pill[data-selection-ready] { touch-action:pan-y pinch-zoom; }

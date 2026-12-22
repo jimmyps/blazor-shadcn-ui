@@ -1,4 +1,5 @@
 import { createSpring } from './spring.js';
+import { thumbMotion } from './thumb-motion.js';
 // Plain-browser adaptation of Glisse segments.tsx's slide/lift choreography.
 // MIT, Copyright (c) 2026 Kelvin Zhang. Full notice: ./GLISSE-LICENSE.txt.
 const itemSelector = 'a[href],button[role=radio]';
@@ -13,21 +14,25 @@ export function createSelection(bar, paintLens) {
     const quiet = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)');
     const events = new AbortController();
     const options = { signal: events.signal };
-    let slots = [], chosen, gesture, pending, releaseTimer, suppressClick = false, gone = false;
-    let barWidth, barHeight, center = 0, width = 0, velocity = 0, lift = 0, height = 44, lastPaint = '';
+    let slots = [], chosen, gesture, pending, suppressClick = false, gone = false;
+    let barWidth, barHeight, center = 0, width = 0, velocity = 0, height = 44, lastPaint = '';
     let settings = {}, growX, growY, rim, color, extra, sensitivity, edge, speed, damping, slow;
+    let feel;
+    const lens = thumbMotion(draw, {stiffness:676, damping:47.8});
     const animated = () => settings.enhanced && !quiet.matches && !reduced.matches;
     function draw() {
         if (gone || !width) return;
-        const raised = animated() ? clamp(lift, 0, 1) : 0;
-        // Use actual spring velocity in CSS px/s, including keyboard slides.
-        // Ease into a bounded extension and leave more glass on the trailing
-        // side. Reversal crosses zero continuously. Slow replay keeps the shape.
+        const raised = animated() ? lens.amount : 0;
+        const expansion = animated() ? lens.expansion : 0;
+        // Use the same pose for glass and ink. Only the shape can overshoot.
+        // On braking, shorten slightly without squeezing a label out of view.
         const rate = velocity * slow * sensitivity;
-        const stretch = extra * raised * Math.abs(rate) / (Math.abs(rate) + 600);
-        const shift = center - width / 2 - Math.sign(rate) * stretch * (gesture?.moved ? .12 : .24);
-        const scaleX = 1 + (growX * raised + stretch) / width;
-        const scaleY = (1 + growY * raised / height) / (1 + .28 * stretch / width);
+        const flex = feel.acceleration ? Math.max(-.32,lens.flex) : Math.abs(rate)/(Math.abs(rate)+600);
+        const stretch = extra * raised * flex;
+        const direction = feel.acceleration ? Math.tanh(velocity * slow / 180) : Math.sign(rate);
+        const shift = center - width / 2 - direction * stretch * (gesture?.moved ? .12 : .24);
+        const scaleX = 1 + (growX * expansion + stretch) / width;
+        const scaleY = (1 + growY * expansion / height) / (1 + .28 * stretch / width);
         const key = [shift,width,scaleX,scaleY,raised,settings.enhanced,settings.renderer,settings.rimWidth,settings.bend,settings.depth,
             settings.dispersion,settings.zoom,settings.saturation,settings.lensBlur,color,rim].join(':');
         if (key === lastPaint) return;
@@ -48,7 +53,6 @@ export function createSelection(bar, paintLens) {
     }
     const slide = createSpring(0,1024,58.9,(value,v)=>{ center=value; velocity=v; },draw);
     const widen = createSpring(0,1024,58.9,value=>{ width=value; },draw);
-    const rise = createSpring(0,676,47.8,value=>{ lift=value; },draw);
 
     function tune(dragging = false) {
         const factor = speed / slow;
@@ -57,17 +61,15 @@ export function createSelection(bar, paintLens) {
             // softer travel spring for snaps, keyboard changes and release.
             spring.tune((dragging ? 15625 : 1024) * factor ** 2, (dragging ? 250 : 58.9) * factor * damping);
         }
-        rise.tune(676 / slow ** 2, 47.8 / slow);
+    }
+    function travel(x, instant = false) {
+        slide.set(x, instant);
+        if (instant || animated()) lens.track(x, instant);
     }
     function target(slot, instant = false) {
         if (!slot) return;
-        slide.set(slot.center, instant);
+        travel(slot.center, instant);
         widen.set(slot.width, instant);
-    }
-    function pulse() {
-        clearTimeout(releaseTimer);
-        rise.set(1);
-        releaseTimer = setTimeout(()=>rise.set(0), 140 * slow);
     }
     function refresh() {
         if (gone) return;
@@ -87,6 +89,18 @@ export function createSelection(bar, paintLens) {
         slow = read('--selection-slow',1);
         rim = read('--glass-rim',0);
         color = style.color;
+        const refined = read('--selection-refined',0) === 1;
+        const acceleration = refined && !!read('--thumb-acceleration',1);
+        const previousFeel = feel;
+        // These bars span several thumb lengths. Normalize flex sensitivity
+        // so a fast sweep has room to grow before reaching the stretch limit.
+        feel = { refined, acceleration, slow, flex:acceleration && extra ? read('--thumb-flex',100)/250 : 0,
+            separate:refined && !!read('--thumb-separate',1), bounce:read('--thumb-bounce',38)/100,
+            optics:read('--thumb-optics',100)/100, hold:read('--thumb-hold',220) };
+        lens.configure(feel);
+        const changed = previousFeel && (previousFeel.refined !== refined ||
+            previousFeel.separate !== feel.separate || previousFeel.acceleration !== acceleration ||
+            (previousFeel.flex > 0) !== (feel.flex > 0));
         tune(gesture?.moved);
         // Measure only on layout or state changes. Centers handle unequal
         // labels and the nested ToggleGroup without relying on offsetParent.
@@ -103,15 +117,15 @@ export function createSelection(bar, paintLens) {
         if (!next) return;
         const previous = chosen;
         chosen = next;
-        if (!animated()) {
+        if (!animated() || changed) {
             release();
-            clearTimeout(releaseTimer);
-            rise.set(0,true);
+            lens.reset();
             target(chosen,true);
         } else if (!gesture && (!previous || previous.el!==next.el ||
             previous.center!==next.center || previous.width!==next.width)) {
             target(chosen,!previous);
-            if (previous && previous.el!==next.el && pending!==next.el) pulse();
+            if (previous && previous.el!==next.el && pending!==next.el)
+                lens.pulse(feel.separate ? Math.max(140,feel.hold) : 140);
         }
         if (pending===next.el) pending=null;
         draw();
@@ -124,12 +138,11 @@ export function createSelection(bar, paintLens) {
         const slot = slots.find(s=>s.el===tab);
         if (!slot) return;
         pending = null;
-        clearTimeout(releaseTimer);
         gesture = {id:event.pointerId, start:event.clientX, y:event.clientY, anchor:slot.center,
             moved:false, scale:bar.getBoundingClientRect().width/bar.offsetWidth};
         window.addEventListener('pointermove',move,options);
         target(slot);
-        rise.set(1);
+        lens.press();
     }
     function position(event) {
         const x = gesture.anchor + (event.clientX - gesture.start)/gesture.scale;
@@ -152,7 +165,7 @@ export function createSelection(bar, paintLens) {
             tune(true);
         }
         const {point,slot} = position(event);
-        slide.set(point);
+        travel(point);
         widen.set(slot.width);
     }
     function release() {
@@ -167,7 +180,7 @@ export function createSelection(bar, paintLens) {
         if (!gesture) return;
         release();
         target(chosen);
-        rise.set(0);
+        lens.release(true);
     }
     function up(event) {
         if (event.pointerId!==gesture?.id) return;
@@ -179,8 +192,13 @@ export function createSelection(bar, paintLens) {
             target(destination);
             if (destination.el.matches('button')) destination.el.focus({preventScroll:true});
             destination.el.click();
-        } else target(chosen);
-        rise.set(0);
+        } else {
+            // A real tap has already lifted the lens. Let the browser activate
+            // the item without adding a second hold after a long press.
+            if (feel.separate) pending = event.target.closest?.(itemSelector);
+            target(chosen);
+        }
+        lens.release();
     }
     function click(event) {
         // Consume only the browser click that follows a captured drag.
@@ -211,8 +229,7 @@ export function createSelection(bar, paintLens) {
             events.abort();
             observer.disconnect();
             release();
-            clearTimeout(releaseTimer);
-            slide.stop();widen.stop();rise.stop();
+            slide.stop();widen.stop();lens.stop();
             for (const prop of ['width','transform','--selection-lift','--glass-rim','--glass-tint']) face.style.removeProperty(prop);
             delete face.dataset.glassRenderer;
             delete face.dataset.glassMode;

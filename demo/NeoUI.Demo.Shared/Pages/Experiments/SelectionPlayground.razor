@@ -2,7 +2,7 @@
 @using NeoUI.Demo.Shared.Common.Glass
 @inject IJSRuntime JS
 
-<main class="selection-study">
+<main class="selection-study" data-refined="@(Liquid && Motion.Refined ? "true" : "false")">
     <div class="press-preview">
         <section class="selection-scene" aria-label="Coastal trail" style="@Variables">
             <img data-glass-backdrop="local" src="_content/NeoUI.Demo.Shared/glass/landscape.svg" alt="" />
@@ -74,19 +74,27 @@
             <h2>Selection</h2>
             <button aria-label="Reset selection motion" title="Reset motion" @onclick="Reset"><LucideIcon Name="rotate-ccw" Size="17" /></button>
         </div>
-        <p>@(Liquid ? "Drag either selection slowly, then flick it across. Pull past the ends to feel resistance." : "Choose Liquid to tune the movement of both selections.")</p>
+        <p>@(Liquid ? "Drag List to Map or slide between stops. Try a quick reversal, then hold still." : "Choose Liquid to tune the movement of both selections.")</p>
         <fieldset disabled="@(!Liquid)">
+            <LensMotionEditor Label="Navigation and segmented motion" @bind-Value="Motion" />
             <h3>Lift</h3>
             @Range("Width", GrowthX, 0, 38, "px", v => GrowthX = v)
             @Range("Height", GrowthY, 0, 26, "px", v => GrowthY = v)
-            <div class="press-group">
-                <h3>Velocity stretch</h3>
-                <label>Enabled <input type="checkbox" aria-label="Velocity stretch" @bind="Stretch" /></label>
-            </div>
-            <fieldset disabled="@(!Stretch)">
+            @if (UseAcceleration)
+            {
                 @Range("Max stretch", Extra, 0, 60, "px", v => Extra = v)
-                @Range("Sensitivity", Sensitivity, 10, 200, "%", v => Sensitivity = v)
-            </fieldset>
+            }
+            else
+            {
+                <div class="press-group">
+                    <h3>Velocity stretch</h3>
+                    <label>Enabled <input type="checkbox" aria-label="Velocity stretch" @bind="Stretch" /></label>
+                </div>
+                <fieldset disabled="@(!Stretch)">
+                    @Range("Max stretch", Extra, 0, 60, "px", v => Extra = v)
+                    @Range("Sensitivity", Sensitivity, 10, 200, "%", v => Sensitivity = v)
+                </fieldset>
+            }
             <h3>Travel</h3>
             @Range("Speed", Speed, 50, 175, "%", v => Speed = v)
             @Range("Damping", Damping, 60, 150, "%", v => Damping = v)
@@ -110,11 +118,14 @@
     private string? View = "list";
     private int GrowthX = 20, GrowthY = 14, Speed = 100, Damping = 100, Extra = 34, Sensitivity = 100, Edge = 14;
     private bool Stretch = true, Slow;
-    private string Variables => $"--selection-grow-x:{GrowthX}px;--selection-grow-y:{GrowthY}px;--selection-speed:{Speed};--selection-damping:{Damping};"
-        + $"--selection-stretch:{(Stretch ? Extra : 0)};--selection-sensitivity:{Sensitivity};--selection-edge:{Edge};--selection-slow:{(Slow ? 4 : 1)};";
+    private LensMotionEditor.Settings Motion = new();
+    private bool UseAcceleration => Motion.Refined && Motion.Acceleration;
+    private string Variables => Motion.Variables + $"--selection-grow-x:{GrowthX}px;--selection-grow-y:{GrowthY}px;--selection-speed:{Speed};--selection-damping:{Damping};"
+        + $"--selection-stretch:{(UseAcceleration || Stretch ? Extra : 0)};--selection-sensitivity:{Sensitivity};--selection-edge:{Edge};--selection-slow:{(Slow ? 4 : 1)};";
     private void Reset()
     {
         (GrowthX, GrowthY, Speed, Damping, Extra, Sensitivity, Edge) = (20, 14, 100, 100, 34, 100, 14);
+        Motion = new();
         Stretch = true;
         Slow = false;
     }

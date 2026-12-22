@@ -41,15 +41,27 @@ test('switch previews, commits once, resists a short drag and follows keyboard s
         const held = page.locator('.switch-track[style*="filter"]');
         const color = () => page.locator('.switch-track').evaluate(el=>getComputedStyle(el,'::before').backgroundColor);
         const muted = await color();
+        const duration = () => page.locator('.switch-track').evaluate(el=>
+            parseFloat(getComputedStyle(el,'::before').transitionDuration)*1000);
+        const settleColor = () => page.waitForFunction(()=>{
+            const track=document.querySelector('.switch-track');
+            return !track.getAnimations({subtree:true}).some(a=>a.playState==='running');
+        });
         await down(21);
         await held.waitFor();
         await page.mouse.move(box.x+45,y,{steps:4});
         assert.equal(await grid.getAttribute('aria-checked'),'false');
+        assert.equal(await duration(),380);
+        const changing = await color();
+        await settleColor();
         const green = await color();
+        assert.notEqual(changing,green,'preview should blend toward green');
         assert.notEqual(green,muted);
         await page.mouse.move(box.x+36,y);
         assert.equal(await color(),green,'a small reversal retains the preview');
         await page.mouse.move(box.x+29,y);
+        assert.equal(await duration(),250);
+        await settleColor();
         assert.equal(await color(),muted);
         await page.mouse.move(box.x+45,y);
         await page.waitForFunction(()=>+document.querySelector('.camera-switch [data-neo-field-state]').style.getPropertyValue('--knob-tint')<.03);
@@ -63,21 +75,25 @@ test('switch previews, commits once, resists a short drag and follows keyboard s
         assert.equal(await color(),green);
         await down(51);
         await page.mouse.move(box.x+25,y);
+        await settleColor();
         assert.equal(await color(),muted,'preview off before committing');
         assert.equal(await grid.getAttribute('aria-checked'),'true');
         await page.mouse.move(box.x+42,y);
+        await settleColor();
         assert.equal(await color(),green);
         await page.mouse.up();
         assert.equal(await grid.getAttribute('aria-checked'),'true');
         await grid.press('Space');
         await page.waitForSelector('.camera-switch[aria-checked=false]');
         await held.waitFor({state:'detached'});
+        await role('slider','Color on').press('Home');
         await role('slider','Switch stretch').press('Home');
         await down(21);
         await held.waitFor();
         assert.ok(Math.abs((await knob.boundingBox()).width-34)<.01);
         await page.mouse.up();
         await page.waitForSelector('.camera-switch[aria-checked=true]');
+        assert.equal(await duration(),0);
         assert.deepEqual(errors,[]);
     } finally {await browser.close();}
 });
@@ -167,6 +183,8 @@ test('exposure, toggle and motion controls survive live theme changes and reset 
         await range.press('End');
         assert.equal(await range.inputValue(),'100');
         assert.equal((await thumb.boundingBox()).height,28);
+        assert.equal(await page.locator('.switch-track').evaluate(el=>
+            parseFloat(getComputedStyle(el,'::before').transitionDuration)),0);
         assert.deepEqual(errors,[]);
     } finally {await browser.close();}
 });

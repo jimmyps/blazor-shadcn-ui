@@ -100,6 +100,16 @@ test('selection previews movement, stretches with speed and commits once on rele
         assert.equal(await route.getAttribute('data-view'),'map');
         assert.deepEqual(await page.evaluate(()=>window.activations),['Map','Island']);
         await page.waitForSelector('[data-selection-lifted]',{state:'detached'});
+        const original=page.getByRole('button',{name:'Original',exact:true});
+        const refined=page.getByRole('button',{name:'Refined',exact:true});
+        const tint=page.getByRole('slider',{name:'Drag tint'});
+        assert.equal(await refined.getAttribute('aria-pressed'),'true');
+        assert.equal(await tint.inputValue(),'2');
+        await tint.press('End');
+        await original.click();
+        assert.equal(await route.getAttribute('data-view'),'map');
+        assert.equal(await island.getAttribute('aria-current'),'location');
+        assert.equal(await tint.count(),0);
         const toggle = page.getByRole('checkbox',{name:'Velocity stretch'});
         await toggle.uncheck();
         assert.equal(await page.getByRole('slider',{name:'Max stretch'}).isDisabled(),true);
@@ -107,8 +117,20 @@ test('selection previews movement, stretches with speed and commits once on rele
         await drag(island);
         assert.ok(Math.abs(await probe(0)-width)<1);
         await page.mouse.up();
+        await refined.click();
+        assert.equal(await tint.inputValue(),'80');
+        assert.equal(await page.getByRole('slider',{name:'Max stretch'}).isEnabled(),true);
+        const independent=page.getByRole('checkbox',{name:'Independent springs'});
+        await independent.uncheck();
+        assert.equal(await page.getByRole('slider',{name:'Size bounce'}).count(),0);
+        await drag(island);
+        assert.match(await face.evaluate(el=>getComputedStyle(el).getPropertyValue('--glass-tint')), /80/);
+        await page.mouse.up();
+        await page.getByRole('checkbox',{name:'Acceleration stretch'}).uncheck();
+        assert.equal(await toggle.isChecked(),false);
         await page.getByRole('button',{name:'Reset selection motion'}).click();
-        assert.equal(await toggle.isChecked(),true);
+        assert.equal(await page.getByRole('checkbox',{name:'Acceleration stretch'}).isChecked(),true);
+        assert.equal(await tint.inputValue(),'2');
         assert.equal(await page.getByRole('slider',{name:'Width',exact:true}).inputValue(),'20');
         // WebKit can deliver the change in a later rendering step. Wait for
         // the preference event, then require the keyboard change to be instant.

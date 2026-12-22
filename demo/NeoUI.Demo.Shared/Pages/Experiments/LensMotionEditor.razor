@@ -1,0 +1,42 @@
+<div class="lab-presets thumb-modes" role="group" aria-label="@Label">
+    <button type="button" aria-pressed="@(Value.Refined ? "false" : "true")" @onclick="() => Change(Value with { Refined = false })">Original</button>
+    <button type="button" aria-pressed="@(Value.Refined ? "true" : "false")" @onclick="() => Change(Value with { Refined = true })">Refined</button>
+</div>
+@if (Value.Refined)
+{
+    @Range("Drag tint", Value.Tint, 0, 80, "%", v => Value with { Tint = v })
+    <label>Acceleration stretch <input type="checkbox" checked="@Value.Acceleration" @onchange="() => Change(Value with { Acceleration = !Value.Acceleration })" /></label>
+    @if (Value.Acceleration)
+    {
+        @Range("Flex strength", Value.Flex, 0, 180, "%", v => Value with { Flex = v })
+    }
+    <label>Independent springs <input type="checkbox" checked="@Value.Separate" @onchange="() => Change(Value with { Separate = !Value.Separate })" /></label>
+    @if (Value.Separate)
+    {
+        @Range("Size bounce", Value.Bounce, 0, 60, "%", v => Value with { Bounce = v })
+        @Range("Optical speed", Value.Optics, 50, 200, "%", v => Value with { Optics = v })
+        @Range("Min. lift", Value.Hold, 0, 350, "ms", v => Value with { Hold = v }, "Minimum lift time")
+    }
+}
+
+@code {
+    public sealed record Settings(bool Refined = true, bool Acceleration = true, bool Separate = true,
+        int Tint = 2, int Flex = 100, int Bounce = 38, int Optics = 100, int Hold = 220)
+    {
+        public string Variables => $"--drag-tint:{Tint};--thumb-acceleration:{(Refined && Acceleration ? 1 : 0)};"
+            + $"--thumb-flex:{Flex};--thumb-separate:{(Refined && Separate ? 1 : 0)};"
+            + $"--thumb-bounce:{Bounce};--thumb-optics:{Optics};--thumb-hold:{Hold};";
+    }
+
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public Settings Value { get; set; } = new();
+    [Parameter] public EventCallback<Settings> ValueChanged { get; set; }
+
+    private Task Change(Settings next) => ValueChanged.InvokeAsync(next);
+    private RenderFragment Range(string name, int value, int min, int max, string unit, Func<int, Settings> update, string? accessible = null) =>
+        @<label class="lab-range">
+            <span>@name</span>
+            <input type="range" aria-label="@(accessible ?? name)" min="@min" max="@max" value="@value" @oninput="e => Change(update(Convert.ToInt32(e.Value)))" />
+            <output>@value@unit</output>
+        </label>;
+}
