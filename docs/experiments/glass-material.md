@@ -126,7 +126,9 @@ Open [Interactions → Selection](https://neoui-glass-lab.jimmyps-ong.chatgpt.si
 
 The preview scopes these overrides to both controls. Reset leaves the current stop and view alone. Values are provisional. The existing navigation outside this preview keeps its own lift dimensions.
 
-The shared browser controller reads the slide spring’s signed velocity once per frame. The extra width grows continuously with speed, with 74% of the extension trailing the direction of motion. The lens compresses slightly along the other axis. Pausing removes stretch while preserving lift. The native SVG path scales the fitted map with the face, while WebGL follows the moving sample area. All spring frames run in the browser.
+The shared browser controller reads the slide spring’s signed velocity once per frame. The extra width grows continuously with speed, with 74% of the extension trailing the direction of motion. The lens compresses slightly along the other axis. Pausing removes stretch while preserving lift. All spring frames run in the browser.
+
+The raised face bends the **painted bar**, including its tint. Chromium samples that layer with a native SVG backdrop filter. When WebGL draws the bar, a small SVG content filter acts on the existing surface while lifted. It reuses the bar’s canvas without another artwork sample or texture upload. The label pass clips filtered and plain copies to complementary regions using the current stretched capsule. A delayed filter frame cannot distort text outside that shape. Both copies are inert and removed on release.
 
 Horizontal movement past 6 CSS px captures the pointer. Only release activates the nearest available item. Vertical scrolling, cancellation and loss of capture return the preview to the committed value. Changes to the actual aria-current or aria-checked attributes also move the selection. Reduced motion, reduced transparency and increased contrast suppress lift and stretch. The links and radio buttons remain operable.
 

@@ -71,9 +71,12 @@ test('selection previews movement, stretches with speed and commits once on rele
             return page.evaluate(()=>window.stopProbe());
         };
         const optics = () => face.evaluate(el=>{
-            const surface=el.querySelector('.neo-glass-surface');
-            return el.dataset.glassRenderer==='webgl-picture'
-                ? surface.querySelector('canvas')?.dataset.textureUploads : surface.style.backdropFilter;
+            if(el.dataset.glassRenderer==='svg-content') {
+                const surface=el.parentElement.querySelector(':scope > .neo-glass-surface');
+                if (!surface.style.filter || el.querySelector('canvas')) return null;
+                return surface.querySelector('canvas')?.dataset.textureUploads;
+            }
+            return el.querySelector('.neo-glass-surface').style.backdropFilter;
         });
         await drag(beach);
         const before = await optics();
@@ -149,5 +152,61 @@ test('touch drag selects a segment, while cancellation and vertical scrolling re
         assert.equal(await page.locator('.stop-nav [aria-current]').innerText(),'Beach');
         assert.equal(await page.locator('[data-selection-lifted]').count(),0);
         assert.deepEqual(errors,[]);
+    } finally { await browser.close(); }
+});
+
+test('dragged glass samples the tinted bar and confines label distortion to the moving face', async () => {
+    const browser = await launch();
+    try {
+        const page = await browser.newPage({viewport:{width:1240,height:850},deviceScaleFactor:1.5});
+        await page.goto(url.href+'?demo=selection&stop=island');
+        await page.waitForSelector('.view-switch[data-selection-ready]');
+        const bar = page.locator('.view-switch');
+        // A distinctive, opaque tint makes sampling the raw landscape detectable.
+        await bar.evaluate(el=>{
+            el.style.setProperty('--paper','rgb(40, 90, 200)');
+            el.style.setProperty('--glass-tint','100%');
+        });
+        const [x,y] = await midpoint(page.getByRole('radio',{name:'List'}));
+        await page.mouse.move(x,y);
+        await page.mouse.down();
+        const pixels = async () => {
+            const png = await bar.screenshot({scale:'css'});
+            return page.evaluate(async data=>{
+                const img=new Image();
+                img.src='data:image/png;base64,'+data;
+                await img.decode();
+                const ctx=document.createElement('canvas').getContext('2d');
+                ctx.drawImage(img,0,0);
+                return [.25,.75].map(f=>[...ctx.getImageData(img.width*f,img.height/2,1,1).data]);
+            },png.toString('base64'));
+        };
+        const move = async dx=>{
+            await page.mouse.move(x+dx,y);
+            await page.waitForFunction(target=>{
+                const el=document.querySelector('.view-switch .neo-glass-active');
+                const box=el.getBoundingClientRect();
+                return Math.abs(box.x+box.width/2-target)<.3 && +el.style.getPropertyValue('--selection-lift')>.999;
+            },x+dx);
+        };
+        await move(83);
+        const hide = await page.addStyleTag({content:'.view-switch .neo-glass-label-copy {visibility:hidden}'});
+        const [outside,inside] = await pixels();
+        for (const [r,g,b] of [outside,inside]) assert.ok(b>160 && r<75 && g<120, JSON.stringify({outside,inside}));
+        await hide.evaluate(el=>el.remove());
+        // Simulate an offset filter affecting the whole strip. The outer label
+        // must still paint the clean copy, even after reversing the drag.
+        await page.addStyleTag({content:`
+            .view-switch .neo-glass-label-copy {background:white}
+            .view-switch .neo-glass-label-copy > * {visibility:hidden}
+            .view-switch .neo-glass-label-overlay[style*="filter:"] {filter:brightness(0)!important}
+        `});
+        const levels = async () => (await pixels()).map(([r])=>r);
+        assert.deepEqual(await levels(),[255,0]);
+        await move(0);
+        assert.deepEqual(await levels(),[0,255]);
+        await page.mouse.up();
+        await page.waitForSelector('.neo-glass-label-overlay',{state:'detached'});
+        assert.equal(await bar.locator(':scope > .neo-glass-surface').evaluate(el=>el.style.filter),'');
     } finally { await browser.close(); }
 });

@@ -28,7 +28,7 @@ export function createSelection(bar, paintLens) {
         const shift = center - width / 2 - Math.sign(rate) * stretch * .24;
         const scaleX = 1 + (growX * raised + stretch) / width;
         const scaleY = (1 + growY * raised / height) / (1 + .28 * stretch / width);
-        const key = [shift,width,scaleX,scaleY,raised,settings.enhanced,settings.bend,settings.depth,
+        const key = [shift,width,scaleX,scaleY,raised,settings.enhanced,settings.renderer,settings.rimWidth,settings.bend,settings.depth,
             settings.dispersion,settings.zoom,settings.saturation,settings.lensBlur,color,rim].join(':');
         if (key === lastPaint) return;
         lastPaint = key;
@@ -203,6 +203,8 @@ export function createSelection(bar, paintLens) {
             clearTimeout(releaseTimer);
             slide.stop();widen.stop();rise.stop();
             for (const prop of ['width','transform','--selection-lift','--glass-rim','--glass-tint']) face.style.removeProperty(prop);
+            delete face.dataset.glassRenderer;
+            delete face.dataset.glassMode;
             delete bar.dataset.selectionReady;
             delete bar.dataset.selectionLifted;
         }

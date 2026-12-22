@@ -499,17 +499,37 @@ export function mount(element, options={}) {
         state.labelLens=createLabelRefraction(element,element.querySelector('.neo-glass-active'));
         state.selectionController=createSelection(element,(face,amount,settings)=>{
             state.labelLens.update(amount,settings);
+            // A picture lens samples the original artwork. For a second lens
+            // on top of it, bend the bar's already composited canvas and tint
+            // instead. Chromium can sample the composed bar natively.
+            const native=settings.useNative && settings.refract;
             if(amount>.01) {
                 if(!state.selectionSurface){
                     state.selectionSurface=document.createElement('span');state.selectionSurface.className='neo-glass-surface';
                     face.append(state.selectionSurface);face.style.setProperty('--glass-tint','0%');
                 }
-                const strength=settings.renderer && settings.useNative ? 1 : amount;
+                if(!native) {
+                    if(state.selectionHandle!=null) {
+                        cleanup(state.selectionHandle);
+                        state.selectionHandle=null;
+                    }
+                    state.barLens ??= createContentRefraction(face,state.surface,{selection:true});
+                    state.barLens.update(settings.refract ? amount : 0,settings);
+                    attribute(face,'data-glass-mode','enhanced');
+                    attribute(face,'data-glass-renderer',settings.refract?'svg-content':'frost');
+                    return;
+                }
+                state.barLens?.update(0);
+                const strength=settings.renderer ? 1 : amount;
                 const options={...settings,selection:true,inspector:false,enhanced:true,statusId:null,
                     zoom:1+(settings.zoom-1)*strength,bend:settings.bend*strength};
                 if(state.selectionHandle==null)state.selectionHandle=mount(face,options);
                 else update(state.selectionHandle,options);
-            } else if(state.selectionHandle!=null)update(state.selectionHandle,{...settings,selection:true,inspector:false,enhanced:false,statusId:null});
+            } else {
+                state.barLens?.update(0);
+                if(state.selectionHandle!=null)update(state.selectionHandle,{...settings,selection:true,inspector:false,enhanced:false,statusId:null});
+                face.removeAttribute('data-glass-renderer');
+            }
         });
     }
     state.visibility=()=>paint(state);document.addEventListener('visibilitychange',state.visibility);
@@ -601,7 +621,9 @@ export function cleanup(id) {
     const state=instances.get(id);if(!state)return;
     state.releasePress?.();
     state.selectionController?.destroy();
-    state.labelLens?.destroy();releaseContent(state);
+    state.labelLens?.destroy();
+    state.barLens?.destroy();
+    releaseContent(state);
     if(state.selectionHandle!=null)cleanup(state.selectionHandle);
     state.selectionSurface?.remove();
     state.task.destroy();document.removeEventListener('visibilitychange',state.visibility);

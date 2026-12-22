@@ -237,8 +237,8 @@ The original navigation uses 27 px horizontal and 20 px vertical growth.
 [Interactions → Selection](glass-material.md#selection-interactions) lets you
 tune a smaller pill and a List / Map switcher together.
 
-The raised selection samples the backdrop and filters a visual copy of the
-labels. The original controls keep their focus and hit targets. Motion and
+The raised selection samples the composited bar and filters a visual copy of the
+labels inside its moving perimeter. The original controls keep their focus and hit targets. Motion and
 transparency preferences suppress lifting. Cleanup releases pointer capture,
 timers, observers, spring frames and the nested optical handle. No React or
 per-frame Blazor interop is required.
