@@ -111,7 +111,7 @@ function maps(w, h, depth, exponent, radius = h / 2, contrast = 0) {
     // The displacement map has a spare blue channel. Use it as a soft
     // mask for the outer part of the bezel without another image upload.
     if (contrast) data.push(new Uint8Array(w*h));
-    const band=depth*h/2;
+    const band=depth*h/2,reach=3.2*band;
     for (let row=0;row<h;row++) for (let col=0;col<w;col++) {
         const x=col+.5-w/2,y=row+.5-h/2,at=edge(x,y,w,h,exponent,radius);
         const t=Math.min(1,Math.max(0,-at.distance/band));
@@ -120,21 +120,30 @@ function maps(w, h, depth, exponent, radius = h / 2, contrast = 0) {
         const offset=row*w+col;
         data[0][offset]=-at.nx*amount*band/w;data[1][offset]=-at.ny*amount*band/h;
         if (contrast) {
-            const u=Math.max(0,1-3*t);
+            const u=Math.max(0,1-t*(contrast<0 ? 3 : 1.25));
             data[4][offset]=Math.round(255*u*u*(3-2*u));
         }
-        data[2][offset]=-x/w;data[3][offset]=-y/h;
+        // Ease magnification near the edge so it can still see the color
+        // beneath it. Limit the shift on long bars and narrow bezels.
+        if (contrast>0 && data[4][offset]) {
+            const lift=data[4][offset]/255;
+            data[2][offset]=(-x+lift*Math.max(-reach,Math.min(reach,.55*x)))/w;
+            data[3][offset]=(-y+lift*Math.max(-reach,Math.min(reach,.55*y)))/h;
+        } else {
+            data[2][offset]=-x/w;data[3][offset]=-y/h;
+        }
     }
     return data;
 }
-// Multiply light-mode pixels or screen dark-mode pixels against themselves.
-// This increases local color separation without sharpening the text sample.
+// Lift chroma around the sampled luminance in daylight. Neutral paper
+// stays neutral. Dark glass uses the existing screen curve.
 function contrastBand(graph,input,map,contrast) {
     if (!contrast) return;
     const dark=contrast<0;
     graph.append(
         svg('feColorMatrix',{in:map,values:'0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0',result:'band'}),
-        svg('feComposite',{in:input,in2:input,operator:'arithmetic',k1:dark?-1.7:1,k2:dark?2.7:0,result:'vivid'}),
+        dark ? svg('feComposite',{in:input,in2:input,operator:'arithmetic',k1:-1.7,k2:2.7,result:'vivid'})
+             : svg('feColorMatrix',{in:input,type:'saturate',values:1.85,result:'vivid'}),
         svg('feComposite',{in:'vivid',in2:'band',operator:'in',result:'rimColor'}),
         svg('feComposite',{in:'rimColor',in2:input,operator:'over'}));
 }

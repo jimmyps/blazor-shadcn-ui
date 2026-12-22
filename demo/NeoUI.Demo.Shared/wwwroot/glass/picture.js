@@ -138,6 +138,13 @@ void main() {
   float x = clamp(-edge / max(depth, 0.001), 0.0, 1.0);
   float pull = bend * (1.0 - sqrt((2.0 - x) * x));
   vec2 base = size * 0.5 + from / zoom - out_ * pull;
+  // Match the bounded zoom falloff in the SVG displacement map.
+  float daylight = 0.0;
+  if (edgeContrast > 0.0) {
+    daylight = 1.0 - smoothstep(0.0, 0.8, x);
+    float reach = 3.2 * depth;
+    base += clamp(0.55 * from, -reach, reach) * (1.0 - 1.0 / zoom) * daylight;
+  }
   vec2 spread = out_ * pull * split;
   // Refract the coordinates of the uniformly frosted backdrop. Sharpening
   // the edge independently brings strokes of the underlying text into focus.
@@ -168,10 +175,13 @@ void main() {
   shown.rgb = min(shown.rgb * gain, shown.a);
   float grey = dot(shown.rgb, vec3(0.2126, 0.7152, 0.0722));
   shown.rgb = clamp(mix(vec3(grey), shown.rgb, saturation), 0.0, shown.a);
-  // Match the SVG multiply/screen treatment with the same frost level.
+  // Match the SVG saturation/screen treatment at the same frost level.
   if (edgeContrast != 0.0 && depth > 0.0) {
-    vec3 vivid = edgeContrast < 0.0 ? shown.rgb * (2.7 - 1.7 * shown.rgb) : shown.rgb * shown.rgb;
-    shown.rgb = mix(shown.rgb, min(vivid, vec3(shown.a)), 1.0 - smoothstep(0.0, 1.0 / 3.0, x));
+    bool dark = edgeContrast < 0.0;
+    vec3 vivid = dark ? shown.rgb * (2.7 - 1.7 * shown.rgb)
+                      : mix(vec3(dot(shown.rgb, vec3(0.213, 0.715, 0.072))), shown.rgb, 1.85);
+    float band = dark ? 1.0 - smoothstep(0.0, 1.0 / 3.0, x) : daylight;
+    shown.rgb = mix(shown.rgb, clamp(vivid, 0.0, shown.a), band);
   }
   shown = shown * (1.0 - tint.a) + vec4(tint.rgb * tint.a, tint.a);
 

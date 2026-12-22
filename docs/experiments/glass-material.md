@@ -82,7 +82,9 @@ On white paper, Liquid carries its own thin rim, reflected band and soft cast sh
 
 In Liquid with Auto or WebGL 2, set a nonzero rim width and enable **Boost edge contrast**. The default is off. Compare the same point on a stripe in Materials, then try it over dark or light text in Notes. On a flat backdrop the available color is limited. The boost uses the actual refracted sample and retains uniform frost. It also reduces the white reflection to a quarter of the chosen intensity. The Crystal rim toggle can still hide the reflection without disabling refraction.
 
-The outer third of the curved band uses a smooth mask. In light mode each sampled color channel is squared. Dark mode uses a stronger screen blend to bring out the colors of a dim backdrop. WebGL applies this in the existing shader without another texture read. SVG stores the mask in the unused blue channel of an existing map and adds four filter primitives only when enabled. CSS frost has no displacement map. This is a visual experiment. Profile these additional operations separately from the original benchmark.
+In light mode the boost raises saturation around the sampled luminance. A smooth mask fades the effect across the outer 80% of the curved band. Near the edge, magnification eases so a stripe passing under a button stays visible along its curve. The adjustment is bounded by the band depth to avoid stretching long bars. Materials also feathers the tint over the outer few pixels of buttons and navigation, keeping the full tint under labels. Menus keep their stronger tint for readability. Dark mode retains the screen blend on the outer third of the band.
+
+WebGL applies the optical changes in the existing shader without another texture read. SVG stores the mask in the unused blue channel of an existing map and adds four filter primitives only when enabled. CSS frost has no displacement map. This is a visual experiment. Profile these additional operations separately from the original benchmark.
 
 ### Edge renderer in Notes
 

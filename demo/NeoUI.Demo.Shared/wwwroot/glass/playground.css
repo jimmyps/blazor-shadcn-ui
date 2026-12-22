@@ -208,3 +208,19 @@
 .material-popup[data-opening] .material-sheet .neo-glass-surface {
     inset:-1px;border-radius:inherit!important;clip-path:none!important;
 }
+
+/* Let the refracted color through at the perimeter. The paper tint keeps
+   its original opacity behind the labels and feathers toward the edge. */
+.material-lab[data-color-rim] :is(.lab-glass-face,.neo-glass-pill)[data-glass-mode=enhanced] > .neo-glass-surface::after {
+    inset:var(--color-band);
+    box-shadow:none;
+    filter:blur(var(--color-band));
+}
+.material-lab[data-color-rim] :is(.lab-glass-face,.neo-glass-pill)[data-glass-mode=enhanced] > .neo-glass-surface::before {
+    content:"";
+    box-shadow:var(--rim-reflection),var(--neo-edge-shadow);
+}
+.material-lab[data-color-rim][data-neo-lit=false] :is(.lab-glass-face,.neo-glass-pill)[data-glass-mode=enhanced] > .neo-glass-surface::before {
+    background:none;
+    box-shadow:var(--rim-reflection);
+}

@@ -96,6 +96,9 @@ export function start(root) {
             const current=++revision;
             settings=next;
             root.toggleAttribute('data-highlight-only',settings.crystalRim && settings.rimWidth===0);
+            root.toggleAttribute('data-color-rim',settings.edgeContrast>0);
+            if (settings.edgeContrast>0) root.style.setProperty('--color-band',Math.min(4,settings.rimWidth*.3)+'px');
+            else root.style.removeProperty('--color-band');
             popups.refresh();
             if (root.dataset.preset!=='Liquid') {
                 clear();

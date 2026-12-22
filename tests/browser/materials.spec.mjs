@@ -385,3 +385,40 @@ test('popup morph and text fade run together with stable hit targets',async()=>{
         }
     } finally {await browser.close()}
 });
+
+test('daylight boost reveals the lime stripe through the tinted Cove Beach rim',async()=>{
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM || undefined,args:['--enable-unsafe-swiftshader']});
+    try {
+        const page=await browser.newPage({viewport:{width:1260,height:845},deviceScaleFactor:2});
+        await page.goto(url.href);
+        const boost=page.getByRole('checkbox',{name:'Boost edge contrast'});
+        const control=page.locator('[data-popup="trip-select"]');
+        // Sample the composite inside the curved end, away from the bare
+        // artwork and label. A canvas-only test misses the CSS tint plate.
+        const lime=async()=>{
+            const png=await control.screenshot();
+            return page.evaluate(async data=>{
+                const img=new Image();
+                img.src='data:image/png;base64,'+data;
+                await img.decode();
+                const ctx=document.createElement('canvas').getContext('2d');
+                ctx.drawImage(img,0,0);
+                const pixels=ctx.getImageData(9,43,10,18).data;
+                let count=0;
+                for(let i=0;i<pixels.length;i+=4)
+                    if(pixels[i+1]>210 && pixels[i+1]-pixels[i+2]>110) count++;
+                return count;
+            },png.toString('base64'));
+        };
+        for(const engine of ['SVG backdrop','WebGL 2']){
+            if(engine==='WebGL 2') await page.getByLabel('Edge renderer').selectOption('webgl');
+            await page.locator('[data-control-renderer]').filter({hasText:engine}).waitFor();
+            const before=await lime();
+            await boost.check();
+            await page.waitForSelector('.material-lab[data-color-rim]');
+            assert(await lime()>before+35,engine+' should reveal a vivid green edge');
+            await boost.uncheck();
+            await page.waitForSelector('.material-lab[data-color-rim]',{state:'detached'});
+        }
+    } finally { await browser.close(); }
+});
