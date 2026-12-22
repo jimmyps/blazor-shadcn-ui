@@ -174,3 +174,50 @@ test('phone touch commits and cancels switch drags and moves the native range', 
         assert.deepEqual(errors,[]);
     } finally {await browser.close();}
 });
+
+test('Original and Refined preserve the camera and allow independent comparisons',async()=>{
+    const browser=await launch();
+    try {
+        const {page,grid,range,role,errors}=await open(browser,{viewport:{width:1200,height:900}});
+        const original=role('button','Original'), refined=role('button','Refined');
+        const flex=role('checkbox','Acceleration stretch'), springs=role('checkbox','Independent springs');
+        const hold=role('slider','Minimum lift time');
+        assert.equal(await refined.getAttribute('aria-pressed'),'true');
+        await role('slider','Optical speed').press('Home');
+        await role('slider','Size bounce').press('End');
+        await hold.press('End');
+        await role('checkbox','Slow motion · ¼×').check();
+        await grid.click();
+        assert.equal(await grid.getAttribute('aria-checked'),'true');
+        const knob=grid.locator('[data-neo-field-state]');
+        // A quick tap commits immediately. Geometry overshoots while the slower
+        // optical spring is still transitioning toward the fully clear lens.
+        await page.waitForFunction(()=>{
+            const el=document.querySelector('.camera-switch [data-neo-field-state]');
+            return el.getBoundingClientRect().height>37.1 && +el.style.getPropertyValue('--knob-tint')>.4;
+        });
+        await original.click();
+        assert.equal(await original.getAttribute('aria-pressed'),'true');
+        assert.equal(await flex.count(),0);
+        assert.equal(await grid.getAttribute('aria-checked'),'true');
+        assert.equal((await knob.boundingBox()).height,28);
+        await range.press('End');
+        await page.waitForSelector('.exposure-track[style*="filter"]');
+        await refined.click();
+        assert.equal(await range.inputValue(),'100');
+        assert.equal(await hold.inputValue(),'350');
+        await springs.uncheck();
+        assert.equal(await hold.count(),0);
+        assert.ok(await flex.isChecked());
+        await springs.check();
+        await flex.uncheck();
+        assert.equal(await role('slider','Flex strength').count(),0);
+        assert.equal(await role('slider','Optical speed').inputValue(),'50');
+        await role('button','Reset control settings').click();
+        assert.equal(await hold.inputValue(),'220');
+        assert.equal(await role('slider','Size bounce').inputValue(),'38');
+        assert.equal(await role('slider','Flex strength').inputValue(),'100');
+        assert.equal(await range.inputValue(),'100');
+        assert.deepEqual(errors,[]);
+    } finally {await browser.close();}
+});

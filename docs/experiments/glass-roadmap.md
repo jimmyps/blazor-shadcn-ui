@@ -24,9 +24,23 @@ For each phase, record the renderer and backdrop, compare identical gestures on 
 
 The P1 browser test compares a small movement and a flick, checks the settled size with lift and stretch disabled, and verifies that the native filter identity or WebGL texture upload count stays unchanged while dragging. It also checks keyboard selection, release, remount and reduced motion. Chromium adds touch cancellation and vertical scrolling. Physical iPhone and high-refresh comparisons remain open.
 
+### Motion reference for device review
+
+Compare [Moerat’s recording](https://x.com/moeratmo/status/2134747216396820859/video/1) and [interactive demo](https://moerat.dev/liquid-glass) with NeoUI at normal speed, then review individual gestures at quarter speed. These are candidates for comparison before choosing defaults.
+
+| Clip | What to try in NeoUI |
+| --- | --- |
+| 0–3 s · Switch | Tap quickly, then drag past the switching point and reverse. Try previewing the landing state in the track color while the thumb follows the finger. A small reversal should leave the preview stable. Cancel restores the original state and release commits once. |
+| 3–6 s · Slider | Compare a flick with a steady sweep. Let the lens stretch as motion starts, recover at constant speed and compress as it stops. Keep the native value and rail fill under direct control. |
+| 6–14 s · Segments and navigation | Repeat the same sweep on both bars. Keep the segmented base still and try a slight lift of the entire navigation bar. Check that glyphs stay centered through reversals. |
+| 14–17 s · Actions | Compare a momentary press with the heart toggle. The selected icon should remain legible as the glass settles. |
+| 17–25 s · Menus and popover | Watch how Sort By expands from its row and returns to it. Compare the spatial continuity with Notes while keeping our synchronized label fade and immediate keyboard access. |
+
+The Controls study now has Original and Refined modes for the switch and slider. Moerat’s [lift model](https://github.com/unzoid/liquid-glass/blob/b9844c349a5412d02c7441ccaad6e849eb98bf07/packages/liquid-glass/src/motion/lift.ts) separates size from optical strength. It allows size to overshoot and starts lowering no earlier than 220 ms after press. Test that minimum against quick repeated taps without delaying input. Compare our speed-based stretch with [deformation driven by changes in speed](https://github.com/unzoid/liquid-glass/blob/b9844c349a5412d02c7441ccaad6e849eb98bf07/packages/liquid-glass/src/motion/deform.ts) using the same gesture and renderer. Keep reduced motion and cancellation in both test passes.
+
 ### P3 control interactions
 
-The [Controls study](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/glass/interactions/?demo=controls) uses a framing grid, exposure adjustment and favorite heart. Tune each separately and compare all four presets. Run `node --test tests/browser/materials-controls.spec.mjs` with `NEOUI_DEMO_URL` set to the host. Repeat with `NEOUI_WEBKIT=1` for desktop WebKit. Chromium also tests touch cancellation and native range dragging. P4 still needs physical-device tests for thumb tracking, readability under a finger, switch cancellation during a scroll, screen readers and energy usage.
+The [Controls study](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/glass/interactions/?demo=controls) uses a framing grid, exposure adjustment and favorite heart. Tune each separately and compare all four presets. Run `node --test tests/browser/thumb-motion.spec.mjs` for simulated 60 and 120 Hz acceleration, braking, settling and idle checks. These test the motion model independently of device throughput. Run `node --test tests/browser/materials-controls.spec.mjs` with `NEOUI_DEMO_URL` set to the host. Repeat with `NEOUI_WEBKIT=1` for desktop WebKit. Chromium also tests touch cancellation and native range dragging. P4 still needs physical-device tests for thumb tracking, readability under a finger, switch cancellation during a scroll, screen readers and energy usage.
 
 In a separate 1100 × 830 Linux browser check, two 18-step exposure drags from 35% to 85% of the rail reused a single displacement map in Chrome and Playwright WebKit. The heart used native SVG in Chrome and a WebGL picture in WebKit. Its WebKit texture upload counter stayed unchanged across both drags. During 1.1 seconds at rest after settling, neither browser scheduled another spring frame or changed the rail styles. These counters do not measure device frame rate or battery drain.
 

@@ -81,7 +81,7 @@ function tick(time) {
       s.velocity = 0;
       moving.delete(s);
     }
-    s.paint(s.value, s.velocity);
+    s.paint(s.value, s.velocity, dt);
     if (s.commit) commits.add(s.commit);
   }
   // Paint a multi-spring control once, using this frame’s final values.

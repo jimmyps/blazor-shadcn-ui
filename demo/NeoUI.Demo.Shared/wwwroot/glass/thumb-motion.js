@@ -1,0 +1,82 @@
+// Shared visual response for the two Controls lenses. The real field and its
+// pointer position never wait for any of these springs.
+import { createSpring } from './spring.js';
+
+export function thumbMotion(draw) {
+    let size = 0, light = 0, fast = 0, slow = 0;
+    let settings, pressedAt = -Infinity, timer;
+    const geometry = createSpring(0,625,42,v=>size=v,draw);
+    const optics = createSpring(0,625,50,v=>light=v,draw);
+
+    // Compare speed over two time scales. Both observers converge to the same
+    // speed on a steady sweep. The faster one leads at takeoff and falls below
+    // the slower one on braking. Neither observer drives the actual position.
+    function measureSpeed(update) {
+        // Compare distance per frame. Instantaneous end-of-frame velocities
+        // differ even at constant pointer speed on a sampled input stream.
+        let previous = 0;
+        return (x, velocity, dt) => {
+            update(dt && velocity ? Math.abs(x-previous)/dt : 0);
+            previous = x;
+        };
+    }
+    const recent = createSpring(0,3600,120,measureSpeed(v=>fast=v),draw);
+    const history = createSpring(0,400,40,measureSpeed(v=>slow=v),draw);
+    function lower() {
+        geometry.set(0);
+        if (settings.separate) optics.set(0);
+    }
+    function press() {
+        clearTimeout(timer);
+        pressedAt = performance.now();
+        geometry.set(1);
+        if (settings.separate) optics.set(1);
+    }
+    return {
+        configure(next) {
+            const rate = 1/next.slow;
+            const opticalRate = 25*next.optics*rate;
+            geometry.tune(625*rate*rate,(next.separate ? 50*(1-next.bounce) : 42)*rate);
+            optics.tune(opticalRate*opticalRate,2*opticalRate);
+            recent.tune(3600*rate*rate,120*rate);
+            history.tune(400*rate*rate,40*rate);
+            settings = next;
+        },
+        get amount() {
+            return Math.max(0, Math.min(1,settings.separate ? light : size));
+        },
+        get expansion() {
+            return settings.separate ? Math.max(0,Math.min(1.3,size)) : this.amount;
+        },
+        get flex() {
+            const delta = (fast-slow)*settings.slow;
+            return settings.flex > 0 ? Math.max(-.55,Math.tanh(delta*settings.flex/240)) : 0;
+        },
+        track(px, reset = false) {
+            if (settings.flex <= 0) return;
+            recent.set(px,reset);
+            history.set(px,reset);
+        },
+        press,
+        release(cancelled = false) {
+            clearTimeout(timer);
+            const remaining = settings.hold*settings.slow - (performance.now()-pressedAt);
+            if (!cancelled && settings.separate && remaining > 0) timer = setTimeout(lower,remaining);
+            else lower();
+        },
+        pulse(ms) {
+            press();
+            timer = setTimeout(lower,ms*settings.slow);
+        },
+        reset() {
+            this.stop();
+            geometry.set(0,true);
+            optics.set(0,true);
+            fast = slow = 0;
+        },
+        stop() {
+            clearTimeout(timer);
+            for (const spring of [geometry,optics,recent,history]) spring.stop();
+        }
+    };
+}

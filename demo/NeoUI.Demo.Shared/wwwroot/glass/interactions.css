@@ -206,6 +206,12 @@
 .exposure-reading { font-variant-numeric:tabular-nums; }
 .grid-switch,.exposure-rail { position:relative;height:48px; }
 .grid-switch { width:72px; }
+.controls-study .thumb-modes { margin:14px 0; }
+.controls-study .thumb-modes button { flex:1; }
+.controls-study .lab-adjust label.lab-range { grid-template-columns:88px 1fr 47px; }
+@media(max-width:790px) {
+    .controls-study .thumb-modes button { scroll-margin-top:calc(39svh + 90px); }
+}
 .camera button.camera-switch {
     position:absolute;display:block;inset:0;width:100%;height:100%;border:0;box-shadow:none;
     background:transparent;transition:none;border-radius:99px;touch-action:pan-y pinch-zoom;

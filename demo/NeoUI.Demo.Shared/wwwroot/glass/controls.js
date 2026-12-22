@@ -1,6 +1,7 @@
 // The actual switch, native range and toggle retain NeoUI's browser field
 // controllers. Only the decorative tracks and thumbs use these springs.
 import { createSpring } from './spring.js';
+import { thumbMotion } from './thumb-motion.js';
 import { selectionFilter } from './content.js';
 import { selectionMap } from './glass.js';
 
@@ -56,22 +57,27 @@ export function mount(root) {
     const sliderGlass = trackLens(rail.querySelector('.exposure-track'), 36);
     const checked = () => button.getAttribute('aria-checked') === 'true';
     const travel = 30; // 72px rail minus 34px thumb and 4px insets
-    let on = checked(), position = on ? 1 : 0, contact = 0, lift = 0, stretch = 0;
+    let on = checked(), position = on ? 1 : 0, stretch = 0;
     let fraction, railWidth, drag, sliderPointer, suppressClick = false;
     let motion, slow, switchStretch, sliderStretch, growth, show, zoom;
-    let switchTimer, sliderTimer, lastInput = 0;
+    let feel, lastInput = 0;
 
     function drawSwitch() {
-        const amount = motion ? clamp(contact) : 0;
-        const w = 34 + switchStretch * amount, h = 28 + 9 * amount;
+        const amount = motion ? toggle.amount : 0;
+        const size = motion ? toggle.expansion : 0;
+        const extension = switchStretch * size * toggle.flex * .65;
+        const w = 34 + switchStretch * size + extension, h = 28 + 9 * size - .35 * extension;
         const shift = position * travel;
         knob.style.transform = `translateX(${shift}px) scale(${w/34},${h/28})`;
         knob.style.setProperty('--knob-tint', .92 - .56*amount);
         switchGlass.draw(21+shift, w, h, amount);
     }
     function drawRange() {
-        const amount = motion ? clamp(lift) : 0;
-        const w = 36 + amount * (growth + sliderStretch*clamp(stretch)), h = 28 + growth*amount;
+        const amount = motion ? exposure.amount : 0;
+        const size = motion ? exposure.expansion : 0;
+        const extension = sliderStretch * size * (!feel.acceleration ? clamp(stretch) : exposure.flex);
+        const w = 36 + growth*size + extension;
+        const h = 28 + growth*size - (!feel.acceleration ? 0 : .35*extension);
         lens.style.transform = `scale(${w/36},${h/28})`;
         lens.style.setProperty('--knob-tint', .92 - (show ? .26 : .55)*amount);
         value.style.opacity = show ? amount : 0;
@@ -80,32 +86,31 @@ export function mount(root) {
         sliderGlass.draw(18 + fraction*(railWidth-36), w, h, amount);
     }
     const slide = createSpring(position, 900, 48, v=>position=v, drawSwitch);
-    const press = createSpring(0, 625, 35, v=>contact=v, drawSwitch);
-    const raise = createSpring(0, 625, 35, v=>lift=v, drawRange);
+    const toggle = thumbMotion(drawSwitch);
+    const exposure = thumbMotion(drawRange);
     const trail = createSpring(0, 625, 46, v=>stretch=v, drawRange);
     function syncSwitch() {
         if (on === checked()) return;
         on = checked();
         if (drag) return;
         slide.set(+on, !motion);
-        if (!motion) return;
-        clearTimeout(switchTimer);
-        press.set(1);
-        switchTimer = setTimeout(()=>press.set(0), 110*slow);
+        if (motion) {
+            toggle.track(+on*travel);
+            if (!feel.separate) toggle.pulse(110);
+        }
     }
     function down(event) {
         if (!event.isPrimary || event.button !== 0 || button.disabled || drag) return;
         suppressClick = false;
-        clearTimeout(switchTimer);
         drag = {id:event.pointerId, x:event.clientX, y:event.clientY, start:position};
-        if (motion) press.set(1);
+        if (motion) toggle.press();
     }
     function move(event) {
         if (event.pointerId !== drag?.id) return;
         const dx = event.clientX - drag.x;
         if (!drag.moved) {
             if (Math.abs(event.clientY-drag.y)>6 && Math.abs(event.clientY-drag.y)>Math.abs(dx)) {
-                cancelSwitch();
+                finishSwitch();
                 return;
             }
             if (Math.abs(dx)<5) return;
@@ -113,24 +118,33 @@ export function mount(root) {
             drag.moved = true;
         }
         slide.set(clamp(drag.start + dx/travel), true);
+        if (motion) toggle.track(position*travel);
     }
-    function cancelSwitch() {
+    function finishSwitch(cancelled = true) {
         const previous = drag;
         drag = null;
         if (previous && button.hasPointerCapture(previous.id)) button.releasePointerCapture(previous.id);
         slide.set(+on, !motion);
-        press.set(0, !motion);
+        if (motion) {
+            toggle.track(+on*travel);
+            toggle.release(cancelled);
+        }
     }
     function up(event) {
         if (event.pointerId !== drag?.id) return;
         const moved = drag.moved, next = position >= .5;
-        cancelSwitch();
+        finishSwitch(false);
         if (!moved) return; // Ordinary clicks and keyboard input stay native.
         suppressClick = true;
         if (next !== on && !button.disabled) button.click();
     }
     // Capture outside NeoUI's browser field, before its delegated click.
     grid.addEventListener('click', e=>{
+        // A pointer already lifted on down. Only synthesize a lift for
+        // keyboard or label activation, never restart it on drag commit.
+        if (motion && feel.separate && !e.detail && !suppressClick) {
+            toggle.pulse(Math.max(110,feel.hold));
+        }
         if (suppressClick && e.isTrusted && e.detail) {
             suppressClick = false;
             e.preventDefault();
@@ -141,7 +155,7 @@ export function mount(root) {
     window.addEventListener('pointermove', move, {...options,passive:true});
     window.addEventListener('pointerup', up, options);
     for (const name of ['pointercancel','lostpointercapture']) {
-        button.addEventListener(name, e=>{ if (e.pointerId===drag?.id) cancelSwitch(); }, options);
+        button.addEventListener(name, e=>{ if (e.pointerId===drag?.id) finishSwitch(); }, options);
     }
     grid.addEventListener('neoui:field-state', syncSwitch, options);
 
@@ -152,49 +166,58 @@ export function mount(root) {
         fraction = next;
         camera.style.setProperty('--exposure', next);
         value.textContent = range.value;
+        if (!feel) return; // Initial sync before reading the motion settings.
         // NeoUI also paints its bound value after the range mounts. A
         // passive field sync should never lift the slider on page load.
         if (motion && delta && (sliderPointer != null || document.activeElement === range)) {
-            const now = performance.now();
-            const speed = delta*railWidth / Math.max(8, Math.min(50, now-lastInput));
-            lastInput = now;
-            trail.set(speed/(speed+.55), true);
-            trail.set(0);
-            if (sliderPointer == null) {
-                clearTimeout(sliderTimer);
-                raise.set(1);
-                sliderTimer = setTimeout(()=>raise.set(0), 320*slow);
+            if (!feel.acceleration) {
+                const now = performance.now();
+                const speed = delta*railWidth / Math.max(8, Math.min(50, now-lastInput));
+                lastInput = now;
+                trail.set(speed/(speed+.55), true);
+                trail.set(0);
+            } else {
+                exposure.track(next*(railWidth-36));
+                drawRange();
             }
-        } else drawRange(); // The immediate trail update already paints a moving lens.
+            if (sliderPointer == null) exposure.pulse(Math.max(320,feel.separate ? feel.hold : 0));
+        } else {
+            if (motion) exposure.track(next*(railWidth-36),true);
+            drawRange();
+        }
     }
-    function releaseRange() {
+    function releaseRange(cancelled = true) {
         sliderPointer = null;
-        clearTimeout(sliderTimer);
-        raise.set(0, !motion);
+        if (motion) exposure.release(cancelled);
     }
     range.addEventListener('pointerdown', e=>{
         if (!e.isPrimary || e.button!==0 || range.disabled) return;
-        clearTimeout(sliderTimer);
         sliderPointer = e.pointerId;
         lastInput = performance.now();
-        if (motion) raise.set(1);
+        if (motion) exposure.press();
     }, options);
     for (const name of ['pointerup','pointercancel']) {
-        window.addEventListener(name, e=>{ if(e.pointerId===sliderPointer) releaseRange(); }, options);
+        window.addEventListener(name, e=>{ if(e.pointerId===sliderPointer) releaseRange(name==="pointercancel"); }, options);
     }
     range.addEventListener('input', syncRange, options);
     rail.addEventListener('neoui:field-state', syncRange, options);
-    range.addEventListener('blur', releaseRange, options);
+    range.addEventListener('blur', ()=>releaseRange(), options);
 
     function cancel() {
-        clearTimeout(switchTimer);
-        cancelSwitch();
-        releaseRange();
-        trail.set(0, !motion);
+        finishSwitch();
+        sliderPointer = null;
+        toggle.reset();
+        exposure.reset();
+        trail.set(0,true);
+        if (motion) {
+            toggle.track(+on*travel,true);
+            exposure.track(fraction*(railWidth-36),true);
+        }
     }
     function configure() {
         const read = name=>Number(root.style.getPropertyValue('--'+name));
         slow = read('press-slow');
+        const previousMotion = motion;
         motion = root.dataset.liquid==='true' && !quiet.matches && !button.disabled;
         switchStretch = read('switch-stretch');
         sliderStretch = read('slider-stretch');
@@ -203,9 +226,16 @@ export function mount(root) {
         show = read('show-value');
         const speed = read('switch-snap')/100/slow;
         slide.tune(1024*speed*speed,64*speed*read('switch-damping')/100);
-        for (const spring of [press,raise,trail]) spring.tune(625/(slow*slow),42/slow);
+        trail.tune(625/(slow*slow),42/slow);
+        const previous = feel;
+        feel = { slow, acceleration:!!read('thumb-acceleration'), flex:read('thumb-flex')/100, separate:!!read('thumb-separate'),
+            bounce:read('thumb-bounce')/100, optics:read('thumb-optics')/100, hold:read('thumb-hold') };
+        if (!feel.acceleration) feel.flex = 0;
+        toggle.configure(feel);
+        exposure.configure(feel);
+        if (!motion || !previousMotion || previous.separate !== feel.separate ||
+            previous.acceleration !== feel.acceleration || (previous.flex > 0) !== (feel.flex > 0)) cancel();
         if (!motion) {
-            cancel();
             switchGlass.clear();
             sliderGlass.clear();
         }
@@ -216,10 +246,12 @@ export function mount(root) {
         railWidth = rail.offsetWidth;
         switchGlass.resize();
         sliderGlass.resize();
+        if (motion) exposure.track(fraction*(railWidth-36),true);
         drawSwitch();
         drawRange();
     }
     root.dataset.controlsReady = '';
+    railWidth = rail.offsetWidth;
     syncRange();
     configure();
     fit();
@@ -236,9 +268,10 @@ export function mount(root) {
             events.abort();
             resize.disconnect();
             settings.disconnect();
-            clearTimeout(switchTimer);
-            clearTimeout(sliderTimer);
-            for (const spring of [slide,press,raise,trail]) spring.stop();
+            toggle.stop();
+            exposure.stop();
+            slide.stop();
+            trail.stop();
             switchGlass.clear();
             sliderGlass.clear();
             delete root.dataset.controlsReady;

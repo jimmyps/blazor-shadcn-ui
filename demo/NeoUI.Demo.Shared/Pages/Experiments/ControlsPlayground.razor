@@ -55,8 +55,27 @@
             <h2>Control feel</h2>
             <button aria-label="Reset control settings" title="Reset control settings" @onclick="Reset"><LucideIcon Name="rotate-ccw" Size="17" /></button>
         </div>
-        <p>@(Liquid ? "Drag the grid switch, slide to adjust exposure or hold the heart and pull." : "Choose Liquid to tune the controls. Your camera settings stay in place.")</p>
+        <p>@(Liquid ? "Compare the grid switch and exposure slider. Try a quick tap, then drag and stop." : "Choose Liquid to tune the controls. Your camera settings stay in place.")</p>
         <fieldset disabled="@(!Liquid)">
+            <div class="lab-presets thumb-modes" role="group" aria-label="Switch and slider motion">
+                <button type="button" aria-pressed="@(Refined ? "false" : "true")" @onclick="() => Refined = false">Original</button>
+                <button type="button" aria-pressed="@(Refined ? "true" : "false")" @onclick="() => Refined = true">Refined</button>
+            </div>
+            @if (Refined)
+            {
+                <label>Acceleration stretch <input type="checkbox" @bind="Acceleration" /></label>
+                @if (Acceleration)
+                {
+                    @Range("Flex strength", Flex, 0, 180, "%", v => Flex = v)
+                }
+                <label>Independent springs <input type="checkbox" @bind="Separate" /></label>
+                @if (Separate)
+                {
+                    @Range("Size bounce", Bounce, 0, 60, "%", v => Bounce = v)
+                    @Range("Optical speed", Optics, 50, 200, "%", v => Optics = v)
+                    @Range("Min. lift", Hold, 0, 350, "ms", v => Hold = v, "Minimum lift time")
+                }
+            }
             <h3>Switch</h3>
             @Range("Stretch", SwitchStretch, 0, 18, "px", v => SwitchStretch = v, "Switch stretch")
             @Range("Snap speed", Snap, 50, 180, "%", v => Snap = v)
@@ -84,9 +103,13 @@
     private int SwitchStretch = 11, Snap = 100, Damping = 85;
     private int Lift = 14, SliderStretch = 12, Zoom = 120;
     private int Growth = 8, Travel = 7, ReturnDamping = 18;
+    private bool Refined = true, Acceleration = true, Separate = true;
+    private int Flex = 100, Bounce = 38, Optics = 100, Hold = 220;
     private bool ShowValue = true;
     private string Settings => $"--switch-stretch:{SwitchStretch};--switch-snap:{Snap};--switch-damping:{Damping};"
         + $"--slider-lift:{Lift};--slider-stretch:{SliderStretch};--value-zoom:{Zoom};--show-value:{(ShowValue ? 1 : 0)};"
+        + $"--thumb-acceleration:{(Refined && Acceleration ? 1 : 0)};--thumb-flex:{Flex};--thumb-separate:{(Refined && Separate ? 1 : 0)};"
+        + $"--thumb-bounce:{Bounce};--thumb-optics:{Optics};--thumb-hold:{Hold};"
         + $"--press-touch-grow:{Growth};--press-mouse-grow:{Growth};--press-travel:{Travel};"
         + $"--press-touch-settle:{ReturnDamping};--press-mouse-settle:{ReturnDamping};--press-slow:{(Slow ? 4 : 1)};";
     private void Reset()
@@ -94,6 +117,8 @@
         (SwitchStretch, Snap, Damping) = (11, 100, 85);
         (Lift, SliderStretch, Zoom) = (14, 12, 120);
         (Growth, Travel, ReturnDamping) = (8, 7, 18);
+        Refined = Acceleration = Separate = true;
+        (Flex, Bounce, Optics, Hold) = (100, 38, 100, 220);
         ShowValue = true;
         Slow = false;
     }
