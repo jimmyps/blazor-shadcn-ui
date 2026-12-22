@@ -253,13 +253,14 @@ map cache to 64 entries, accept the demo's superellipse exponent, and release
 unused caches/empty filter registries after the final lens is destroyed.
 Consumers receive plain static ES modules; no React, npm or TypeScript runtime.
 
-A lifted selection now filters an inert, aria-hidden visual copy of its text and
-SVG icons with Glisse's ink-aware RGB coverage. Original glyphs become transparent
-only during the lift; original anchors, accessible names, hit targets and focus
-outlines remain intact. The copy has no anchors or IDs, is rebuilt only when its
-source layout/appearance changes, and disappears when the selection rests. The
-same bend, depth, dispersion and optical frost controls tune this pass, without
-adding a separate hidden blur or rim. Its source stays a small label strip.
+A lifted selection uses a single packed SVG displacement map for text and icons.
+The map combines center magnification with a curved edge and fades to neutral
+at its perimeter. The same filter bends the painted surface on WebGL bars.
+The moving label pass uses one displacement per pixel and does not split
+colors or add a second frost blur. The compound content inspector retains
+the full optical controls. Original anchors and radio buttons keep their
+accessible names, hit targets and focus outlines. The two inert visual copies
+are clipped to complementary areas and removed when the selection settles.
 
 `GlassPill Compound=true Inspector=true` uses an explicitly marked sibling
 `data-glass-content` region instead of the artwork texture. The added demo shows

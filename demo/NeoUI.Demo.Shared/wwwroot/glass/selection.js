@@ -14,7 +14,7 @@ export function createSelection(bar, paintLens) {
     const events = new AbortController();
     const options = { signal: events.signal };
     let slots = [], chosen, gesture, pending, releaseTimer, suppressClick = false, gone = false;
-    let center = 0, width = 0, velocity = 0, lift = 0, height = 44, lastPaint = '';
+    let barWidth, barHeight, center = 0, width = 0, velocity = 0, lift = 0, height = 44, lastPaint = '';
     let settings = {}, growX, growY, rim, color, extra, sensitivity, edge, speed, damping, slow;
     const animated = () => settings.enhanced && !quiet.matches && !reduced.matches;
     function draw() {
@@ -25,7 +25,7 @@ export function createSelection(bar, paintLens) {
         // side. Reversal crosses zero continuously. Slow replay keeps the shape.
         const rate = velocity * slow * sensitivity;
         const stretch = extra * raised * Math.abs(rate) / (Math.abs(rate) + 600);
-        const shift = center - width / 2 - Math.sign(rate) * stretch * .24;
+        const shift = center - width / 2 - Math.sign(rate) * stretch * (gesture?.moved ? .12 : .24);
         const scaleX = 1 + (growX * raised + stretch) / width;
         const scaleY = (1 + growY * raised / height) / (1 + .28 * stretch / width);
         const key = [shift,width,scaleX,scaleY,raised,settings.enhanced,settings.renderer,settings.rimWidth,settings.bend,settings.depth,
@@ -37,7 +37,13 @@ export function createSelection(bar, paintLens) {
         face.style.setProperty('--selection-lift', String(raised));
         face.style.setProperty('--glass-rim', rim * raised + '%');
         bar.toggleAttribute('data-selection-lifted', raised > .01);
-        paintLens(face, raised, settings);
+        // Supply the same local geometry to both optical passes. Reading back
+        // transformed rectangles after writing the pose forces a layout flush.
+        const w=width*scaleX, h=height*scaleY;
+        paintLens(face, raised, settings, {
+            x:shift+(width-w)/2, y:(barHeight-h)/2, w, h,
+            rx:Math.min(w,height*scaleX)/2, width, height, barWidth, barHeight
+        });
     }
     const slide = createSpring(0,1024,58.9,(value,v)=>{ center=value; velocity=v; },draw);
     const widen = createSpring(0,1024,58.9,value=>{ width=value; },draw);
@@ -46,7 +52,9 @@ export function createSelection(bar, paintLens) {
     function tune(dragging = false) {
         const factor = speed / slow;
         for (const spring of [slide, widen]) {
-            spring.tune((dragging ? 2500 : 1024) * factor ** 2, (dragging ? 94 : 58.9) * factor * damping);
+            // Short, critically damped tracking under the finger. Retain the
+            // softer travel spring for snaps, keyboard changes and release.
+            spring.tune((dragging ? 15625 : 1024) * factor ** 2, (dragging ? 250 : 58.9) * factor * damping);
         }
         rise.tune(676 / slow ** 2, 47.8 / slow);
     }
@@ -83,7 +91,9 @@ export function createSelection(bar, paintLens) {
         // labels and the nested ToggleGroup without relying on offsetParent.
         const box = bar.getBoundingClientRect();
         if (!box.width) return;
-        const scale = box.width / bar.offsetWidth;
+        barWidth=bar.offsetWidth;
+        barHeight=bar.offsetHeight;
+        const scale = box.width / barWidth;
         slots = selectionItems(bar).filter(el=>!el.matches(':disabled,[aria-disabled=true]')).map(el=>{
             const r = el.getBoundingClientRect();
             return { el, center:(r.left + r.width/2 - box.left)/scale, width:r.width/scale };

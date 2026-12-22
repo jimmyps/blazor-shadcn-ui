@@ -126,9 +126,11 @@ Open [Interactions → Selection](https://neoui-glass-lab.jimmyps-ong.chatgpt.si
 
 The preview scopes these overrides to both controls. Reset leaves the current stop and view alone. Values are provisional. The existing navigation outside this preview keeps its own lift dimensions.
 
-The shared browser controller reads the slide spring’s signed velocity once per frame. The extra width grows continuously with speed, with 74% of the extension trailing the direction of motion. The lens compresses slightly along the other axis. Pausing removes stretch while preserving lift. All spring frames run in the browser.
+The shared browser controller reads the slide spring’s signed velocity once per frame. The extra width grows continuously with speed, with 62% trailing during direct manipulation and 74% during travel after release. At the default speed and damping, drag uses a critically damped spring (stiffness 15625, damping 250). Keyboard travel and release keep the softer spring (1024, 58.9). The lens compresses slightly along the other axis. Pausing removes stretch while preserving lift. All spring frames run in the browser.
 
 The raised face bends the **painted bar**, including its tint. Chromium samples that layer with a native SVG backdrop filter. When WebGL draws the bar, a small SVG content filter acts on the existing surface while lifted. It reuses the bar’s canvas without another artwork sample or texture upload. The label pass clips filtered and plain copies to complementary regions using the current stretched capsule. A delayed filter frame cannot distort text outside that shape. Both copies are inert and removed on release.
+
+The raised lens magnifies its center and bends the edges. The Selection demo uses 1.1× background zoom and 1.145× label zoom. The label pass packs both axes into one cached displacement image. WebGL bars use the same filter for the tinted surface. The controller passes the live position and stretched size directly to the filter and its clips. The native backdrop tracks the moving face automatically.
 
 Horizontal movement past 6 CSS px captures the pointer. Only release activates the nearest available item. Vertical scrolling, cancellation and loss of capture return the preview to the committed value. Changes to the actual aria-current or aria-checked attributes also move the selection. Reduced motion, reduced transparency and increased contrast suppress lift and stretch. The links and radio buttons remain operable.
 

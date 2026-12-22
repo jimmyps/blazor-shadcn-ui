@@ -135,6 +135,27 @@ function maps(w, h, depth, exponent, radius = h / 2, contrast = 0) {
     }
     return data;
 }
+// Fit the moving selection once. Its interior magnifies the label and the
+// curved shoulders pull the image inward. The mask fades to neutral off-face.
+function selectionMap(pose,settings,box) {
+    const w=Math.max(1,Math.round(pose.width)), h=pose.height;
+    const depth=Math.max(.42,settings.depth);
+    // A modest center magnification keeps glyphs legible at the extremes
+    // of the inspection sliders. Bound the bend at the end caps separately.
+    const zoom=1+Math.min(.22,(settings.zoom-1)*1.45), bend=settings.bend*.65;
+    const ax=box ? pose.barWidth : 1, ay=box ? pose.barHeight : 1;
+    return packedMap(`selection:${w}:${h}:${depth}:${bend}:${zoom}:${ax}:${ay}`,()=>{
+        const fields=maps(w,h,depth,2);
+        for(let i=0;i<w*h;i++){
+            const x=i%w+.5-w/2, y=Math.floor(i/w)+.5-h/2;
+            const inside=h/2-Math.hypot(Math.max(0,Math.abs(x)-(w-h)/2),y);
+            const fade=Math.max(0,Math.min(1,inside/Math.min(7,h*.15)));
+            fields[0][i]*=fade/ax;fields[2][i]*=fade/ax;
+            fields[1][i]*=fade/ay;fields[3][i]*=fade/ay;
+        }
+        return fields;
+    },w,h,bend,zoom);
+}
 // Lift chroma around the sampled luminance in daylight. Neutral paper
 // stays neutral. Dark glass uses the existing screen curve.
 function contrastBand(graph,input,map,contrast) {
@@ -496,13 +517,10 @@ export function mount(element, options={}) {
         return () => render(state,{box,source});
     });
     if(!state.inspector && !state.selection && !options.surfaceOnly) {
-        state.labelLens=createLabelRefraction(element,element.querySelector('.neo-glass-active'));
-        state.selectionController=createSelection(element,(face,amount,settings)=>{
-            state.labelLens.update(amount,settings);
-            // A picture lens samples the original artwork. For a second lens
-            // on top of it, bend the bar's already composited canvas and tint
-            // instead. Chromium can sample the composed bar natively.
+        state.labelLens=createLabelRefraction(element,state.surface,selectionMap);
+        state.selectionController=createSelection(element,(face,amount,settings,pose)=>{
             const native=settings.useNative && settings.refract;
+            state.labelLens.update(amount,settings,pose,native);
             if(amount>.01) {
                 if(!state.selectionSurface){
                     state.selectionSurface=document.createElement('span');state.selectionSurface.className='neo-glass-surface';
@@ -513,21 +531,25 @@ export function mount(element, options={}) {
                         cleanup(state.selectionHandle);
                         state.selectionHandle=null;
                     }
-                    state.barLens ??= createContentRefraction(face,state.surface,{selection:true});
-                    state.barLens.update(settings.refract ? amount : 0,settings);
                     attribute(face,'data-glass-mode','enhanced');
                     attribute(face,'data-glass-renderer',settings.refract?'svg-content':'frost');
                     return;
                 }
-                state.barLens?.update(0);
+                // Native backdrop sampling tracks the transformed face on its
+                // own. Only changes in optics or layout require a new paint.
                 const strength=settings.renderer ? 1 : amount;
+                const key=[settings.renderer,settings.rimWidth,settings.bend,settings.zoom,
+                    settings.depth,settings.saturation,settings.dispersion,settings.lensBlur,
+                    settings.edgeContrast,settings.packed,strength,Math.round(pose.width),pose.height].join(':');
+                if(state.selectionHandle!=null && state.selectionKey===key)return;
+                state.selectionKey=key;
                 const options={...settings,selection:true,inspector:false,enhanced:true,statusId:null,
                     zoom:1+(settings.zoom-1)*strength,bend:settings.bend*strength};
                 if(state.selectionHandle==null)state.selectionHandle=mount(face,options);
                 else update(state.selectionHandle,options);
             } else {
-                state.barLens?.update(0);
-                if(state.selectionHandle!=null)update(state.selectionHandle,{...settings,selection:true,inspector:false,enhanced:false,statusId:null});
+                if(state.selectionHandle!=null && state.selectionKey)update(state.selectionHandle,{...settings,selection:true,inspector:false,enhanced:false,statusId:null});
+                state.selectionKey=null;
                 face.removeAttribute('data-glass-renderer');
             }
         });
@@ -622,7 +644,6 @@ export function cleanup(id) {
     state.releasePress?.();
     state.selectionController?.destroy();
     state.labelLens?.destroy();
-    state.barLens?.destroy();
     releaseContent(state);
     if(state.selectionHandle!=null)cleanup(state.selectionHandle);
     state.selectionSurface?.remove();

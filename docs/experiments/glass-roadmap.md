@@ -24,6 +24,21 @@ For each phase, record the renderer and backdrop, compare identical gestures on 
 
 The P1 browser test compares a small movement and a flick, checks the settled size with lift and stretch disabled, and verifies that the native filter identity or WebGL texture upload count stays unchanged while dragging. It also checks keyboard selection, release, remount and reduced motion. Chromium adds touch cancellation and vertical scrolling. Physical iPhone and high-refresh comparisons remain open.
 
+### P1 drag comparison
+
+Use `node tests/browser/materials-selection-bench.mjs` with `NEOUI_DEMO_URL` set to the running host. Set `NEOUI_WEBKIT=1` for Playwright WebKit. Run each build separately on the same computer. This test holds the Beach selection and sweeps the navigation pill back and forth over 90 animation callbacks at 4.8 CSS pixels per callback. The viewport is 1240 × 850 at 1.5× device scale.
+
+The offset is the median absolute distance between the pointer target and the transformed center of the lens, including the small intentional trailing stretch. The counters track calls to `getBoundingClientRect` and SVG `setAttribute` across the page per callback. The comparison measures a steady drag after the initial lift. It cannot establish presentation latency, energy use or physical-device frame rate.
+
+| Build and browser | Median offset | Rectangle reads | SVG writes |
+| --- | ---: | ---: | ---: |
+| v44 Chrome | 10.9 px | 5.8 | 37.6 |
+| Packed selection, Chrome | 3.3 px | 0.5 | 4.0 |
+| v44 WebKit | 10.0 px | 6.1 | 68.8 |
+| Packed selection, WebKit | 3.6 px | 0.0 | 4.1 |
+
+The browser regression test also compares screenshots of a held selection with the label filter enabled and bypassed. The Map icon and text must change inside the lens. List must stay identical outside it.
+
 ### P0 button comparison (before foreground stretch)
 
 On the WebAssembly live switcher route, compare **Record visit** in Liquid using Chrome headless with software WebGL at 1152 × 800. Send one synthetic touch move per animation frame along a 55 × 16 px elliptical path. Discard 12 frames and measure 130 more. Two runs per build, ordered previous → candidate → candidate → previous, produced the following results.

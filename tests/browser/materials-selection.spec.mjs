@@ -194,6 +194,33 @@ test('dragged glass samples the tinted bar and confines label distortion to the 
         const [outside,inside] = await pixels();
         for (const [r,g,b] of [outside,inside]) assert.ok(b>160 && r<75 && g<120, JSON.stringify({outside,inside}));
         await hide.evaluate(el=>el.remove());
+        // Compare actual glyphs with the same lifted frame, filter bypassed.
+        // A boundary-only test also passes if the optics silently stop working.
+        const shot = async () => (await bar.screenshot({scale:'css'})).toString('base64');
+        const bent = await shot();
+        const bypass = await page.addStyleTag({content:'.view-switch .neo-glass-label-overlay {filter:none!important}'});
+        const straight = await shot();
+        await bypass.evaluate(el=>el.remove());
+        const changes = await page.evaluate(async images=>{
+            const data=await Promise.all(images.map(async png=>{
+                const img=new Image();
+                img.src='data:image/png;base64,'+png;
+                await img.decode();
+                const ctx=document.createElement('canvas').getContext('2d');
+                ctx.drawImage(img,0,0);
+                return ctx.getImageData(0,12,img.width,30);
+            }));
+            const [a,b]=data, counts=[0,0];
+            for(let i=0;i<a.width*a.height;i++){
+                const x=i%a.width;
+                if(Math.abs(a.data[i*4+2]-b.data[i*4+2])<35)continue;
+                if(x<70)counts[0]++;
+                if(x>110 && x<175)counts[1]++;
+            }
+            return counts;
+        },[bent,straight]);
+        assert.equal(changes[0],0,'List must stay untouched');
+        assert.ok(changes[1]>35,'Map text and icon must visibly refract');
         // Simulate an offset filter affecting the whole strip. The outer label
         // must still paint the clean copy, even after reversing the drag.
         await page.addStyleTag({content:`
