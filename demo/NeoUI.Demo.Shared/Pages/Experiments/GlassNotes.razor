@@ -244,30 +244,10 @@
     private void Undo() { if (Removed is not null) Select(Removed); Removed = null; }
 
     private ElementReference Root;
-    private IJSObjectReference? Module, Menus;
-    private bool Disposed;
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender) return;
-        var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/glass/playground.js");
-        if (Disposed) { await module.DisposeAsync(); return; }
-        Module = module;
-        Menus = await module.InvokeAsync<IJSObjectReference>("startNotes", Root);
-        if (Disposed) await ReleaseMenusAsync();
-    }
-    private async ValueTask ReleaseMenusAsync()
-    {
-        if (Menus is null) return;
-        var menus = Menus;
-        Menus = null;
-        await menus.InvokeVoidAsync("destroy");
-        await menus.DisposeAsync();
-    }
-    public async ValueTask DisposeAsync()
-    {
-        Disposed = true;
-        if (Module is null) return;
-        try { await ReleaseMenusAsync(); await Module.DisposeAsync(); }
-        catch (JSDisconnectedException) { }
-    }
+    private readonly GlassBinding Binding = new("playground", "startNotes");
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+        => firstRender ? Binding.RenderAsync(JS, Root) : Task.CompletedTask;
+
+    public ValueTask DisposeAsync() => Binding.DisposeAsync();
 }

@@ -18,6 +18,8 @@ test('selection previews movement, stretches with speed and commits once on rele
         const errors = [];
         page.on('pageerror', e=>errors.push(e.message));
         await page.goto(url.href);
+        // Server prerenders this link before its interactive router is ready.
+        await page.waitForSelector('.press-scene [data-glass-ready]');
         await page.getByRole('link',{name:'Selection',exact:true}).click();
         await page.waitForSelector('.stop-nav[data-selection-ready]');
         // The bar and the browser-managed ToggleGroup mount independently.
@@ -111,10 +113,10 @@ test('selection previews movement, stretches with speed and commits once on rele
         await original.click();
         assert.equal(await route.getAttribute('data-view'),'map');
         assert.equal(await island.getAttribute('aria-current'),'location');
-        assert.equal(await tint.count(),0);
+        await tint.waitFor({state:'detached'});
         const toggle = page.getByRole('checkbox',{name:'Velocity stretch'});
         await toggle.uncheck();
-        assert.equal(await page.getByRole('slider',{name:'Max stretch'}).isDisabled(),true);
+        await page.getByRole('slider',{name:'Max stretch',disabled:true}).waitFor();
         await page.getByRole('slider',{name:'Width',exact:true}).press('Home');
         await drag(island);
         assert.ok(Math.abs(await probe(0)-width)<1);
@@ -124,14 +126,14 @@ test('selection previews movement, stretches with speed and commits once on rele
         assert.equal(await page.getByRole('slider',{name:'Max stretch'}).isEnabled(),true);
         const independent=page.getByRole('checkbox',{name:'Independent springs'});
         await independent.uncheck();
-        assert.equal(await page.getByRole('slider',{name:'Size bounce'}).count(),0);
+        await page.getByRole('slider',{name:'Size bounce'}).waitFor({state:'detached'});
         await drag(island);
         assert.match(await face.evaluate(el=>getComputedStyle(el).getPropertyValue('--glass-tint')), /80/);
         await page.mouse.up();
         await page.getByRole('checkbox',{name:'Acceleration stretch'}).uncheck();
         assert.equal(await toggle.isChecked(),false);
         await page.getByRole('button',{name:'Reset selection motion'}).click();
-        assert.equal(await page.getByRole('checkbox',{name:'Acceleration stretch'}).isChecked(),true);
+        await page.getByRole('checkbox',{name:'Acceleration stretch',checked:true}).waitFor();
         assert.equal(await tint.inputValue(),'2');
         assert.equal(await page.getByRole('group',{name:'Nav pill'}).getByRole('slider',{name:'Glass scale'}).inputValue(),'120');
         // WebKit can deliver the change in a later rendering step. Wait for
@@ -166,12 +168,25 @@ test('nav and segmented controls scale the raised glass and content independentl
         const size=slider('Nav pill','Glass scale'), ink=slider('Nav pill','Content scale');
         assert.equal(await size.inputValue(),'120');
         assert.equal(await ink.inputValue(),'114.5');
+        // Dispatch both before a Server round trip can refresh the handlers.
+        await page.getByRole('group',{name:'Nav pill'}).evaluate(group=>{
+            const inputs = group.querySelectorAll('input');
+            for (const [i,value] of [133,109].entries()) {
+                inputs[i].value = value;
+                inputs[i].dispatchEvent(new Event('input',{bubbles:true}));
+            }
+        });
+        await page.waitForFunction(()=>{
+            const style = document.querySelector('.stop-nav').style;
+            return style.getPropertyValue('--selection-content-scale')==='109';
+        });
+        assert.equal(await page.locator('.stop-nav').evaluate(el=>el.style.getPropertyValue('--selection-glass-scale')),'133');
         await size.press('End');
         await ink.press('Home');
         await slider('Segmented control','Glass scale').press('Home');
         await slider('Segmented control','Content scale').press('End');
         await page.getByRole('button',{name:'Original',exact:true}).click();
-        assert.equal(await size.count(),0);
+        await size.waitFor({state:'detached'});
         await page.getByRole('button',{name:'Refined',exact:true}).click();
         assert.equal(await size.inputValue(),'150');
         for(const [selector,glass,content] of [['.stop-nav',1.5,1],['.view-switch',1,1.3]]) {
@@ -193,6 +208,7 @@ test('nav and segmented controls scale the raised glass and content independentl
             await bar.locator('.neo-glass-label-zoom').waitFor({state:'detached'});
         }
         await page.getByRole('button',{name:'Reset selection motion'}).click();
+        await page.waitForFunction(()=>document.querySelector('.stop-nav').style.getPropertyValue('--selection-glass-scale')==='120');
         for(const name of ['Nav pill','Segmented control']) {
             assert.equal(await slider(name,'Glass scale').inputValue(),'120');
             assert.equal(await slider(name,'Content scale').inputValue(),'114.5');

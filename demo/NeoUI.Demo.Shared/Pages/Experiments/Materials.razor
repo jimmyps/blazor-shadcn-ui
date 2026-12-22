@@ -203,31 +203,15 @@
         </label>;
 
     private ElementReference Root;
-    private IJSObjectReference? Module, Lab;
     private string? LastApplied;
-    private bool Disposed;
-    private Task Initialization = Task.CompletedTask;
+    private readonly GlassBinding Binding = new("playground", "start", applyOnMount: true);
 
-    private async Task InitializeAsync()
+    protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        try
-        {
-            Module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/glass/playground.js");
-            if (!Disposed) Lab = await Module.InvokeAsync<IJSObjectReference>("start", Root);
-        }
-        catch (JSException) { /* Keep the CSS fallback and native control semantics. */ }
-        catch (TaskCanceledException) { }
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender) Initialization = InitializeAsync();
-        await Initialization;
-        if (Disposed) return;
         var key = $"{Current}-{Preset}-{Renderer}-{CrystalRim}-{RimWidth}-{Quality}-{Dark}-{Light.Enabled}-{Variables}-{Bend}-{Depth}-{Zoom}-{Dispersion}-{Saturation}-{Squircle}";
-        if (Lab is null || key==LastApplied) return;
+        if (key == LastApplied) return Task.CompletedTask;
         LastApplied = key;
-        await Lab.InvokeVoidAsync("apply", new
+        return Binding.RenderAsync(JS, Root, new
         {
             renderer = Renderer, crystalRim = CrystalRim, rimWidth = RimWidth, edgeContrast = Contrast,
             quality = Quality, depth = Depth/100d, bend = Bend/100d, zoom = Zoom/100d,
@@ -235,20 +219,9 @@
         });
     }
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         Navigation.LocationChanged -= SectionChanged;
-        Disposed = true;
-        await Initialization;
-        try
-        {
-            if (Lab is not null)
-            {
-                await Lab.InvokeVoidAsync("destroy");
-                await Lab.DisposeAsync();
-            }
-            if (Module is not null) await Module.DisposeAsync();
-        }
-        catch (JSDisconnectedException) { }
+        return Binding.DisposeAsync();
     }
 }

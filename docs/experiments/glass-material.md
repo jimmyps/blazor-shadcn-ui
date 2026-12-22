@@ -55,9 +55,21 @@ The names below describe responsibilities inside NeoUI. They introduce no public
 | GlassSurface | `surface.js` and the renderer in `glass.js` | Bind one host to one renderer handle. Reuse an existing face or create an inert decorative layer. Only its owner removes it. |
 | GlassLens | `glass-lens.js`, `packed.js` and the selection overlay in `content.js` | Fit a map to the painted source. Move it with measured geometry. Magnify clipped icons and text independently of surface scale. |
 | GlassMotion | `thumb-motion.js`, `spring.js` and `frames.js` | Normalize response settings, share the spring clock, and batch invalidated surfaces. Sleep at rest. |
-| GlassInteraction | `selection.js`, `controls.js`, `press.js` and `popups.js` | Translate gestures into preview poses. Preserve activation, native hit targets, focus, cancellation and committed values. |
+| GlassInteraction | `interaction.js` and the control handlers in `selection.js`, `controls.js` and `press.js` | Track a primary contact, arbitrate horizontal drags, and release capture. Control handlers choose the preview and commit behavior. |
 
 A navigation pill and segmented control share one selection implementation. Native SVG backdrop support lets the raised surface sample the bar directly. Otherwise the moving lens filters the bar already painted by the renderer. The switch and slider use that same filter path over their tracks. The switch supplies its own curved-end map. Dragging changes placement and optical strength without refitting the map or reading geometry back from the transformed face. Each mounted lens owns its SVG nodes. Identical shapes may share immutable packed maps within the bounded cache.
+
+### Interaction ownership
+
+[`bindInteraction`](../../demo/NeoUI.Demo.Shared/wwwroot/glass/interaction.js) installs global pointer listeners only during an accepted contact. A button or popup trigger keeps its native click target. The slider uses the browser's range input. The switch and selection bars wait for horizontal intent before capture, leaving vertical scrolling available. After a captured drag, the handler consumes the browser's follow-up click even if a preset change cancelled the preview. Keyboard activation and the next pointer gesture remain available.
+
+The switch decides which state to preview. The selection bar resolves its destination. NeoUI commits values, routes and keyboard actions. The popup controller in `popups.js` reads the trigger's pose once when the portal is positioned. It keeps the portal's focus and hit targets stationary while animating the decorative sheet. The free-moving inspection lens retains its own two-axis controls.
+
+### Internal Blazor adapter
+
+[`GlassBinding`](../../demo/NeoUI.Demo.Shared/Common/Glass/GlassBinding.cs) manages imports, updates and disposal for the pill, button face, Selection, Controls, Materials and Notes. Each binding owns a stable host or host group. After interactive render it imports one module on demand and retains one controller. The selection pair mounts or updates in one interop call. The controls and Notes controllers observe DOM settings locally. Materials passes explicit optics settings. Spring frames and pointer tracking stay in the browser.
+
+The adapter serializes calls and skips superseded updates before mounting. Disposal invalidates queued work, waits for an outstanding call, then destroys any controller that arrived late and releases both JS references. A failed optional import leaves the CSS face and semantic controls usable. The library still needs circuit-loss testing and a provider integration check using application components outside the lab.
 
 ### Library integration target
 
@@ -70,7 +82,7 @@ A navigation pill and segmented control share one selection implementation. Nati
 
 The provider in `Routes.razor` lives above the router. Its `SetPreset` updates a cascading `LabPreset`, the resolved `LabMaterial` and the lighting enable flag together. Solid is named `LabMaterial.Standard` in the original API. The separate Standard *quality* refers to the packed optical path and only matters for Glass. Switching presets preserves the numeric lighting settings. A component can override its lighting or material directly. The directional study uses a local record.
 
-The shared `LabMaterialSwitcher` is used by the button, popup and Notes pages. A direct load of the comparison or Notes starts on Liquid. Other direct entries start on Classic. Client-side navigation preserves the choice until a full reload. The original optics page still compares its own Frost and Enhanced settings, and shares the provider’s lighting. The editor and selection stay mounted during a preset switch. No service or preference changes are made in the packages.
+The shared `LabMaterialSwitcher` is used by the button, popup and Notes pages. A direct load of Materials, Interactions or Notes starts on Liquid. Other direct entries start on Classic. Client-side navigation preserves the choice until a full reload. The original optics page still compares its own Frost and Enhanced settings, and shares the provider’s lighting. The editor and selection stay mounted during a preset switch. No service or preference changes are made in the packages.
 
 ### Popup playground
 

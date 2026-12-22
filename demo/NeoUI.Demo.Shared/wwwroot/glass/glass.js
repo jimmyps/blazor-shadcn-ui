@@ -436,6 +436,22 @@ export function bindSurface(host) {
     return createGlassSurface(host, renderer);
 }
 
+// Batch related faces into a single interop call, including the first paint.
+export function mountSurfaces(hosts, settings) {
+    const elements = Array.isArray(hosts) ? hosts : [hosts];
+    if (elements.some(host => !host?.isConnected)) throw new Error('Glass host detached');
+    const surfaces = elements.map(bindSurface);
+    const apply = next => { for (const surface of surfaces) surface.update(next); };
+    const destroy = () => { for (const surface of surfaces) surface.destroy(); };
+    try {
+        apply(settings);
+        return {apply, destroy};
+    } catch (error) {
+        destroy();
+        throw error;
+    }
+}
+
 export function mount(element, options={}) {
     for (const state of instances.values()) if (state.element===element) cleanup(state.id);
     const id=++nextId;

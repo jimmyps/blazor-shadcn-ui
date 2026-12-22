@@ -1,3 +1,4 @@
+import { bindInteraction } from './interaction.js';
 import { createSpring } from './spring.js';
 import { thumbMotion, motionSettings, motionModeChanged } from './thumb-motion.js';
 // Plain-browser adaptation of Glisse segments.tsx's slide/lift choreography.
@@ -14,7 +15,7 @@ export function createSelection(bar, paintLens) {
     const quiet = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)');
     const events = new AbortController();
     const options = { signal: events.signal };
-    let slots = [], chosen, gesture, pending, suppressClick = false, gone = false;
+    let slots = [], chosen, gesture, pending, gone = false;
     let barWidth, barHeight, center = 0, width = 0, velocity = 0, height = 44, lastPaint = '';
     let settings = {}, growX, growY, rim, color, extra, sensitivity, edge, speed, damping, slow;
     let feel, glassScale, contentScale;
@@ -131,16 +132,13 @@ export function createSelection(bar, paintLens) {
         draw();
     }
     function down(event) {
-        if (event.isPrimary) suppressClick = false;
-        if (!animated() || gesture || !event.isPrimary || event.button!==0 ||
-            event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        if (!animated() || gesture || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return false;
         const tab = event.target.closest(itemSelector);
         const slot = slots.find(s=>s.el===tab);
-        if (!slot) return;
+        if (!slot) return false;
         pending = null;
-        gesture = {id:event.pointerId, start:event.clientX, y:event.clientY, anchor:slot.center,
+        gesture = {start:event.clientX, anchor:slot.center,
             moved:false, scale:bar.getBoundingClientRect().width/bar.offsetWidth};
-        window.addEventListener('pointermove',move,options);
         target(slot);
         lens.press();
     }
@@ -154,14 +152,8 @@ export function createSelection(bar, paintLens) {
         return {point,slot};
     }
     function move(event) {
-        if (event.pointerId!==gesture?.id) return;
         if (!gesture.moved) {
-            const dx = Math.abs(event.clientX - gesture.start);
-            const dy = Math.abs(event.clientY - gesture.y);
-            if (dy>6 && dy>dx) { cancel(); return; }
-            if (dx<=6) return;
             gesture.moved = true;
-            bar.setPointerCapture(event.pointerId);
             tune(true);
         }
         const {point,slot} = position(event);
@@ -170,10 +162,8 @@ export function createSelection(bar, paintLens) {
     }
     function release() {
         if (!gesture) return;
-        const {id} = gesture;
         gesture = null;
-        window.removeEventListener('pointermove',move);
-        if (bar.hasPointerCapture(id)) bar.releasePointerCapture(id);
+        contact.reset();
         tune();
     }
     function cancel() {
@@ -183,11 +173,9 @@ export function createSelection(bar, paintLens) {
         lens.release(true);
     }
     function up(event) {
-        if (event.pointerId!==gesture?.id) return;
         const destination = gesture.moved ? position(event).slot : null;
         release();
         if (destination) {
-            suppressClick = true;
             pending = destination.el;
             target(destination);
             if (destination.el.matches('button')) destination.el.focus({preventScroll:true});
@@ -200,21 +188,9 @@ export function createSelection(bar, paintLens) {
         }
         lens.release();
     }
-    function click(event) {
-        // Consume only the browser click that follows a captured drag.
-        // A new pointerdown resets the guard. Keyboard clicks have detail 0.
-        if (suppressClick && event.isTrusted && event.detail>0) {
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            suppressClick = false;
-        }
-    }
-    bar.addEventListener('pointerdown',down,options);
-    window.addEventListener('pointerup',up,{...options,capture:true});
-    window.addEventListener('pointercancel',e=>{if(e.pointerId===gesture?.id) cancel();},options);
-    bar.addEventListener('lostpointercapture',e=>{if(e.target===bar && e.pointerId===gesture?.id) cancel();},options);
-    window.addEventListener('blur',cancel,options);
-    bar.addEventListener('click',click,{...options,capture:true});
+    const contact = bindInteraction(bar, events.signal, {
+        begin:down, move, end:up, cancel, horizontal:dx=>dx>6
+    });
     bar.addEventListener('dragstart',e=>{if(animated()) e.preventDefault();},options);
     reduced.addEventListener('change',refresh,options);
     quiet.addEventListener('change',refresh,options);

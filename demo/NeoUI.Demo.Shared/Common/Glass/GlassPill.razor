@@ -67,39 +67,10 @@ else
     private string MaterialStyle => Lighting?.CssVariables + $"--glass-tint:{Tint}%;--glass-frost-blur:{FrostBlur}px;--glass-rim:{Rim}%;--glass-saturation:{Saturation}%;" + (Inspector ? $"width:{Size}px;height:{Size}px;" : "");
     private object Appearance => new { enhanced = Enhanced, quality = Quality, lensBlur = LensBlur, bend = Bend, depth = Depth, dispersion = Dispersion, zoom = Zoom, squircle = Squircle, saturation = Saturation, inspector = Inspector, compound = Compound, resetKey = ResetKey, statusId = Inspector ? (Compound ? "glass-compound-status" : "glass-inspector-status") : "glass-effective-status" };
     private ElementReference _element;
-    private IJSObjectReference? _module;
-    private int? _handle;
-    private bool _disposed;
-    private Task _renderTask = Task.CompletedTask;
+    private readonly GlassBinding Binding = new("glass", "mountSurfaces");
 
-    protected override Task OnAfterRenderAsync(bool firstRender) => _renderTask = PaintAsync();
+    protected override Task OnAfterRenderAsync(bool firstRender)
+        => Binding.RenderAsync(JS, _element, Appearance);
 
-    private async Task PaintAsync()
-    {
-        try
-        {
-            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/glass/glass.js");
-            if (_disposed) return;
-            if (_handle is null)
-                _handle = await _module.InvokeAsync<int>("mount", _element, Appearance);
-            else
-                await _module.InvokeVoidAsync("update", _handle, Appearance);
-        }
-        catch (JSDisconnectedException) { }
-        catch (JSException) { /* Native links and CSS frost remain usable if enhancement cannot load. */ }
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        _disposed = true;
-        await _renderTask;
-        if (_module is null) return;
-        try
-        {
-            if (_handle is not null) await _module.InvokeVoidAsync("cleanup", _handle);
-            await _module.DisposeAsync();
-        }
-        catch (JSDisconnectedException) { }
-        catch (TaskCanceledException) { }
-    }
+    public ValueTask DisposeAsync() => Binding.DisposeAsync();
 }

@@ -90,11 +90,15 @@ test('Liquid transfers a held press into the positioned popup and settles once',
         // module is still downloading on a cold visit to Notes.
         let resume;
         const pending=new Promise(resolve=>{ resume=resolve; });
-        await page.route('**/glass/glass.js',async route=>{ await pending; await route.continue(); });
+        // Server's import map resolves the module to a fingerprinted asset.
+        const optics = /\/glass\/glass(?:\.[\w-]+)?\.js(?:\?.*)?$/;
+        const requested = page.waitForRequest(optics);
+        await page.route(optics,async route=>{ await pending; await route.continue(); });
         await page.goto(host+'/experiments/glass/notes/');
         const more=page.locator('.note-more[data-state]');
         await more.waitFor();
         await page.waitForFunction(()=>window.FloatingUIDOM!=null);
+        await requested;
         assert.equal(await page.evaluate(()=>!!customElements.get('neo-lab-edge')),false);
         try { await press(more); } finally { resume(); }
         await page.waitForFunction(()=>!!customElements.get('neo-lab-edge'));

@@ -79,8 +79,8 @@
             <LensMotionEditor Label="Navigation and segmented motion" @bind-Value="Motion" />
             @if (Motion.Refined)
             {
-                @ScaleControls("Nav pill", NavScale, v => NavScale = v)
-                @ScaleControls("Segmented control", SegmentScale, v => SegmentScale = v)
+                @ScaleControls("Nav pill", NavScale)
+                @ScaleControls("Segmented control", SegmentScale)
                 <p>Hold still to compare sizes. Glass scales the lens. Content scales the icons and text inside it.</p>
             }
             else
@@ -127,8 +127,12 @@
     private string Current => Stops[Index].Id;
     private string? View = "list";
     private int GrowthX = 20, GrowthY = 14, Speed = 100, Damping = 100, Extra = 34, Sensitivity = 100, Edge = 14;
-    private sealed record LiftScale(int Glass = 120, decimal Content = 114.5m)
+    // Server can receive both edits before the next render. Each handler
+    // changes only its own setting on the current pair.
+    private sealed class LiftScale
     {
+        public int Glass { get; set; } = 120;
+        public decimal Content { get; set; } = 114.5m;
         public string Variables => FormattableString.Invariant($"--selection-glass-scale:{Glass};--selection-content-scale:{Content};");
     }
     private LiftScale NavScale = new(), SegmentScale = new();
@@ -146,15 +150,15 @@
         Stretch = true;
         Slow = false;
     }
-    private RenderFragment ScaleControls(string name, LiftScale scale, Action<LiftScale> change) =>
+    private RenderFragment ScaleControls(string name, LiftScale scale) =>
         @<fieldset aria-label="@name" class="lift-scales">
             <h3>@name</h3>
-            @Range("Glass scale", scale.Glass, 100, 150, "%", v => change(scale with { Glass = v }))
+            @Range("Glass scale", scale.Glass, 100, 150, "%", v => scale.Glass = v)
             <label class="lab-range">
                 <span>Content scale</span>
                 <input type="range" aria-label="Content scale" min="100" max="130" step="0.5"
                        value="@scale.Content.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                       @oninput="e => change(scale with { Content = Convert.ToDecimal(e.Value, System.Globalization.CultureInfo.InvariantCulture) })" />
+                       @oninput="e => scale.Content = Convert.ToDecimal(e.Value, System.Globalization.CultureInfo.InvariantCulture)" />
                 <output>@scale.Content%</output>
             </label>
         </fieldset>;
@@ -167,42 +171,13 @@
         </label>;
 
     private ElementReference Pill, Segments;
-    private IJSObjectReference? Module;
-    private readonly List<int> Handles = [];
-    private bool Disposed;
-    private Task Pending = Task.CompletedTask;
+    private readonly GlassBinding Binding = new("glass", "mountSurfaces");
 
-    protected override Task OnAfterRenderAsync(bool firstRender) => Pending = PaintAsync(Pending);
-    private async Task PaintAsync(Task previous)
-    {
-        await previous;
-        if (Disposed) return;
-        try
+    protected override Task OnAfterRenderAsync(bool firstRender)
+        => Binding.RenderAsync(JS, new[] { Pill, Segments }, new
         {
-            Module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/glass/glass.js");
-            var settings = new { enhanced = Liquid, renderer = "auto", quality = "standard", rimWidth = 11, zoom = 1.1, bend = 1.3 };
-            ElementReference[] bars = [Pill, Segments];
-            for (var i = 0; i < bars.Length && !Disposed; i++)
-            {
-                if (i >= Handles.Count) Handles.Add(await Module.InvokeAsync<int>("mount", bars[i], settings));
-                else await Module.InvokeVoidAsync("update", Handles[i], settings);
-            }
-        }
-        catch (JSException) { /* Keep native navigation and the bound ToggleGroup available. */ }
-        catch (TaskCanceledException) { }
-    }
+            enhanced = Liquid, renderer = "auto", quality = "standard", rimWidth = 11, zoom = 1.1, bend = 1.3
+        });
 
-    public async ValueTask DisposeAsync()
-    {
-        Disposed = true;
-        await Pending;
-        if (Module is null) return;
-        try
-        {
-            foreach (var handle in Handles) await Module.InvokeVoidAsync("cleanup", handle);
-            await Module.DisposeAsync();
-        }
-        catch (JSDisconnectedException) { }
-        catch (TaskCanceledException) { }
-    }
+    public ValueTask DisposeAsync() => Binding.DisposeAsync();
 }

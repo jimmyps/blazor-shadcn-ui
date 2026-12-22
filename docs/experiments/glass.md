@@ -160,6 +160,17 @@ npm ci --prefix tests/browser
 CHROMIUM=/usr/bin/chromium NEOUI_DEMO_URL=http://127.0.0.1:3000 node --test --test-concurrency=1 tests/browser/glass-lab.spec.mjs tests/browser/materials*.spec.mjs
 ```
 
+### Verify the internal adapter
+
+Run against both the Interactive Server host and the published WebAssembly host. The static host must route deep links to the app shell. Set `NEOUI_DEMO_URL` to the origin under test and set `CHROMIUM` if using a system Chrome installation.
+
+```sh
+node --test tests/browser/materials-adapter.spec.mjs
+NEOUI_WEBKIT=1 node --test tests/browser/materials-adapter.spec.mjs
+```
+
+The tests switch presets without stealing focus from a text selection or an open popover, hold an import across navigation and rapid preset changes, interrupt a captured switch drag and block the optics module to exercise keyboard fallback. Use a fresh browser context for each case so module caching cannot bypass a delayed or blocked import.
+
 ### Compare the shared lens primitives
 
 Run these checks against each WebAssembly build in turn. Use the same browser versions, viewport, device scale and hardware. Give each build its own output directory. The capture script waits for the spring and color transitions to finish while the pointer is still held. Compare matching crops from the navigation pill, segmented control, switch and slider in both palettes.

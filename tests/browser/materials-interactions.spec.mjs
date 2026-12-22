@@ -89,7 +89,7 @@ test('glass press stretches the label with the face, tracks contact and returns 
         await page.mouse.up();
         await button('Saved').waitFor();
         await button('Reset interactions').click();
-        assert(await page.getByLabel('Stretch enabled').isChecked());
+        await page.getByRole('checkbox',{name:'Stretch enabled',checked:true}).waitFor();
         await page.emulateMedia({reducedMotion:'reduce'});
         await button('Saved').focus();
         await page.keyboard.down('Space');

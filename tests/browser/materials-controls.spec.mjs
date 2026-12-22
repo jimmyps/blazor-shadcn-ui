@@ -162,14 +162,17 @@ test('exposure, toggle and motion controls survive live theme changes and reset 
         await role('slider','Lens lift').press('End');
         await role('checkbox','Slow motion · ¼×').check();
         await role('button','Reset control settings').click();
+        await page.getByRole('checkbox',{name:'Slow motion · ¼×',checked:false}).waitFor();
         assert.equal(await role('slider','Lens lift').inputValue(),'14');
         assert.equal(await role('slider','Drag tint').inputValue(),'2');
         assert.equal(await role('checkbox','Show value').isChecked(),false);
         assert.equal(await role('checkbox','Slow motion · ¼×').isChecked(),false);
         assert.equal(await range.inputValue(),'0');
         await role('checkbox','Disable controls').check();
+        await page.getByRole('switch',{name:'Grid',disabled:true}).waitFor();
         for(const control of [grid,range,heart]) assert.equal(await control.isDisabled(),true);
         await role('checkbox','Disable controls').uncheck();
+        await page.getByRole('slider',{name:'Exposure',disabled:false}).waitFor();
         // Verify disposal with a live filter before remounting.
         await range.press('End');
         await page.waitForSelector('.exposure-track[style*="filter"]');
@@ -250,6 +253,7 @@ test('Original and Refined preserve the camera and allow independent comparisons
             return el.getBoundingClientRect().height>37.1 && +el.style.getPropertyValue('--knob-tint')>.4;
         });
         await original.click();
+        await page.waitForSelector('.controls-study[data-refined=false]');
         assert.equal(await original.getAttribute('aria-pressed'),'true');
         assert.equal(await flex.count(),0);
         assert.equal(await role('checkbox','Show value').isChecked(),true);
@@ -263,13 +267,14 @@ test('Original and Refined preserve the camera and allow independent comparisons
         assert.equal(await hold.inputValue(),'350');
         assert.equal(await role('slider','Drag tint').inputValue(),'2');
         await springs.uncheck();
-        assert.equal(await hold.count(),0);
+        await hold.waitFor({state:'detached'});
         assert.ok(await flex.isChecked());
         await springs.check();
         await flex.uncheck();
-        assert.equal(await role('slider','Flex strength').count(),0);
+        await role('slider','Flex strength').waitFor({state:'detached'});
         assert.equal(await role('slider','Optical speed').inputValue(),'50');
         await role('button','Reset control settings').click();
+        await role('slider','Flex strength').waitFor();
         assert.equal(await hold.inputValue(),'220');
         assert.equal(await role('slider','Size bounce').inputValue(),'38');
         assert.equal(await role('slider','Flex strength').inputValue(),'100');

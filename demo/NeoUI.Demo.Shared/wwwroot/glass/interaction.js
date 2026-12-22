@@ -1,0 +1,74 @@
+// Own one primary contact. Only horizontal drags capture the pointer.
+// Buttons keep native click targeting and range inputs keep their own capture.
+export function bindInteraction(host, signal, {
+    begin, move, end, cancel, horizontal, clickHost = host
+}) {
+    let active, suppressClick = false;
+
+    function reset() {
+        if (!active) return;
+        const {id, dragged, listeners} = active;
+        active = null;
+        // A preset change can cancel a drag before pointerup. The browser
+        // may still emit its click, even after we've released capture.
+        suppressClick = dragged;
+        listeners.abort();
+        if (dragged && host.hasPointerCapture(id)) host.releasePointerCapture(id);
+    }
+    function interrupt() {
+        if (!active) return;
+        reset();
+        cancel();
+    }
+    function track(event) {
+        if (event.pointerId !== active?.id) return;
+        if (horizontal && !active.dragged) {
+            const dx = Math.abs(event.clientX - active.x);
+            const dy = Math.abs(event.clientY - active.y);
+            if (dy > 6 && dy > dx) return interrupt();
+            if (!horizontal(dx)) return;
+            host.setPointerCapture(active.id);
+            active.dragged = true;
+        }
+        move(event);
+    }
+    function up(event) {
+        if (event.pointerId !== active?.id) return;
+        reset();
+        end(event, suppressClick);
+    }
+    function cancelled(event) {
+        if (event.pointerId === active?.id) interrupt();
+    }
+    function hidden() {
+        if (document.hidden) interrupt();
+    }
+    host.addEventListener('pointerdown', event => {
+        if (active || !event.isPrimary || event.button !== 0) return;
+        suppressClick = false;
+        if (host.matches(':disabled,[aria-disabled=true]') || begin(event) === false) return;
+        // Only active controls subscribe to pointer events outside the host.
+        const listeners = new AbortController();
+        active = {id:event.pointerId, x:event.clientX, y:event.clientY, dragged:false, listeners};
+        const options = {signal:listeners.signal};
+        if (move) window.addEventListener('pointermove', track, {...options, passive:true});
+        window.addEventListener('pointerup', up, {...options, capture:true});
+        window.addEventListener('pointercancel', cancelled, {...options, capture:true});
+        window.addEventListener('blur', interrupt, options);
+        document.addEventListener('visibilitychange', hidden, options);
+    }, {signal});
+    host.addEventListener('lostpointercapture', event => {
+        // Implicit touch capture can transfer from a nested tab to the bar.
+        if (event.target === host) cancelled(event);
+    }, {signal});
+    if (horizontal) {
+        clickHost.addEventListener('click', event => {
+            if (!suppressClick || !event.isTrusted || !event.detail) return;
+            suppressClick = false;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }, {signal, capture:true});
+    }
+    signal.addEventListener('abort', reset, {once:true});
+    return {reset, interrupt, get active() { return !!active; }};
+}

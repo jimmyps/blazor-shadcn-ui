@@ -18,8 +18,17 @@ try {
     page.on('pageerror', e=>errors.push(e.message));
     // The spring scheduler can take more frames on a busy software renderer.
     // Wait for the pose and CSS color transition to settle before reading pixels.
-    const settle = () => page.waitForFunction(() => !window.isSpringing() &&
-        !document.getAnimations().some(a=>a.playState==='running' && a.effect.getTiming().iterations!==Infinity));
+    const settle = async () => {
+        // A busy WebKit process may pause past the spring clock's inactivity
+        // threshold. Require three consecutive idle animation frames.
+        await page.evaluate(()=>{ window.idleFrames = 0; });
+        await page.waitForFunction(()=>{
+            const busy = window.isSpringing() || document.getAnimations().some(a=>
+                a.playState==='running' && a.effect.getTiming().iterations!==Infinity);
+            window.idleFrames = busy ? 0 : window.idleFrames + 1;
+            return window.idleFrames >= 3;
+        });
+    };
     const studies = {
         selection: [['nav','.stop-nav',.36,.55], ['segment','.view-switch',.25,.66]],
         controls: [['grid','.grid-switch',.33,.66], ['slider','.exposure-rail',.52,.67]]

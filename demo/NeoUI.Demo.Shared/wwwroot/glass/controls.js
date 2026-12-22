@@ -1,3 +1,4 @@
+import { bindInteraction } from './interaction.js';
 // The actual switch, native range and toggle retain NeoUI's browser field
 // controllers. Only the decorative tracks and thumbs use these springs.
 import { createSpring } from './spring.js';
@@ -65,7 +66,7 @@ export function mount(root) {
     const checked = () => button.getAttribute('aria-checked') === 'true';
     const travel = 30; // 72px rail minus 34px thumb and 4px insets
     let on = checked(), position = on ? 1 : 0, stretch = 0;
-    let fraction, railWidth, drag, sliderPointer, suppressClick = false;
+    let fraction, railWidth, drag, committing = false;
     let motion, slow, switchStretch, sliderStretch, growth, show, zoom;
     let feel, lastInput = 0;
 
@@ -112,23 +113,11 @@ export function mount(root) {
         }
     }
     function down(event) {
-        if (!event.isPrimary || event.button !== 0 || button.disabled || drag) return;
-        suppressClick = false;
-        drag = {id:event.pointerId, x:event.clientX, y:event.clientY, start:position, landing:on};
+        drag = {x:event.clientX, start:position, landing:on};
         if (motion) toggle.press();
     }
     function move(event) {
-        if (event.pointerId !== drag?.id) return;
         const dx = event.clientX - drag.x;
-        if (!drag.moved) {
-            if (Math.abs(event.clientY-drag.y)>6 && Math.abs(event.clientY-drag.y)>Math.abs(dx)) {
-                finishSwitch();
-                return;
-            }
-            if (Math.abs(dx)<5) return;
-            button.setPointerCapture(event.pointerId);
-            drag.moved = true;
-        }
         const next = clamp(drag.start + dx/travel);
         // Preview exactly what release would select. A small dead band stops
         // jitter around the midpoint from flashing between green and grey.
@@ -142,43 +131,33 @@ export function mount(root) {
         if (motion) toggle.track(position*travel);
     }
     function finishSwitch(cancelled = true) {
-        const previous = drag;
         drag = null;
         delete grid.dataset.preview;
-        if (previous && button.hasPointerCapture(previous.id)) button.releasePointerCapture(previous.id);
         slide.set(+on, !motion);
         if (motion) {
             toggle.track(+on*travel);
             toggle.release(cancelled);
         }
     }
-    function up(event) {
-        if (event.pointerId !== drag?.id) return;
-        const moved = drag.moved, next = feel.refined ? drag.landing : position >= .5;
+    function up(event, moved) {
+        const next = feel.refined ? drag.landing : position >= .5;
         finishSwitch(false);
-        if (!moved) return; // Ordinary clicks and keyboard input stay native.
-        suppressClick = true;
-        if (next !== on && !button.disabled) button.click();
+        if (!moved || next === on || button.disabled) return;
+        committing = true;
+        try { button.click(); }
+        finally { committing = false; }
     }
+    const switchContact = bindInteraction(button, events.signal, {
+        begin:down, move, end:up, cancel:finishSwitch, horizontal:dx=>dx>=5, clickHost:grid
+    });
     // Capture outside NeoUI's browser field, before its delegated click.
     grid.addEventListener('click', e=>{
         // A pointer already lifted on down. Only synthesize a lift for
         // keyboard or label activation, never restart it on drag commit.
-        if (motion && feel.separate && !e.detail && !suppressClick) {
+        if (motion && feel.separate && !e.detail && !committing) {
             toggle.pulse(Math.max(110,feel.hold));
         }
-        if (suppressClick && e.isTrusted && e.detail) {
-            suppressClick = false;
-            e.preventDefault();
-            e.stopImmediatePropagation();
-        }
     }, {...options,capture:true});
-    button.addEventListener('pointerdown', down, options);
-    window.addEventListener('pointermove', move, {...options,passive:true});
-    window.addEventListener('pointerup', up, options);
-    for (const name of ['pointercancel','lostpointercapture']) {
-        button.addEventListener(name, e=>{ if (e.pointerId===drag?.id) finishSwitch(); }, options);
-    }
     grid.addEventListener('neoui:field-state', syncSwitch, options);
 
     function syncRange() {
@@ -191,7 +170,7 @@ export function mount(root) {
         if (!feel) return; // Initial sync before reading the motion settings.
         // NeoUI also paints its bound value after the range mounts. A
         // passive field sync should never lift the slider on page load.
-        if (motion && delta && (sliderPointer != null || document.activeElement === range)) {
+        if (motion && delta && (sliderContact.active || document.activeElement === range)) {
             if (!feel.acceleration) {
                 const now = performance.now();
                 const speed = delta*railWidth / Math.max(8, Math.min(50, now-lastInput));
@@ -202,32 +181,28 @@ export function mount(root) {
                 exposure.track(next*(railWidth-36));
                 drawRange();
             }
-            if (sliderPointer == null) exposure.pulse(Math.max(320,feel.separate ? feel.hold : 0));
+            if (!sliderContact.active) exposure.pulse(Math.max(320,feel.separate ? feel.hold : 0));
         } else {
             if (motion) exposure.track(next*(railWidth-36),true);
             drawRange();
         }
     }
-    function releaseRange(cancelled = true) {
-        sliderPointer = null;
-        if (motion) exposure.release(cancelled);
-    }
-    range.addEventListener('pointerdown', e=>{
-        if (!e.isPrimary || e.button!==0 || range.disabled) return;
-        sliderPointer = e.pointerId;
-        lastInput = performance.now();
-        if (motion) exposure.press();
-    }, options);
-    for (const name of ['pointerup','pointercancel']) {
-        window.addEventListener(name, e=>{ if(e.pointerId===sliderPointer) releaseRange(name==="pointercancel"); }, options);
-    }
+    const sliderContact = bindInteraction(range, events.signal, {
+        begin() {
+            lastInput = performance.now();
+            if (motion) exposure.press();
+        },
+        end() { if (motion) exposure.release(false); },
+        cancel() { if (motion) exposure.release(true); }
+    });
     range.addEventListener('input', syncRange, options);
     rail.addEventListener('neoui:field-state', syncRange, options);
-    range.addEventListener('blur', ()=>releaseRange(), options);
+    range.addEventListener('blur', sliderContact.interrupt, options);
 
     function cancel() {
+        switchContact.reset();
+        sliderContact.reset();
         finishSwitch();
-        sliderPointer = null;
         toggle.reset();
         exposure.reset();
         trail.set(0,true);

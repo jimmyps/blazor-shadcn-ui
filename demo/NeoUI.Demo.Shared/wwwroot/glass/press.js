@@ -1,3 +1,4 @@
+import { bindInteraction } from './interaction.js';
 // Growth, directional stretch and spring response adapted from Glisse press.ts.
 // MIT © 2026 Kelvin Zhang. Full notice in GLISSE-LICENSE.txt.
 import { createSpring } from './spring.js';
@@ -70,7 +71,6 @@ export function mountButtonPress(button, face) {
     }
 
     function move(point) {
-        if (held?.id !== point.pointerId) return;
         const { rect, feel, x, y, base } = held;
         illuminate(point, rect, feel.track);
         if (quiet.matches || !feel.elasticity) return;
@@ -90,23 +90,20 @@ export function mountButtonPress(button, face) {
 
     function begin(id, point) {
         if (releaseTimer) release();
-        if (held || disabled() || (popup && button.getAttribute('aria-expanded') === 'true')) return;
+        if (held || disabled() || (popup && button.getAttribute('aria-expanded') === 'true')) return false;
         const rect = button.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
+        if (!rect.width || !rect.height) return false;
         const feel = response(button, point?.pointerType);
         const base = 1 + Math.min(.20, feel.grow / Math.max(rect.width, rect.height));
         held = { id, rect, feel, base, start: performance.now(), x: point?.clientX, y: point?.clientY };
         illuminate(point, rect, feel.track);
         face.toggleAttribute('data-pressed', true);
         if (!quiet.matches) target([base, base, 0, 0], feel.press);
-        // Leave native click targeting, pointer capture and page scrolling alone.
-        if (point) window.addEventListener('pointermove', move, { ...options, passive: true });
     }
 
     // A tap can finish before the first frame. Hold only the paint, never
     // the click or focus change. Cancellation bypasses this short tail.
     function finish() {
-        window.removeEventListener('pointermove', move);
         const delay = (typeof held.id === 'string' ? 120 : 80) - (performance.now() - held.start);
         if (delay > 0 && !quiet.matches) releaseTimer = setTimeout(release, delay);
         else release();
@@ -117,7 +114,7 @@ export function mountButtonPress(button, face) {
         releaseTimer = 0;
         if (!held) return;
         held = null;
-        window.removeEventListener('pointermove', move);
+        contact.reset();
         face.removeAttribute('data-pressed');
     }
 
@@ -155,16 +152,9 @@ export function mountButtonPress(button, face) {
             illuminate(event, button.getBoundingClientRect(), track);
         }
     }, options);
-    button.addEventListener('pointerdown', event => {
-        if (event.isPrimary && event.button === 0) begin(event.pointerId, event);
-    }, options);
-    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-        window.addEventListener(name, event => {
-            if (held?.id !== event.pointerId) return;
-            if (name === 'pointerup') finish();
-            else if (!releaseTimer) release();
-        }, { ...options, capture: true });
-    }
+    const contact = bindInteraction(button, events.signal, {
+        begin:event=>begin(event.pointerId, event), move, end:finish, cancel:release
+    });
     button.addEventListener('keydown', event => {
         if (event.key === 'Escape') release();
         if (!event.repeat && (event.key === ' ' || event.key === 'Enter')) begin(event.key);

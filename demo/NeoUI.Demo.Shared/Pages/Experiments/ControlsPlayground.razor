@@ -132,36 +132,10 @@
         </label>;
 
     private ElementReference Root;
-    private IJSObjectReference? Module, Controller;
-    private Task Pending = Task.CompletedTask;
-    private bool Disposed;
+    private readonly GlassBinding Binding = new("controls", "mount");
 
-    protected override Task OnAfterRenderAsync(bool firstRender) => firstRender ? Pending = MountAsync() : Task.CompletedTask;
-    private async Task MountAsync()
-    {
-        try
-        {
-            Module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/glass/controls.js");
-            if (!Disposed) Controller = await Module.InvokeAsync<IJSObjectReference>("mount", Root);
-        }
-        catch (JSException) { /* Keep the native range and NeoUI buttons usable. */ }
-        catch (TaskCanceledException) { }
-    }
+    protected override Task OnAfterRenderAsync(bool firstRender)
+        => firstRender ? Binding.RenderAsync(JS, Root) : Task.CompletedTask;
 
-    public async ValueTask DisposeAsync()
-    {
-        Disposed = true;
-        await Pending;
-        try
-        {
-            if (Controller is not null)
-            {
-                await Controller.InvokeVoidAsync("destroy");
-                await Controller.DisposeAsync();
-            }
-            if (Module is not null) await Module.DisposeAsync();
-        }
-        catch (JSDisconnectedException) { }
-        catch (TaskCanceledException) { }
-    }
+    public ValueTask DisposeAsync() => Binding.DisposeAsync();
 }

@@ -14,9 +14,10 @@ The [consumer contract](glass-material.md#consumer-contract) keeps existing Razo
 
 | Step | Status | Acceptance evidence |
 | --- | --- | --- |
-| Extract browser primitives inside the demo | First pass implemented | Share surface bindings, moving filters and motion settings across the existing controls. Preserve the switch map, native backdrop path, label alignment and the public demo entry points. |
+| Extract browser primitives inside the demo | Implemented | Share surface bindings, moving filters, pointer handling and motion settings across the existing controls. Preserve the switch map, native backdrop path, label alignment and the public demo entry points. |
 | Qualify rendering and cost | In progress | Compare held controls in both palettes across builds using identical viewports. Track map identity, frame intervals, DOM reads, SVG writes, texture uploads and teardown. Repeat on a physical iPhone before drawing device or energy conclusions. |
-| Integrate the provider and adapters | Planned | Exercise unmodified consumer examples on Server and WebAssembly. Switch presets with a field focused, a portal open and an import pending. Verify values, callbacks, focus and disposal. No mandatory scope, extra imports or per-control initialization. |
+| [Share the Blazor adapter](glass-material.md#internal-blazor-adapter) | Implemented in the lab | Check both Server and WebAssembly across preset changes, focused text, a live portal, cancelled drags, delayed imports and failed optics. |
+| Integrate the application provider | Planned | Exercise unmodified consumer examples on Server and WebAssembly. Verify values, callbacks, focus, disposal and circuit reconnect. No mandatory scope, extra imports or per-control initialization. |
 | Package the shared assets | Planned after qualification | Move the internal JS and CSS behind the library static asset boundary. Retain upstream notices, lazy loading and solid fallbacks. Keep playground controls and demo artwork out of the package. |
 
 ### First extraction results
@@ -39,6 +40,23 @@ Chrome used the native SVG backdrop. Playwright WebKit used a WebGL picture with
 The switch and slider no longer import the entire surface renderer through their map helper. Counting reachable static ES modules and their published Brotli files, the controls entry falls from 14 modules (61,009 bytes) to 7 (26,433 bytes). The full glass entry grows from 13 modules (57,135 bytes) to 15 (59,107 bytes). The playground's separate heart can still load the full renderer. Measuring whole-page transfer requires accounting for that shared import and the browser cache.
 
 Physical touch latency, frame presentation and power draw remain open device checks. Software WebKit tail intervals vary between runs. Keep the device milestone even when all visual and lifecycle checks pass.
+
+### Shared interactions and Blazor adapter
+
+The second pass compares the shared interaction handler and adapter against `92053eb` using the same capture and drag procedure. The three pairs of WebAssembly runs alternated which build went first. All 16 settled control images were byte-identical. The timing runs preceded a separate fix to the scale editor's Server event handlers. The JS renderer and default scale values stayed the same.
+
+| Engine and build | Median interval | p95 interval | Median offset | Rect reads / frame | SVG writes / frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chrome · first extraction | 16.7 ms | 16.8 ms | 2.55 px | 0.47 | 0.01 |
+| Chrome · shared interactions | 16.7 ms | 16.7 ms | 2.55 px | 0.47 | 0.01 |
+| WebKit · first extraction | 16 ms | 25 ms | 2.50 px | 0 | 4.20 |
+| WebKit · shared interactions | 16 ms | 22 ms | 2.51 px | 0 | 4.23 |
+
+WebKit p95 ranged from 21 to 29 ms before and 22 to 24 ms after. These ranges overlap. The measurements give no clear evidence of a change in drag smoothness. The new shared module adds one request to either static import graph. Published Brotli sizes grew by 638 bytes for the controls entry and 644 bytes for the full glass entry. The two graphs share the module.
+
+[Adapter checks](glass.md#verify-the-internal-adapter) on Interactive Server and WebAssembly exercise five cases in Chrome and Playwright WebKit. The app preserves focus, text selection and checked state across material changes, including in an open portal. Leaving during import skips a stale mount. Changing presets before import finishes applies only the latest settings to both selection bars. Cancelling a captured drag prevents an accidental switch activation. Blocking the optics import leaves keyboard selection and navigation available.
+
+A separate selection regression sends two scale edits in one browser task. The original Server handler could replace the first value with a stale copy. Each handler now changes only its own property. Physical Safari, device power and Server circuit loss remain open checks.
 
 ## Interaction priorities
 

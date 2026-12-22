@@ -9,45 +9,14 @@
 @code {
     [Parameter] public string? Renderer { get; set; }
     private ElementReference _face;
-    private IJSObjectReference? _module;
-    private int? _handle;
-    private Task _mount = Task.CompletedTask;
-    private bool _disposed;
+    private readonly GlassBinding Binding = new("glass", "mountSurfaces");
 
     protected override Task OnAfterRenderAsync(bool firstRender)
-        => firstRender ? _mount = MountAsync() : Task.CompletedTask;
+        => firstRender ? Binding.RenderAsync(JS, _face, new
+        {
+            enhanced = true, surfaceOnly = true, interactive = true,
+            renderer = Renderer, rimWidth = 12, quality = Renderer is null ? "advanced" : "standard"
+        }) : Task.CompletedTask;
 
-    private async Task MountAsync()
-    {
-        try
-        {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/glass/glass.js");
-            if (!_disposed)
-                _handle = await _module.InvokeAsync<int>("mount", _face, new
-                {
-                    enhanced = true, surfaceOnly = true, interactive = true,
-                    renderer = Renderer, rimWidth = 12, quality = Renderer is null ? "advanced" : "standard"
-                });
-        }
-        catch (JSException) { /* The CSS face stays visible. */ }
-        catch (TaskCanceledException) { }
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        _disposed = true;
-        await _mount;
-        if (_module is null) return;
-        try
-        {
-            if (_handle is int id) await _module.InvokeVoidAsync("cleanup", id);
-        }
-        catch (JSException) { }
-        catch (TaskCanceledException) { }
-        finally
-        {
-            try { await _module.DisposeAsync(); }
-            catch (JSDisconnectedException) { }
-        }
-    }
+    public ValueTask DisposeAsync() => Binding.DisposeAsync();
 }
