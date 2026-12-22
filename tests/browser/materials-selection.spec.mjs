@@ -106,7 +106,14 @@ test('selection previews movement, stretches with speed and commits once on rele
         await page.getByRole('button',{name:'Reset selection motion'}).click();
         assert.equal(await toggle.isChecked(),true);
         assert.equal(await page.getByRole('slider',{name:'Width',exact:true}).inputValue(),'20');
+        // WebKit can deliver the change in a later rendering step. Wait for
+        // the preference event, then require the keyboard change to be instant.
+        await page.evaluate(()=>{
+            const media=matchMedia('(prefers-reduced-motion: reduce)');
+            window.motionChanged=new Promise(resolve=>media.addEventListener('change',()=>resolve(media.matches),{once:true}));
+        });
         await page.emulateMedia({reducedMotion:'reduce'});
+        await page.waitForFunction(()=>window.motionChanged);
         await island.press('Enter');
         await page.waitForSelector('.stop-nav [aria-current=location][href*="stop=island"]');
         assert.equal(await page.locator('[data-selection-lifted]').count(),0);
