@@ -19,9 +19,9 @@
 .material-trigger .lab-glass-face { z-index:-1; --glass-rim:inherit; box-shadow:none; }
 /* The CSS inset highlights follow Rim. A second, uniform SVG stroke flattens the bevel. */
 .material-trigger .neo-glass-optics [data-rim] { display:none; }
-.material-trigger .neo-glass-surface { transform:scale(var(--glass-press-scale,1)); }
-.material-trigger:hover .lab-glass-face::after { opacity:.3; }
-.material-trigger .lab-glass-face[data-pressed]::after { opacity:.95; }
+.material-trigger .neo-glass-surface { transform:var(--press-transform,none); }
+@media (hover:hover) and (pointer:fine) { .material-trigger:hover .lab-glass-face::after { opacity:.3; } }
+.material-trigger .lab-glass-face[data-pressed]::after { opacity:.95;transition:none; }
 .trip-output { position:absolute;bottom:30px;color:white;font-size:14px;text-shadow:0 1px 4px #092c2e;padding:0 20px;text-align:center; }
 .lab-adjust { border:1px solid var(--line);border-radius:26px;padding:23px 22px; }
 .lab-adjust h2,.lab-studies h2,.lab-foot h2 { margin:0 0 20px;font-size:32px;letter-spacing:-.04em; }
@@ -224,3 +224,9 @@
     background:none;
     box-shadow:var(--rim-reflection);
 }
+@media (min-width:851px) and (max-width:1080px) {
+    .material-lab .lab-top { flex-wrap:wrap; }
+    .material-lab .lab-presets { order:3;flex-basis:100%;justify-content:center; }
+    .material-lab .lab-presets button { flex:1; }
+}
+@media(max-width:420px) { .material-lab .lab-top .lab-notes svg { display:none; } }

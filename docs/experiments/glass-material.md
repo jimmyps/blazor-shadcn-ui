@@ -110,6 +110,23 @@ Interaction references include [Apple’s interactive Liquid Glass](https://deve
 
 The button demo starts at Classic on a fresh load. The existing Glass Lab optics comparison has its own controls. The API on `ThemeService`, the packaged switcher, local scope and persistence described above are proposals for the library integration. [Roadmap](glass-roadmap.md)
 
+### Button interactions
+
+Open **Interactions** from Materials or load `/experiments/glass/interactions/` directly. Choose Liquid, then hold **Save stop** or a round arrow and drag. Each stop retains its own saved state for the lifetime of the page. Reset restores interaction settings without changing the itinerary. Select Touch to simulate a finger with a mouse, or Mouse for a quieter response. The preview starts on Touch. Elsewhere the controller chooses the profile from the input, with pen using Touch and keyboard using Mouse.
+
+| Preview profile | Growth on long side | Press stiffness / damping | Release stiffness / damping |
+| --- | ---: | ---: | ---: |
+| Touch | 15 px | 515 / 27 | 250 / 12 |
+| Mouse | 6 px | 418 / 29 | 230 / 24 |
+
+Growth is capped at 20% of the longer side. Press and release settings are independent per profile. Lower release damping produces more rebound. Shared controls adjust elasticity, maximum stretch, travel and the intensity, radius and tracking of the contact light. The light follows a pointer on hover and press or stays centered with tracking off. Turn off Stretch to compare plain enlargement. Slow motion divides stiffness by 16 and damping by four for quarter-speed springs. Free drag lets vertical gestures on the three preview buttons exercise stretch while leaving page gestures elsewhere alone. It starts off.
+
+The browser reads inherited `--press-*` properties at contact. Set `--press-stretch:0` on an ancestor to retain growth and illumination alone. The preview scopes overrides to its own scene. Settings apply to the next gesture. `press.js` uses the shared `spring.js` scheduler to commit two scales and two offsets together. A bounded pull follows displacement and reciprocal scaling compresses the perpendicular dimension. The decorative surface and contact highlight transform together. The source crop stays fixed during the gesture, so the lens image flexes with the button. NeoUI owns activation, selection and focus throughout. No per-frame .NET calls, new renderer, texture capture or React dependency are required.
+
+A quick tap keeps its visual response for at least 80 ms and a key press for 120 ms without delaying activation. Cancellation, loss of focus, visibility changes, disabling and disposal release the interaction. Reduced motion skips deformation. High contrast and reduced transparency retain the solid fallback. Frosted buttons keep their quieter CSS feedback. Directional lighting remains independent.
+
+Run `node --test tests/browser/materials-interactions.spec.mjs` with `NEOUI_DEMO_URL` set to the running demo origin. Repeat with `NEOUI_WEBKIT=1`. The cases exercise both real actions and synthetic drag cancellation. See the [interaction roadmap](glass-roadmap.md#interaction-priorities) for the device checks.
+
 ### Optional directional lighting
 
 The POC's **Lighting enabled** control is available under **Glass settings** on `/experiments/glass` and below the button preview on `/experiments/glass/material`. Both pages inherit the same session setting from the demo provider. The Classic preset starts with lighting off. When enabled, CSS adds a directional highlight, bevel shading and a cast shadow to Frost and enhanced Glass. Standard with lighting enabled uses the Sculpted bevel on the demo button. The standalone directional lighting study retains its own enabled starting state.

@@ -1,72 +1,157 @@
-// Spring tuning and press growth from Glisse press.ts, MIT © 2026 Kelvin Zhang.
-// The complete upstream notice ships alongside this module in GLISSE-LICENSE.txt.
+// Growth, directional stretch and spring response adapted from Glisse press.ts.
+// MIT © 2026 Kelvin Zhang. Full notice in GLISSE-LICENSE.txt.
 import { createSpring } from './spring.js';
+
+const rest = [1, 1, 0, 0];
+const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
+
+// Read inherited settings once per gesture. No layout reads while dragging.
+function response(button, pointerType) {
+    const style = getComputedStyle(button);
+    const read = (key, fallback, min = 0, max = 1) => {
+        const n = parseFloat(style.getPropertyValue('--press-' + key));
+        return Number.isFinite(n) ? clamp(n, min, max) : fallback;
+    };
+    const preview = style.getPropertyValue('--press-profile').trim();
+    const touch = preview ? preview === 'Touch' : pointerType === 'touch' || pointerType === 'pen';
+    const profile = touch ? 'touch-' : 'mouse-';
+    const slow = read('slow', 1, 1, 4);
+    // Stretch time without changing the spring's damping ratio.
+    const spring = (k, d, stiffness, damping) => [
+        read(profile + k, stiffness, 100, 900) / (slow * slow),
+        read(profile + d, damping, 8, 60) / slow
+    ];
+    return {
+        grow: read(profile + 'grow', touch ? 15 : 6, 0, 24),
+        press: spring('k', 'd', touch ? 515 : 418, touch ? 27 : 29),
+        release: spring('return', 'settle', touch ? 250 : 230, touch ? 12 : 24),
+        elasticity: read('stretch', 1) * read('elasticity', 100, 0, 200) / 100,
+        extension: read('extension', 6, 0, 14),
+        travel: read('travel', 8, 0, 16),
+        track: read('track', 1)
+    };
+}
 
 export function mountButtonPress(button, face) {
     const events = new AbortController();
     const options = { signal: events.signal };
-    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    let held = null;
-    let touch = false;
-    const spring = createSpring(1, 418, 29, scale => {
-        face.style.setProperty('--glass-press-scale', String(scale));
-    });
+    const quiet = matchMedia('(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)');
+    const disabled = () => button.matches(':disabled,[aria-disabled="true"]');
+    let held = null, releaseTimer = 0;
+    const values = [...rest];
+    function paint() {
+        const [sx, sy, x, y] = values;
+        if (sx === 1 && sy === 1 && !x && !y) face.style.removeProperty('--press-transform');
+        else face.style.setProperty('--press-transform', `translate(${x}px,${y}px) scale(${sx},${sy})`);
+    }
+    const springs = rest.map((v, i) => createSpring(v, 418, 29, n => values[i] = n, paint));
+    function target(next, tuning, instant = false) {
+        springs.forEach((spring, index) => {
+            spring.tune(...tuning);
+            spring.set(next[index], instant);
+        });
+    }
 
-    function begin(input, isTouch, point) {
-        if (held !== null || button.matches(':disabled,[aria-disabled="true"]')) return;
+    function illuminate(point, rect, track) {
+        const x = point && track ? clamp(point.clientX - rect.left, 0, rect.width) + 'px' : '50%';
+        const y = point && track ? clamp(point.clientY - rect.top, 0, rect.height) + 'px' : '50%';
+        face.style.setProperty('--glass-contact-x', x);
+        face.style.setProperty('--glass-contact-y', y);
+    }
+
+    function move(point) {
+        if (held?.id !== point.pointerId) return;
+        const { rect, feel, x, y, base } = held;
+        illuminate(point, rect, feel.track);
+        if (quiet.matches || !feel.elasticity) return;
+        const dx = point.clientX - x, dy = point.clientY - y;
+        const distance = Math.hypot(dx, dy);
+        const nx = dx / (distance || 1), ny = dy / (distance || 1);
+        // Travel saturates, even outside the hit area. Reciprocal scaling
+        // preserves area and passes smoothly through a diagonal pull.
+        const pull = distance * feel.elasticity;
+        const amount = pull / (pull + Math.min(rect.width, rect.height));
+        const stretch = 1 + amount * Math.min(.22, feel.extension / Math.min(rect.width, rect.height))
+            * Math.abs(Math.abs(nx) - Math.abs(ny));
+        const scale = Math.abs(nx) > Math.abs(ny) ? stretch : 1 / stretch;
+        const shift = amount * feel.travel;
+        target([base * scale, base / scale, nx * shift, ny * shift], feel.press);
+    }
+
+    function begin(id, point) {
+        if (releaseTimer) release();
+        if (held || disabled()) return;
         const rect = button.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
-        held = input;
-        touch = isTouch;
-        face.style.setProperty('--glass-contact-x', point ? (point.clientX - rect.left) + 'px' : '50%');
-        face.style.setProperty('--glass-contact-y', point ? (point.clientY - rect.top) + 'px' : '50%');
+        const feel = response(button, point?.pointerType);
+        const base = 1 + Math.min(.20, feel.grow / Math.max(rect.width, rect.height));
+        held = { id, rect, feel, base, start: performance.now(), x: point?.clientX, y: point?.clientY };
+        illuminate(point, rect, feel.track);
         face.toggleAttribute('data-pressed', true);
-        if (!reducedMotion.matches) {
-            spring.tune(touch ? 515 : 418, touch ? 27 : 29);
-            spring.set(1 + (touch ? 15 : 6) / rect.width);
-        }
+        if (!quiet.matches) target([base, base, 0, 0], feel.press);
+        // Leave native click targeting, pointer capture and page scrolling alone.
+        if (point) window.addEventListener('pointermove', move, { ...options, passive: true });
+    }
+
+    // A tap can finish before the first frame. Hold only the paint, never
+    // the click or focus change. Cancellation bypasses this short tail.
+    function finish() {
+        window.removeEventListener('pointermove', move);
+        const delay = (typeof held.id === 'string' ? 120 : 80) - (performance.now() - held.start);
+        if (delay > 0 && !quiet.matches) releaseTimer = setTimeout(release, delay);
+        else release();
     }
 
     function release() {
-        if (held === null) return;
+        clearTimeout(releaseTimer);
+        releaseTimer = 0;
+        if (!held) return;
+        const { feel } = held;
         held = null;
+        window.removeEventListener('pointermove', move);
         face.removeAttribute('data-pressed');
-        spring.tune(touch ? 250 : 230, touch ? 12 : 24);
-        spring.set(1, reducedMotion.matches);
+        target(rest, feel.release, quiet.matches);
     }
 
+    button.addEventListener('pointermove', event => {
+        if (!held && !event.buttons && event.pointerType === 'mouse' && !disabled()) {
+            const track = getComputedStyle(button).getPropertyValue('--press-track').trim() !== '0';
+            illuminate(event, button.getBoundingClientRect(), track);
+        }
+    }, options);
     button.addEventListener('pointerdown', event => {
-        if (event.isPrimary && event.button === 0) begin(event.pointerId, event.pointerType === 'touch', event);
+        if (event.isPrimary && event.button === 0) begin(event.pointerId, event);
     }, options);
     for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
         window.addEventListener(name, event => {
-            if (held === event.pointerId) release();
+            if (held?.id !== event.pointerId) return;
+            if (name === 'pointerup') finish();
+            else if (!releaseTimer) release();
         }, { ...options, capture: true });
     }
     button.addEventListener('keydown', event => {
         if (event.key === 'Escape') release();
-        if (!event.repeat && (event.key === ' ' || event.key === 'Enter')) begin(event.key, false);
+        if (!event.repeat && (event.key === ' ' || event.key === 'Enter')) begin(event.key);
     }, options);
     window.addEventListener('keyup', event => {
-        if (held === event.key) release();
+        if (held?.id === event.key) finish();
     }, { ...options, capture: true });
     button.addEventListener('blur', release, options);
     window.addEventListener('blur', release, options);
     document.addEventListener('visibilitychange', () => { if (document.hidden) release(); }, options);
-    reducedMotion.addEventListener('change', () => {
-        if (reducedMotion.matches) spring.set(1, true);
+    quiet.addEventListener('change', () => {
+        if (quiet.matches) target(rest, [418, 29], true);
     }, options);
-    const disabled = new MutationObserver(() => {
-        if (button.matches(':disabled,[aria-disabled="true"]')) release();
-    });
-    disabled.observe(button, { attributes: true, attributeFilter: ['disabled', 'aria-disabled'] });
+    const observer = new MutationObserver(() => { if (disabled()) release(); });
+    observer.observe(button, { attributes: true, attributeFilter: ['disabled', 'aria-disabled'] });
 
     return () => {
+        clearTimeout(releaseTimer);
         events.abort();
-        disabled.disconnect();
-        spring.stop();
+        observer.disconnect();
+        springs.forEach(s => s.stop());
         face.removeAttribute('data-pressed');
-        for (const name of ['--glass-press-scale', '--glass-contact-x', '--glass-contact-y']) {
+        for (const name of ['--press-transform', '--glass-contact-x', '--glass-contact-y']) {
             face.style.removeProperty(name);
         }
     };

@@ -1,0 +1,130 @@
+@page "/experiments/glass/interactions"
+@using NeoUI.Demo.Shared.Common.Glass
+@layout GlassLayout
+
+<PageTitle>Interactions · NeoUI Glass Lab</PageTitle>
+<link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/glass.css" />
+<link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/playground.css" />
+<link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/interactions.css" />
+
+<div class="glass-demo interaction-lab" data-palette="@(Dark ? "dark" : "light")" data-preset="@Preset">
+    <header class="lab-top">
+        <a href="/experiments/glass/materials" class="lab-brand"><LucideIcon Name="layers" Size="22" /> NeoUI <span>/ Interactions</span></a>
+        <LabMaterialSwitcher Class="lab-presets" />
+        <a class="lab-notes" href="/experiments/glass/materials"><LucideIcon Name="arrow-left" Size="16" /> Materials</a>
+        <button class="lab-palette" aria-label="Dark mode" aria-pressed="@(Dark ? "true":"false")" @onclick="() => Dark = !Dark">
+            <LucideIcon Name="@(Dark ? "sun" : "moon")" Size="17" /> @(Dark ? "Light" : "Dark")
+        </button>
+    </header>
+    <main>
+        <div class="press-preview">
+            <section class="lab-material-art press-scene" aria-label="Coastal itinerary" data-free-drag="@(FreeDrag && Liquid ? "true" : "false")" style="@Variables">
+                <img data-glass-backdrop="local" src="_content/NeoUI.Demo.Shared/glass/landscape.svg" alt="" />
+                <div class="press-title" aria-live="polite" aria-atomic="true">
+                    <span>FIELD NOTES &nbsp; / &nbsp; 0@(Stop + 1) OF 03</span>
+                    <h1>@Stops[Stop]</h1>
+                </div>
+                <div class="lab-material-actions" role="group" aria-label="Trip controls">
+                    <LabMaterialButton Renderer="auto" AriaLabel="Previous stop" OnClick="() => Step(-1)"><LucideIcon Name="arrow-left" Size="23" /></LabMaterialButton>
+                    <LabMaterialButton Renderer="auto" OnClick="ToggleSaved">
+                        <LucideIcon Name="@(Saved[Stop] ? "check" : "bookmark")" Size="20" />
+                        @(Saved[Stop] ? "Saved" : "Save stop")
+                    </LabMaterialButton>
+                    <LabMaterialButton Renderer="auto" AriaLabel="Next stop" OnClick="() => Step(1)"><LucideIcon Name="arrow-right" Size="23" /></LabMaterialButton>
+                </div>
+                <p class="press-hint">@(Liquid ? "Hold and drag a button. Release to feel it spring back." : "Select Liquid to try elastic press and drag.")</p>
+            </section>
+            <div class="press-tools">
+                <label><input type="checkbox" @bind="FreeDrag" disabled="@(!Liquid)" /> Free drag</label>
+                <label><input type="checkbox" @bind="Slow" disabled="@(!Liquid)" /> Slow motion · ¼×</label>
+                <output aria-live="polite">@Saved.Count(s => s) of 3 saved</output>
+            </div>
+            <p class="press-reduced">Reduced motion is on. Contact light stays visible while the glass stays still.</p>
+        </div>
+        <aside class="lab-adjust" aria-label="Interaction settings">
+            <div class="lab-row">
+                <h2>Button feel</h2>
+                <button aria-label="Reset interactions" title="Reset interactions" @onclick="Reset"><LucideIcon Name="rotate-ccw" Size="17" /></button>
+            </div>
+            @if (!Liquid) { <p>Choose Liquid to edit the motion settings.</p> }
+            <fieldset disabled="@(!Liquid)">
+                <div class="press-group">
+                    <h3>Preview</h3>
+                    <div class="lab-presets" role="group" aria-label="Preview and edit input profile">
+                        @foreach (var profile in new[] { "Touch", "Mouse" })
+                        {
+                            <button aria-pressed="@(Profile == profile ? "true" : "false")" @onclick="() => Profile = profile">@profile</button>
+                        }
+                    </div>
+                </div>
+                <h3>Press</h3>
+                @Range("Growth", Feel.Growth, 0, 24, "px", v => Feel.Growth = v)
+                @Range("Stiffness", Feel.Press, 100, 900, "", v => Feel.Press = v)
+                @Range("Damping", Feel.Damping, 10, 60, "", v => Feel.Damping = v)
+                <h3>Release</h3>
+                @Range("Return force", Feel.Return, 100, 650, "", v => Feel.Return = v)
+                @Range("Damping", Feel.ReturnDamping, 8, 54, "", v => Feel.ReturnDamping = v, "Release damping")
+                <div class="press-group">
+                    <h3>Stretch</h3>
+                    <label>Enabled <input aria-label="Stretch enabled" type="checkbox" @bind="Stretch" /></label>
+                </div>
+                <fieldset disabled="@(!Stretch)">
+                    @Range("Elasticity", Elasticity, 0, 200, "%", v => Elasticity = v)
+                    @Range("Max stretch", Extension, 0, 14, "px", v => Extension = v)
+                    @Range("Travel", Travel, 0, 16, "px", v => Travel = v)
+                </fieldset>
+                <div class="press-group">
+                    <h3>Contact light</h3>
+                    <label>Track pointer <input type="checkbox" @bind="Track" /></label>
+                </div>
+                @Range("Intensity", Intensity, 0, 100, "%", v => Intensity = v)
+                @Range("Radius", Radius, 12, 110, "px", v => Radius = v)
+            </fieldset>
+        </aside>
+    </main>
+</div>
+
+@code {
+    [CascadingParameter] public LabPreset Preset { get; set; }
+    private bool Liquid => Preset == LabPreset.Liquid;
+    private readonly string[] Stops = ["Cove Beach", "Harbor Point", "Pine Island"];
+    private readonly bool[] Saved = new bool[3];
+    private int Stop;
+    private void Step(int by) => Stop = (Stop + by + Stops.Length) % Stops.Length;
+    private void ToggleSaved() => Saved[Stop] = !Saved[Stop];
+
+    private sealed class Response(bool touch)
+    {
+        public int Growth = touch ? 15 : 6;
+        public int Press = touch ? 515 : 418;
+        public int Damping = touch ? 27 : 29;
+        public int Return = touch ? 250 : 230;
+        public int ReturnDamping = touch ? 12 : 24;
+        public string Css(string name) => $"--press-{name}-grow:{Growth};--press-{name}-k:{Press};--press-{name}-d:{Damping};--press-{name}-return:{Return};--press-{name}-settle:{ReturnDamping};";
+    }
+    private Response Touch = new(true), Mouse = new(false);
+    private string Profile = "Touch";
+    private Response Feel => Profile == "Touch" ? Touch : Mouse;
+    private bool Slow, Dark, Stretch = true, Track = true;
+    private bool FreeDrag;
+    private int Elasticity = 100, Extension = 6, Travel = 8, Intensity = 72, Radius = 64;
+    private string Variables => Touch.Css("touch") + Mouse.Css("mouse")
+        + $"--press-profile:{Profile};--press-slow:{(Slow ? 4 : 1)};--press-track:{(Track ? 1 : 0)};"
+        + $"--press-stretch:{(Stretch ? 1 : 0)};--press-elasticity:{Elasticity};--press-extension:{Extension};--press-travel:{Travel};"
+        + $"--press-intensity:{Intensity}%;--press-radius:{Radius}px;";
+    private void Reset()
+    {
+        Touch = new(true); Mouse = new(false);
+        Slow = FreeDrag = false;
+        Profile = "Touch";
+        Stretch = Track = true;
+        (Elasticity, Extension, Travel, Intensity, Radius) = (100, 6, 8, 72, 64);
+    }
+    private RenderFragment Range(string label, int value, int min, int max, string unit, Action<int> change, string? accessible = null) =>
+        @<label class="lab-range">
+            <span>@label</span>
+            <input type="range" aria-label="@(accessible ?? label)" value="@value" min="@min" max="@max"
+                   @oninput="e => change(Convert.ToInt32(e.Value))" />
+            <output>@value@unit</output>
+        </label>;
+}

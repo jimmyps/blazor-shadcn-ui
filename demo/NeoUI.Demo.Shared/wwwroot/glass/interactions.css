@@ -1,0 +1,72 @@
+.interaction-lab { padding:0 4.5% 42px; --accent:#206556; }
+.interaction-lab[data-palette=dark] { color-scheme:dark; --accent:#ade2c4; }
+.interaction-lab main { display:grid;grid-template-columns:minmax(0,1fr) 332px;gap:24px;align-items:start; }
+.press-preview { position:sticky;top:14px;min-width:0; }
+.press-scene { height:clamp(440px,69vh,780px);border-radius:28px;align-content:center;gap:32px; }
+.press-title { text-align:center;color:#102e32; }
+.press-title span { font-size:11px;letter-spacing:.2em;font-weight:700; }
+.press-title h1 { font:normal clamp(44px,5.25vw,90px)/1.12 Georgia,serif;letter-spacing:-.06em;margin:12px 0; }
+.press-scene .lab-material-actions { flex-wrap:nowrap;gap:22px;padding:14px; }
+.press-scene .lab-material-button {
+    height:60px;min-width:60px;padding:0;width:60px;flex:none;touch-action:manipulation;
+    font-size:17px;font-weight:630;color:var(--ink);background:var(--paper);
+    box-shadow:0 8px 22px #102e3226;
+}
+.press-scene .lab-material-button:nth-child(2) { width:174px; }
+.press-scene[data-free-drag=true] .lab-material-button[data-material=Glass] { touch-action:pinch-zoom; }
+.press-scene .neo-glass-optics [data-rim] { display:none; }
+.press-scene .lab-material-label { display:inline-flex;align-items:center;gap:10px; }
+.press-scene .lab-material-label svg { width:22px;height:22px; }
+.press-scene .lab-material-button:is([data-material=Glass],[data-material=Frost]) { background:transparent; }
+.press-scene .lab-glass-face { --glass-tint:58%;--glass-rim:72%; }
+.press-scene .lab-material-button:focus-visible { outline:3px solid var(--paper);outline-offset:4px;border-radius:999px;box-shadow:0 0 0 5px var(--ink); }
+[data-preset=Sculpted] .press-scene .lab-material-button { background-image:var(--neo-wash);box-shadow:var(--neo-edge-shadow),var(--neo-cast-shadow); }
+[data-palette=dark] .press-scene img { filter:brightness(.52) saturate(1.3); }
+[data-palette=dark] .press-title { color:#fff; }
+[data-palette=dark] .press-scene .lab-material-button[data-material=Frost] { color:#142825; }
+.press-hint { position:absolute;bottom:0;width:100%;text-align:center;padding:42px 24px 26px;color:#fff;font-size:14px;line-height:1.5;background:linear-gradient(transparent,#092c32a8); }
+.press-tools,.press-tools label,.press-group { display:flex;align-items:center; }
+.press-tools { flex-wrap:wrap;gap:12px 24px;padding:19px 4px;font-size:14px; }
+.press-tools label { gap:8px; }
+.press-tools input { width:17px;height:17px;accent-color:var(--accent); }
+.press-tools output { margin-left:auto;color:var(--muted); }
+.press-reduced { display:none; }
+.interaction-lab .lab-adjust { padding:22px 24px; }
+.interaction-lab fieldset { min-width:0; }
+.interaction-lab fieldset:disabled { opacity:.6; }
+.interaction-lab .lab-row { margin-bottom:0; }
+.interaction-lab h3 { font-size:16px;font-weight:650;letter-spacing:-.025em; }
+.interaction-lab fieldset>h3,.press-group { padding-top:15px;margin-top:15px;border-top:1px solid var(--line); }
+.press-group { justify-content:space-between;gap:6px; }
+.press-group label { margin:0;font-size:13px; }
+.press-group .lab-presets { width:auto;padding:3px; }
+.press-group .lab-presets button { font-size:12px;padding:6px 12px; }
+.interaction-lab .lab-adjust label.lab-range { grid-template-columns:85px 1fr 45px;margin:7px 0; }
+.interaction-lab label.lab-range output { color:var(--muted); }
+.interaction-lab :is(input,button,a):focus-visible { outline:3px solid var(--accent);outline-offset:4px; }
+@media(max-width:960px) {
+    .interaction-lab .lab-top { flex-wrap:wrap; }
+    .interaction-lab main { gap:14px;grid-template-columns:minmax(0,1fr) 308px; }
+    .press-scene .lab-material-actions { gap:14px; }
+    .press-scene .lab-material-button { width:48px;min-width:48px;height:48px; }
+    .press-scene .lab-material-button:nth-child(2) { width:142px; }
+}
+@media(max-width:790px) {
+    .interaction-lab main { display:block; }
+    .press-preview { z-index:2;top:0;background:var(--paper);padding-top:6px; }
+    .press-scene { height:clamp(220px,33svh,340px);min-height:0;gap:12px;border-radius:20px; }
+    .press-title h1 { font-size:clamp(32px,8vw,54px);margin:4px 0; }
+    .press-hint { display:none; }
+    .press-tools { padding:12px 0;font-size:13px;gap:10px;justify-content:space-between; }
+    .press-tools output { margin-left:0; }
+    .interaction-lab .lab-top { padding:14px 0;gap:10px; }
+    .interaction-lab .lab-brand span { display:none; }
+    .interaction-lab .lab-adjust { padding:16px 22px; }
+    .interaction-lab input { scroll-margin-top:calc(33svh + 80px); }
+}
+@media(max-height:570px) { .press-preview { position:static; } }
+@media(prefers-reduced-motion:reduce) { .press-reduced { display:block;font-size:14px;padding-bottom:12px; } }
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+    .press-scene .lab-material-button:is([data-material=Glass],[data-material=Frost]) { color:CanvasText;background:Canvas; }
+}
+@media(max-width:370px) { .press-tools output { display:none; } }

@@ -7,6 +7,7 @@
 </span>
 
 @code {
+    [Parameter] public string? Renderer { get; set; }
     private ElementReference _face;
     private IJSObjectReference? _module;
     private int? _handle;
@@ -22,7 +23,11 @@
         {
             _module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/glass/glass.js");
             if (!_disposed)
-                _handle = await _module.InvokeAsync<int>("mount", _face, new { enhanced = true, surfaceOnly = true, interactive = true });
+                _handle = await _module.InvokeAsync<int>("mount", _face, new
+                {
+                    enhanced = true, surfaceOnly = true, interactive = true,
+                    renderer = Renderer, rimWidth = 12, quality = Renderer is null ? "advanced" : "standard"
+                });
         }
         catch (JSException) { /* The CSS face stays visible. */ }
         catch (TaskCanceledException) { }
