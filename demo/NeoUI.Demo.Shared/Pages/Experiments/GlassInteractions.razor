@@ -17,10 +17,15 @@
         </button>
     </header>
     <nav class="motion-studies" aria-label="Interaction studies">
-        <a href="/experiments/glass/interactions/" aria-current="@(Selection ? null : "page")">Buttons</a>
+        <a href="/experiments/glass/interactions/" aria-current="@(Selection || Controls ? null : "page")">Buttons</a>
         <a href="/experiments/glass/interactions/?demo=selection" aria-current="@(Selection ? "page" : null)">Selection</a>
+        <a href="/experiments/glass/interactions/?demo=controls" aria-current="@(Controls ? "page" : null)">Controls</a>
     </nav>
-    @if (Selection)
+    @if (Controls)
+    {
+        <ControlsPlayground />
+    }
+    else if (Selection)
     {
         <SelectionPlayground StopId="@StopId" />
     }
@@ -99,6 +104,7 @@
     [CascadingParameter] public LabPreset Preset { get; set; }
     [SupplyParameterFromQuery(Name = "demo")] private string? Study { get; set; }
     [SupplyParameterFromQuery(Name = "stop")] private string? StopId { get; set; }
+    private bool Controls => Study == "controls";
     private bool Selection => Study == "selection";
     private bool Liquid => Preset == LabPreset.Liquid;
     private readonly string[] Stops = ["Cove Beach", "Harbor Point", "Pine Island"];

@@ -114,6 +114,22 @@ Interaction references include [Apple’s interactive Liquid Glass](https://deve
 
 The button demo starts at Classic on a fresh load. The existing Glass Lab optics comparison has its own controls. The API on `ThemeService`, the packaged switcher, local scope and persistence described above are proposals for the library integration. [Roadmap](glass-roadmap.md)
 
+### Switch, slider and toggle
+
+Open [Interactions → Controls](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/glass/interactions/?demo=controls). The field camera is an illustration. It needs no camera permission and stores no photos. Change presets or switch between light and dark while holding the same grid, exposure and favorite values.
+
+| Control | Try it | Initial Liquid settings |
+| --- | --- | --- |
+| Grid switch | Tap or press Space. Drag across the midpoint to change the framing grid, or slide back before releasing. | 11 px stretch, 100% snap speed, 85% damping |
+| Exposure slider | Drag slowly and then quickly. The lens widens with speed and shows the value. Arrow keys, Home and End use the native range. | 14 px lift, 12 px maximum stretch, 120% value zoom, value visible |
+| Favorite toggle | Hold the heart and pull in any direction. Its outline or solid fill reflects the saved state while the icon and glass stretch together. | 8 px growth, 7 px travel, 18 release damping |
+
+**Slow motion** plays the spring movements at quarter speed. Direct manipulation still follows the pointer. **Disable controls** lets you inspect disabled states. **Reset control settings** restores the motion settings without changing the shot. The settings are local to this study and are provisional.
+
+`ControlsPlayground.razor` binds the three NeoUI components in browser interaction mode. `controls.js` shares the spring scheduler and the packed selection displacement map. It filters the painted rail beneath each thumb, including the slider tick marks. The numeric readout scales independently about the thumb center. A switch drag previews travel locally and commits only a changed selection through the real button. The slider retains NeoUI’s standard input notifications for changed values. Animation frames make no .NET calls. The heart uses the same `LabGlassFace` and press controller as Buttons.
+
+Reduced motion, reduced transparency, forced colors and increased contrast suppress the moving lenses. Switching away from Liquid releases the rail filters. Leaving Controls stops the springs, disconnects observers, removes input listeners and releases the toggle renderer.
+
 ### Selection interactions
 
 Open [Interactions → Selection](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/glass/interactions/?demo=selection) and select Liquid. Drag Beach to Island slowly, flick back, then hold at either end. Try the same gesture on List / Map. The pill changes the stop in the URL. The required NeoUI ToggleGroup changes the bound itinerary view. Both keep their native focus and keyboard behavior. Use Tab and Enter on the links and the arrow keys in the switcher.

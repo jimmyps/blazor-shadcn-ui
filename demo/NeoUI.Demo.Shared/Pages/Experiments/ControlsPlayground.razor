@@ -1,0 +1,140 @@
+@implements IAsyncDisposable
+@using NeoUI.Demo.Shared.Common.Glass
+@inject IJSRuntime JS
+
+<main class="controls-study" @ref="Root" style="@Settings" data-liquid="@(Liquid ? "true" : "false")">
+    <div class="press-preview">
+        <section class="camera" aria-label="Field camera">
+            <img class="camera-art" data-glass-backdrop="local" src="_content/NeoUI.Demo.Shared/glass/landscape.svg" alt="Coastal print with an orange sun and a blue arch" />
+            <div class="camera-grid" aria-hidden="true"></div>
+            <div class="camera-top">
+                <span><LucideIcon Name="camera" Size="17" />Field camera</span>
+                <Toggle Class="camera-heart lit-surface" InteractionMode="InteractionMode.Browser" @bind-Pressed="Favorite" Disabled="@Disabled" aria-label="Favorite">
+                    @if (Liquid) { <LabGlassFace Renderer="auto" /> }
+                    <span class="lab-material-label"><LucideIcon Name="heart" Size="25" /></span>
+                </Toggle>
+            </div>
+            <div class="camera-caption">
+                <span>COASTAL TRAIL &nbsp; / &nbsp; 01</span>
+                <h1>Cove Beach</h1>
+            </div>
+            <div class="camera-dock lit-surface">
+                <div class="camera-grid-control">
+                    <label for="camera-grid-switch"><LucideIcon Name="grid-3x3" Size="16" /> Grid</label>
+                    <div class="grid-switch">
+                        <span class="switch-track" aria-hidden="true"></span>
+                        <Switch Class="camera-switch" InteractionMode="InteractionMode.Browser" Id="camera-grid-switch" AriaLabel="Grid"
+                                @bind-Checked="Grid" Disabled="@Disabled" />
+                    </div>
+                </div>
+                <div class="camera-exposure">
+                    <div class="exposure-title" aria-hidden="true">
+                        <span><LucideIcon Name="sun" Size="17" /> Exposure</span>
+                        <span class="exposure-reading" aria-hidden="true">@Exposure%</span>
+                    </div>
+                    <div class="exposure-rail">
+                        <span class="exposure-track" aria-hidden="true"></span>
+                        <span class="exposure-thumb" aria-hidden="true"><span></span></span>
+                        <label class="exposure-input">
+                            <span class="camera-sr">Exposure</span>
+                            <Slider InteractionMode="InteractionMode.Browser" Min="0" Max="100" Step="1" @bind-Value="Exposure" Disabled="@Disabled" />
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <div class="press-tools">
+            <label><input type="checkbox" @bind="Slow" disabled="@(!Liquid)" /> Slow motion · ¼×</label>
+            <label><input type="checkbox" @bind="Disabled" /> Disable controls</label>
+            <output>@(Favorite ? "Favorite" : "Not saved")</output>
+        </div>
+        <p class="press-reduced">Reduced motion is on. Each control updates without stretch or spring motion.</p>
+    </div>
+    <aside class="lab-adjust" aria-label="Control settings">
+        <div class="lab-row">
+            <h2>Control feel</h2>
+            <button aria-label="Reset control settings" title="Reset control settings" @onclick="Reset"><LucideIcon Name="rotate-ccw" Size="17" /></button>
+        </div>
+        <p>@(Liquid ? "Drag the grid switch, slide to adjust exposure or hold the heart and pull." : "Choose Liquid to tune the controls. Your camera settings stay in place.")</p>
+        <fieldset disabled="@(!Liquid)">
+            <h3>Switch</h3>
+            @Range("Stretch", SwitchStretch, 0, 18, "px", v => SwitchStretch = v, "Switch stretch")
+            @Range("Snap speed", Snap, 50, 180, "%", v => Snap = v)
+            @Range("Damping", Damping, 50, 140, "%", v => Damping = v, "Switch damping")
+            <div class="press-group">
+                <h3>Slider</h3>
+                <label>Show value <input type="checkbox" @bind="ShowValue" /></label>
+            </div>
+            @Range("Lens lift", Lift, 0, 22, "px", v => Lift = v)
+            @Range("Stretch", SliderStretch, 0, 20, "px", v => SliderStretch = v, "Slider stretch")
+            @Range("Value zoom", Zoom, 100, 150, "%", v => Zoom = v)
+            <h3>Toggle</h3>
+            @Range("Growth", Growth, 0, 12, "px", v => Growth = v)
+            @Range("Travel", Travel, 0, 14, "px", v => Travel = v)
+            @Range("Damping", ReturnDamping, 10, 45, "", v => ReturnDamping = v, "Toggle damping")
+        </fieldset>
+    </aside>
+</main>
+
+@code {
+    [CascadingParameter] public LabPreset Preset { get; set; }
+    private bool Liquid => Preset == LabPreset.Liquid;
+    private bool Grid, Favorite, Disabled, Slow;
+    private double Exposure = 60;
+    private int SwitchStretch = 11, Snap = 100, Damping = 85;
+    private int Lift = 14, SliderStretch = 12, Zoom = 120;
+    private int Growth = 8, Travel = 7, ReturnDamping = 18;
+    private bool ShowValue = true;
+    private string Settings => $"--switch-stretch:{SwitchStretch};--switch-snap:{Snap};--switch-damping:{Damping};"
+        + $"--slider-lift:{Lift};--slider-stretch:{SliderStretch};--value-zoom:{Zoom};--show-value:{(ShowValue ? 1 : 0)};"
+        + $"--press-touch-grow:{Growth};--press-mouse-grow:{Growth};--press-travel:{Travel};"
+        + $"--press-touch-settle:{ReturnDamping};--press-mouse-settle:{ReturnDamping};--press-slow:{(Slow ? 4 : 1)};";
+    private void Reset()
+    {
+        (SwitchStretch, Snap, Damping) = (11, 100, 85);
+        (Lift, SliderStretch, Zoom) = (14, 12, 120);
+        (Growth, Travel, ReturnDamping) = (8, 7, 18);
+        ShowValue = true;
+        Slow = false;
+    }
+    private RenderFragment Range(string name, int value, int min, int max, string unit, Action<int> change, string? accessible = null) =>
+        @<label class="lab-range">
+            <span>@name</span>
+            <input type="range" aria-label="@(accessible ?? name)" min="@min" max="@max" value="@value" @oninput="e => change(Convert.ToInt32(e.Value))" />
+            <output>@value@unit</output>
+        </label>;
+
+    private ElementReference Root;
+    private IJSObjectReference? Module, Controller;
+    private Task Pending = Task.CompletedTask;
+    private bool Disposed;
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => firstRender ? Pending = MountAsync() : Task.CompletedTask;
+    private async Task MountAsync()
+    {
+        try
+        {
+            Module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/glass/controls.js");
+            if (!Disposed) Controller = await Module.InvokeAsync<IJSObjectReference>("mount", Root);
+        }
+        catch (JSException) { /* Keep the native range and NeoUI buttons usable. */ }
+        catch (TaskCanceledException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Disposed = true;
+        await Pending;
+        try
+        {
+            if (Controller is not null)
+            {
+                await Controller.InvokeVoidAsync("destroy");
+                await Controller.DisposeAsync();
+            }
+            if (Module is not null) await Module.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+        catch (TaskCanceledException) { }
+    }
+}

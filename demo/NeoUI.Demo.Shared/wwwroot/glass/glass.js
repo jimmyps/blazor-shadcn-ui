@@ -137,7 +137,7 @@ function maps(w, h, depth, exponent, radius = h / 2, contrast = 0) {
 }
 // Fit the moving selection once. Its interior magnifies the label and the
 // curved shoulders pull the image inward. The mask fades to neutral off-face.
-function selectionMap(pose,settings,box) {
+export function selectionMap(pose,settings,box) {
     const w=Math.max(1,Math.round(pose.width)), h=pose.height;
     const depth=Math.max(.42,settings.depth);
     const zoom=pose.zoom, bend=settings.bend*.65;

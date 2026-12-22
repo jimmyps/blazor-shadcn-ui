@@ -34,7 +34,7 @@ export function createContentRefraction(glass,content,{makeLens=createLens}={}) 
 let nextSelection=0;
 // Refract the painted WebGL bar with one map throughout the drag. Keep
 // the lettering out of this filter's coordinate space.
-function selectionFilter() {
+export function selectionFilter() {
     function svg(name,attributes) {
         const node=document.createElementNS('http://www.w3.org/2000/svg',name);
         for(const [k,v] of Object.entries(attributes))node.setAttribute(k,v);
