@@ -1,0 +1,246 @@
+@page "/experiments/neoui"
+@layout StudioLayout
+@implements IDisposable
+@inject IJSRuntime JS
+
+<PageTitle>Button &amp; Toggle · NeoUI Component Lab</PageTitle>
+<link rel="stylesheet" href="_content/NeoUI.Demo.Shared/studio/studio.css" />
+
+<div class="neo-studio @(Dark ? "dark" : "")" data-palette="@(Dark ? "dark" : "light")">
+    <header class="studio-bar">
+        <div class="studio-width">
+            <a class="studio-logo" href="/" aria-label="NeoUI gallery">
+                <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+                    <path d="M2 27V11L10 5V21Z" fill="#139978" />
+                    <path d="M12 26V6L20 12V26Z" fill="currentColor" />
+                    <path d="M22 21V5L30 11V27Z" fill="#56cbaa" />
+                </svg>NeoUI
+            </a>
+            <span class="studio-name">Component lab</span>
+            <a class="studio-raw" href="/experiments/glass">Raw experiments <LucideIcon Name="arrow-up-right" Size="16" /></a>
+            <div role="group" aria-label="Color mode" class="studio-modes">
+                @foreach (var night in new[] { false, true })
+                {
+                    <button aria-label="@(night ? "Dark" : "Light")" aria-pressed="@Flag(night == Dark)" @onclick="() => Dark = night">
+                        <LucideIcon Name="@(night ? "moon" : "sun")" Size="16" /><span>@(night ? "Dark" : "Light")</span>
+                    </button>
+                }
+            </div>
+        </div>
+    </header>
+    <main class="studio-width studio-main">
+        <div class="studio-preview">
+            <div class="studio-heading">
+                <h1>Button &amp; Toggle</h1>
+                <span class="studio-engine" aria-label="Active renderer">
+                    @if (Preset == MaterialPreset.Liquid)
+                    {
+                        <span class="studio-default">CSS frost</span><span class="studio-svg">SVG backdrop</span>
+                        <span class="studio-webgl">WebGL 2</span><span class="studio-art">SVG artwork</span>
+                    }
+                    else { <span>@(Preset == MaterialPreset.Frosted ? "CSS frost" : "CSS")</span> }
+                    <span class="studio-solid">Solid</span>
+                </span>
+            </div>
+            <AppProvider Material="@Preset">
+                <section class="studio-scene" aria-label="Slideshow preview" style="@Settings.Variables(Dark)" data-material="@Preset">
+                    <img data-glass-backdrop="local" src="@Current.Image" alt="@Current.Description" />
+                    <div class="studio-counter" aria-hidden="true">0@(Index + 1) <i></i> 03</div>
+                    <Toggle Class="studio-control studio-favorite" @bind-Pressed="Current.Saved" aria-label="Favorite" title="Favorite">
+                        <LucideIcon Name="heart" Size="23" />
+                    </Toggle>
+                    <div class="studio-caption" aria-live="@(Playing ? "off" : "polite")">
+                        <span>@Current.Collection</span>
+                        <h2>@Current.Title</h2>
+                    </div>
+                    <div class="studio-controls">
+                        <Button Class="studio-control" Variant="ButtonVariant.Secondary" AriaLabel="Previous scene" OnClick="() => Move(-1)">
+                            <LucideIcon Name="arrow-left" Size="24" />
+                        </Button>
+                        <Button Class="studio-control studio-play" Variant="ButtonVariant.Secondary" OnClick="Play">
+                            <LucideIcon Name="@(Playing ? "pause" : "play")" Size="18" /> @(Playing ? "Pause" : "Play")
+                        </Button>
+                        <Button Class="studio-control" Variant="ButtonVariant.Secondary" AriaLabel="Next scene" OnClick="() => Move(1)">
+                            <LucideIcon Name="arrow-right" Size="24" />
+                        </Button>
+                    </div>
+                </section>
+            </AppProvider>
+            <div class="studio-film" role="group" aria-label="Backdrop">
+                @foreach (var scene in Scenes)
+                {
+                    <button aria-label="@scene.Title" aria-pressed="@Flag(Current == scene)" @onclick="() => Select(scene)">
+                        <img src="@scene.Image" alt="" />
+                        @if (scene.Saved) { <LucideIcon Name="heart" Size="13" /> }
+                    </button>
+                }
+                @if (Preset == MaterialPreset.Liquid)
+                {
+                    <span><LucideIcon Name="pointer" Size="16" /> Press and drag a control</span>
+                }
+            </div>
+        </div>
+        <aside class="studio-panel" aria-label="Material settings">
+            <div class="studio-line">
+                <h2>Material</h2>
+                <button class="studio-action" title="Reset this material in the current mode" @onclick="() => Settings.Reset(Dark)">
+                    <LucideIcon Name="rotate-ccw" Size="15" /> Reset
+                </button>
+            </div>
+            <div role="group" aria-label="Material" class="studio-swatches">
+                @foreach (var material in Presets)
+                {
+                    <button aria-pressed="@Flag(material == Preset)" @onclick="() => Preset = material">
+                        <span class="studio-sample @material" aria-hidden="true"><i></i></span>@material
+                    </button>
+                }
+            </div>
+            @if (Preset == MaterialPreset.Classic)
+            {
+                <p class="studio-tip">Classic uses the standard NeoUI styles. Choose Sculpted, Frosted or Liquid to adjust the material.</p>
+            }
+            else
+            {
+                @if (Dark)
+                {
+                    <div class="studio-inherit">
+                        <span>Dark overrides</span>
+                        <button class="studio-action" @onclick="Settings.UseLight" disabled="@(!HasOverrides)">Use light settings</button>
+                    </div>
+                }
+                @foreach (var group in Settings.Groups)
+                {
+                    <details @key="group" open="@(group == Settings.Groups[0])" class="studio-section">
+                        <summary><LucideIcon Name="@group.Icon" Size="18" /> @group.Name <LucideIcon Name="chevron-down" Size="16" /></summary>
+                        @foreach (var field in group.Fields)
+                        {
+                            var value = Settings.Read(field, Dark);
+                            var id = $"studio-{field.Key}";
+                            var blocked = Inactive(field);
+                            <div class="studio-field" @key="field" data-disabled="@Flag(blocked)">
+                                <div class="studio-line">
+                                    <label for="@id">@field.Label</label>
+                                    @if (Dark && Settings.Overrides(field))
+                                    {
+                                        <button class="studio-clear" aria-label="Use light value for @field.Label" title="Use light value" @onclick="() => Settings.Inherit(field)">
+                                            <LucideIcon Name="undo-2" Size="14" />
+                                        </button>
+                                    }
+                                    @if (field.Switch)
+                                    {
+                                        <input id="@id" type="checkbox" checked="@(value != 0)" disabled="@blocked"
+                                            @onchange="e => Settings.Set(field, Dark, (bool)e.Value! ? 1 : 0)" />
+                                    }
+                                    else if (field.Options is not null)
+                                    {
+                                        <select id="@id" value="@value" @onchange="e => SetValue(field, e)" disabled="@blocked">
+                                            @for (int i = 0; i < field.Options.Length; i++)
+                                            {
+                                                <option value="@i">@OptionLabel(field.Options[i])</option>
+                                            }
+                                        </select>
+                                    }
+                                    else
+                                    {
+                                        <output for="@id">@field.Display(value)</output>
+                                    }
+                                </div>
+                                @if (!field.Switch && field.Options is null)
+                                {
+                                    <input type="range" id="@id" min="@field.Min" max="@field.Max" value="@value" disabled="@blocked"
+                                        style="--progress:@((value-field.Min)*100/(field.Max-field.Min))%" @oninput="e => SetValue(field, e)" />
+                                }
+                            </div>
+                        }
+                    </details>
+                }
+                <details class="studio-section studio-code">
+                    <summary><LucideIcon Name="code" Size="18" /> Theme CSS <LucideIcon Name="chevron-down" Size="16" /></summary>
+                    <textarea readonly aria-label="Theme CSS" rows="9" @ref="Code" value="@ThemeCss"></textarea>
+                    <button class="studio-action" @onclick="Copy"><LucideIcon Name="copy" Size="15" /> Copy CSS</button>
+                    <span role="status">@(LastCopy == ThemeCss ? CopyMessage : null)</span>
+                </details>
+            }
+        </aside>
+    </main>
+</div>
+
+@code {
+    private sealed record Scene(string Title, string Collection, string Image, string Description)
+    {
+        public bool Saved { get; set; }
+    }
+
+    private readonly Scene[] Scenes = [
+        new("Stillwater", "Alpine series", "_content/NeoUI.Demo.Shared/studio/stillwater.svg", "Pine-covered mountain ridges reflected in a turquoise lake at sunset"),
+        new("Quiet coast", "Coastal series", "_content/NeoUI.Demo.Shared/glass/landscape.svg", "A coral sun, a cobalt arch and a lime ribbon"),
+        new("Afterglow", "Color studies", "_content/NeoUI.Demo.Shared/studio/afterglow.svg", "Bands of lavender and orange against a deep violet sky")
+    ];
+    private static readonly MaterialPreset[] Presets = Enum.GetValues<MaterialPreset>();
+    private readonly Dictionary<MaterialPreset, StudioSettings> Profiles = Presets.ToDictionary(m => m, m => new StudioSettings(m));
+    private MaterialPreset Preset = MaterialPreset.Liquid;
+    private StudioSettings Settings => Profiles[Preset];
+    private bool Dark;
+    private bool HasOverrides => Settings.Groups.SelectMany(g => g.Fields).Any(Settings.Overrides);
+    private static string Flag(bool value) => value ? "true" : "false";
+    private static string OptionLabel(string option) => option switch
+    {
+        "webgl" => "WebGL 2", "css" => "CSS only", _ => char.ToUpperInvariant(option[0]) + option[1..]
+    };
+    private void SetValue(StudioSetting field, ChangeEventArgs e) => Settings.Set(field, Dark, Convert.ToInt32(e.Value));
+    private bool Inactive(StudioSetting field)
+    {
+        int Get(string key) => Settings.Read(Settings.Groups.SelectMany(g => g.Fields).First(f => f.Key == key), Dark);
+        return field.Key switch
+        {
+            "light-direction" or "light-intensity" or "light-bevel" or "shadow-offset" or "shadow-depth" or "shadow-intensity" => Get("lighting") == 0,
+            "rim-light" or "rim" when Preset == MaterialPreset.Liquid => Get("crystal-rim") == 0,
+            "frost" or "bend" or "depth" or "zoom" or "quality" or "dispersion" or "squircle" when
+                Preset == MaterialPreset.Liquid && (Get("renderer") == 2 || Get("rim-width") == 0) => true,
+            "dispersion" => Get("quality") != 2,
+            "press-extension" or "press-elasticity" or "press-travel" => Get("press-stretch") == 0,
+            _ => false
+        };
+    }
+
+    private int Index;
+    private Scene Current => Scenes[Index];
+    private PeriodicTimer? Timer;
+    private bool Playing => Timer is not null;
+    private void Move(int step) => Index = (Index + step + Scenes.Length) % Scenes.Length;
+    private void Select(Scene scene) => Index = Array.IndexOf(Scenes, scene);
+    private async Task Play()
+    {
+        if (Timer is not null) { Stop(); return; }
+        using var timer = Timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        while (await timer.WaitForNextTickAsync() && Timer == timer)
+        {
+            Move(1);
+            StateHasChanged();
+        }
+    }
+    private void Stop() { Timer?.Dispose(); Timer = null; }
+    public void Dispose() => Stop();
+
+    private ElementReference Code;
+    private string? LastCopy;
+    private string? CopyMessage;
+    private string ThemeCss => Block(":root", Settings.Variables(false)) +
+        (HasOverrides ? "\n" + Block(":root.dark", Settings.Variables(true, true)) : "");
+    private static string Block(string selector, string declarations) =>
+        selector + " {\n  " + declarations.TrimEnd(';').Replace(";", ";\n  ").Replace(":", ": ") + ";\n}";
+    private async Task Copy()
+    {
+        LastCopy = ThemeCss;
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", LastCopy);
+            CopyMessage = "Copied";
+        }
+        catch (JSException)
+        {
+            await Code.FocusAsync();
+            CopyMessage = "Select the text above to copy.";
+        }
+    }
+}

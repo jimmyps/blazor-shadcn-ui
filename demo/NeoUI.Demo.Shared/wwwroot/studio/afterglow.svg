@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1400 1100" width="1400" height="1100">
+  <defs>
+    <linearGradient id="sky" x2=".3" y2="1">
+      <stop stop-color="#221051"/><stop offset=".44" stop-color="#8949ba"/><stop offset=".76" stop-color="#fc8262"/>
+    </linearGradient>
+    <linearGradient id="band" x2=".15" y2="1">
+      <stop stop-color="#ffcba0"/><stop offset=".3" stop-color="#fb6539"/><stop offset=".62" stop-color="#ce2f72"/><stop offset="1" stop-color="#591664"/>
+    </linearGradient>
+    <linearGradient id="violet" x2=".15" y2="1">
+      <stop stop-color="#ebbcff"/><stop offset=".25" stop-color="#a581fc"/><stop offset=".6" stop-color="#4d32ad"/><stop offset="1" stop-color="#190c42"/>
+    </linearGradient>
+    <radialGradient id="ball" cx=".25" cy=".13" r=".9">
+      <stop stop-color="#fff9d9"/><stop offset=".51" stop-color="#ffb79d"/><stop offset=".89" stop-color="#ea4d61"/><stop offset="1" stop-color="#b3317a"/>
+    </radialGradient>
+    <path id="arc" d="M-30 1260 Q430 105 1430 250"/>
+    <g id="fan">
+      <use xlink:href="#arc"/><use xlink:href="#arc" y="20"/><use xlink:href="#arc" y="40"/><use xlink:href="#arc" y="60"/>
+    </g>
+    <pattern id="texture" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r=".84" fill="#ffdeb8"/></pattern>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H1400V1100H0Z"/>
+  <circle cx="864" cy="403" r="262" fill="url(#ball)"/>
+  <path fill="url(#violet)" d="M0 64C354 592 960 803 1400 215V1100H0Z"/>
+  <path fill="url(#band)" d="M0 404C519 171 797 1018 1400 324V1100H0Z"/>
+  <path fill="url(#violet)" d="M0 681C620 429 863 1148 1400 442V1100H0Z"/>
+  <path fill="url(#band)" d="M0 1072C515 1072 1000 601 1400 644V1100H0Z"/>
+  <g fill="none" stroke="#ffe1b1" stroke-width="2" opacity=".72" transform="rotate(19 700 550)">
+    <use xlink:href="#fan"/><use xlink:href="#fan" y="80"/><use xlink:href="#fan" y="160"/>
+  </g>
+  <path fill="url(#texture)" opacity=".28" d="M0 0H1400V1100H0Z"/>
+</svg>

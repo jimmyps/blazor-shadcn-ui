@@ -1,0 +1,123 @@
+using System.Globalization;
+using NeoUI.Blazor;
+
+namespace NeoUI.Demo.Shared.Pages.Experiments.Studio;
+
+// Slider values use the editor's display units. The provider consumes ordinary CSS tokens.
+internal sealed record StudioSetting(string Key, string Label, int Initial, int Min = 0, int Max = 100,
+    string Unit = "%", int? Night = null, string[]? Options = null)
+{
+    public bool Switch => Max == 1 && Options is null;
+    public string Value(int n) => Options is not null ? Options[n] : Unit switch
+    {
+        "ratio" => (n / 100m).ToString(CultureInfo.InvariantCulture),
+        "°" => $"{n}deg",
+        _ => $"{n}{Unit}"
+    };
+    public string Display(int n) => Unit == "ratio" ? $"{n}%" : $"{n}{Unit}";
+}
+
+internal sealed record StudioGroup(string Name, string Icon, params StudioSetting[] Fields);
+
+internal sealed class StudioSettings
+{
+    private static readonly StudioGroup Lamp = new("Lighting", "sun",
+        new("light-direction", "Direction", 315, 0, 360, "°"),
+        new("light-intensity", "Light intensity", 70, Unit: "ratio"),
+        new("light-bevel", "Bevel size", 4, 0, 24, "px"),
+        new("shadow-offset", "Shadow offset", 4, 0, 24, "px"),
+        new("shadow-depth", "Shadow depth", 4, 0, 16, "px"),
+        new("shadow-intensity", "Shadow intensity", 100, 0, 200, "ratio"));
+
+    private static readonly StudioGroup Optics = new("Refraction", "scan",
+        new("renderer", "Renderer", 0, Options: ["auto","webgl","css"]),
+        new("fallback-frost", "CSS fallback frost", 14, 0, 30, "px"),
+        new("quality", "Quality", 0, Options: ["auto","standard","advanced"]),
+        new("bend", "Bend", 170, -100, 300),
+        new("depth", "Depth", 55, 5, 100),
+        new("zoom", "Zoom", 129, 100, 200),
+        new("dispersion", "Dispersion", 140, 0, 300),
+        new("saturation", "Saturation", 120, 50, 180),
+        new("squircle", "Squircle", 0));
+
+    private static readonly StudioGroup Press = new("Press & stretch", "pointer",
+        new("press-profile", "Input profile", 0, Options: ["auto","mouse","touch"]),
+        new("press-track", "Track pointer", 1, 0, 1, ""),
+        new("press-stretch", "Stretch", 1, 0, 1, ""),
+        new("press-mouse-grow", "Mouse growth", 6, 0, 24, ""),
+        new("press-touch-grow", "Touch growth", 15, 0, 24, ""),
+        new("press-elasticity", "Elasticity", 100, 0, 200, ""),
+        new("press-extension", "Extension", 6, 0, 14, ""),
+        new("press-travel", "Travel", 8, 0, 16, ""),
+        new("press-radius", "Highlight radius", 64, 12, 120, "px"),
+        new("press-intensity", "Highlight", 72),
+        new("press-hold", "Minimum hold", 80, 0, 350, "ms"));
+
+    private static StudioGroup Lighting(int light, int? dark = null) =>
+        new(Lamp.Name, Lamp.Icon, [new("lighting", "Lighting enabled", light, 0, 1, "", dark), .. Lamp.Fields]);
+
+    private readonly MaterialPreset _preset;
+    public StudioGroup[] Groups { get; }
+
+    public StudioSettings(MaterialPreset preset)
+    {
+        _preset = preset;
+        Groups = CreateGroups(preset);
+        Reset(true);
+    }
+
+    private static StudioGroup[] CreateGroups(MaterialPreset preset) => preset switch
+    {
+        MaterialPreset.Liquid => [
+            new("Surface", "layers",
+                new("tint", "Tint", 68, Night: 58),
+                new("accent-tint", "Selected tint", 88),
+                new("frost", "Frost", 0, 0, 12, "px"),
+                new("crystal-rim", "Crystal rim", 1, 0, 1, ""),
+                new("rim-width", "Rim width", 12, 0, 14, "px"),
+                new("rim", "Rim strength", 65, Night: 32),
+                new("rim-light", "Rim light", 100, 0, 200, "ratio"),
+                new("edge-contrast", "Boost edge contrast", 0, 0, 1, "")),
+            Lighting(0, 1), Optics, Press],
+        MaterialPreset.Frosted => [
+            new("Surface", "layers",
+                new("tint", "Tint", 76, Night: 82),
+                new("accent-tint", "Selected tint", 88),
+                new("frost", "Frost", 14, 0, 30, "px"),
+                new("saturation", "Saturation", 120, 50, 180),
+                new("rim", "Rim strength", 40),
+                new("hover-tint", "Hover tint", 88),
+                new("pressed-tint", "Pressed tint", 96),
+                new("fade", "Fade", 140, 0, 400, "ms")),
+            Lighting(0)],
+        MaterialPreset.Sculpted => [Lighting(1),
+            new("Press", "pointer", new StudioSetting("pressed", "Brightness", 94, 50, 110, "ratio"))],
+        _ => []
+    };
+
+    private readonly Dictionary<string, int> _day = new();
+    // A missing override follows the live light value, including after a light edit.
+    private readonly Dictionary<string, int> _night = new();
+    public bool Overrides(StudioSetting field) => _night.ContainsKey(field.Key);
+    public int Read(StudioSetting field, bool dark) => dark && _night.TryGetValue(field.Key, out var value)
+        ? value : _day.GetValueOrDefault(field.Key, field.Initial);
+
+    public void Set(StudioSetting field, bool dark, int value) =>
+        (dark ? _night : _day)[field.Key] = value;
+
+    public void Inherit(StudioSetting field) => _night.Remove(field.Key);
+    public void UseLight() => _night.Clear();
+
+    public void Reset(bool dark)
+    {
+        if (!dark) { _day.Clear(); return; }
+        _night.Clear();
+        foreach (var field in Groups.SelectMany(g => g.Fields))
+            if (field.Night is int value) _night[field.Key] = value;
+    }
+
+    public string Variables(bool dark, bool overridesOnly = false) =>
+        string.Join("", Groups.SelectMany(g => g.Fields)
+            .Where(f => !overridesOnly || Overrides(f))
+            .Select(f => $"--neo-{_preset.ToString().ToLowerInvariant()}-{f.Key}:{f.Value(Read(f, dark))};"));
+}

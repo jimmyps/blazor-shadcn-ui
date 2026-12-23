@@ -6,6 +6,7 @@ The branch integrates opt-in materials into NeoUI Button and Toggle. The Glass L
 
 ## Entry points
 
+- `/experiments/neoui` opens **Component Lab** for real NeoUI Button and Toggle controls using a scoped material provider.
 - `/components/button` and `/components/toggle` use **Change theme → Styles & Layout → Material**.
 
 - `/experiments/glass` opens Field Notes with the original navigation, artwork, compound lens and optical quality selector.
@@ -16,6 +17,14 @@ The branch integrates opt-in materials into NeoUI Button and Toggle. The Glass L
 - `/experiments/glass/lighting` opens the accepted bar and composer study.
 
 The recovered v26 Site source at `72b5e3f0` records the original local `feat/neoui-glass-poc` at `00ffe0f41cac12da3782e08f427a25bd747025a5`. The development branch was reconstructed on upstream `0f063ee0`. The Site archive retained Razor files, provider, router, docs and renderer assets. It omitted the layout, test suite and the original Git history. The restored layout, gallery entry and focused tests were recreated here.
+
+## Component Lab
+
+Use the slideshow to try Button (previous, play/pause and next) and Toggle (favorite per scene). The controls sit inside an `AppProvider` with a local material selection. Their ordinary event handlers and pressed state survive material changes. The renderer indicator follows the active surface. Liquid uses the marked illustration as the local WebGL source on browsers without a native SVG backdrop.
+
+Choose Classic for the unmodified baseline or tune Sculpted, Frosted and Liquid individually. Light supplies the base values. In Dark, the undo icon next to a field removes just its override. **Use light settings** clears every dark override for that material. **Reset** restores only the current material and mode. **Theme CSS** includes the base tokens and any remaining dark overrides. Edits last until you leave or reload the page. The gallery preference and the original Glass Lab settings stay separate.
+
+Run `NEOUI_DEMO_URL=http://127.0.0.1:3000 node --test tests/browser/materials-studio.spec.mjs` with the demo running and the browser test dependencies installed. Set `NEOUI_WEBKIT=1` for WebKit.
 
 ## Run and build
 
