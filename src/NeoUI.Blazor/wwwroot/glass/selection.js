@@ -194,8 +194,8 @@ export function createSelection(bar, paintLens) {
         target(chosen);
         lens.release(true);
     }
-    function up(event) {
-        const destination = gesture.moved ? position(event).slot : null;
+    function up(event, dragged) {
+        const destination = dragged ? position(event).slot : null;
         release();
         if (destination) {
             pending = destination.el;

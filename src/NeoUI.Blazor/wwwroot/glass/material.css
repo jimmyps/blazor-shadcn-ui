@@ -287,7 +287,9 @@ neo-material-face::after {
 }
 [data-neo-selection] > button:enabled:hover { background:color-mix(in srgb,currentColor 6%,transparent); }
 [data-neo-selection] > button:focus-visible { outline:2px solid currentColor; outline-offset:-3px; }
-[data-neo-selection]:not([data-selection-ready]) > button:is([aria-checked=true],[aria-current=page]) {
+/* Liquid owns selection. In other materials an opted-in indicator owns it. */
+[data-neo-selection][data-neo-material=Liquid] > [data-selection-indicator] { display:none; }
+[data-neo-selection]:not([data-selection-ready]):is([data-neo-material=Liquid],:not(:has(> [data-selection-indicator]))) > button:is([aria-checked=true],[aria-current=page]) {
     background:var(--selected-fill); box-shadow:0 1px 4px #061b2226;
 }
 [data-neo-selection][data-selection-ready] { touch-action:pan-y pinch-zoom; }

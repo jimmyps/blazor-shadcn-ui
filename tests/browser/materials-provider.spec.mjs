@@ -165,3 +165,41 @@ test('unmodified galleries use a single face per eligible bar, including optiona
         assert.equal(await group.evaluate(el=>getComputedStyle(el).getPropertyValue('--neo-liquid-adaptive-contrast').trim()),'0');
     } finally { await browser.close(); }
 });
+
+test('SelectionIndicator yields to Liquid segments and resumes on a live material change', async () => {
+    const browser = await launch();
+    try {
+        const page = await browser.newPage({viewport:{width:1360,height:960}});
+        await page.route('https://**/*',r=>r.abort());
+        const errors = [];
+        page.on('pageerror',e=>errors.push(e.message));
+        await page.goto(base+'/components/selection-indicator');
+        const group = page.locator('[role=group]:has(> button[role=radio]):has(> [data-selection-indicator])').first();
+        const indicator = group.locator(':scope > [data-selection-indicator]');
+        const tabs = page.locator('[role=tablist] > [data-selection-indicator]').first();
+        await group.scrollIntoViewIfNeeded();
+        await page.waitForFunction(el=>el.style.opacity==='1',await indicator.elementHandle());
+        await page.evaluate(async()=>{window.FloatingUIDOM ??= await import('/_content/NeoUI.Demo.Shared/glass/vendor/floating-dom.js');});
+        await page.getByRole('button',{name:'Change theme',exact:true}).first().click();
+        await page.getByText('Styles & Layout',{exact:true}).click();
+        const select = name => page.getByRole('group',{name:'Material',exact:true}).getByRole('button',{name,exact:true}).click();
+        for (const restore of ['Frosted','Classic']) {
+            await select('Liquid');
+            await group.locator('.neo-glass-active').waitFor();
+            await indicator.waitFor({state:'hidden'});
+            assert.equal(await indicator.evaluate(el=>el.hidden),true);
+            assert.equal(await tabs.isVisible(),true);
+            const index = restore==='Frosted' ? 2 : 1;
+            const next = group.getByRole('radio').nth(index);
+            await next.evaluate(el=>el.click());
+            await page.waitForFunction(el=>el.getAttribute('aria-checked')==='true',await next.elementHandle());
+            assert.equal(await indicator.evaluate(el=>el.style.opacity),'0');
+            await select(restore);
+            await indicator.waitFor();
+            await page.waitForFunction(el=>el.style.opacity==='1' &&
+                el.offsetLeft===el.parentElement.querySelector('[aria-checked=true]').offsetLeft,await indicator.elementHandle());
+            assert.equal(await group.locator('.neo-glass-active').count(),0);
+        }
+        assert.deepEqual(errors,[]);
+    } finally { await browser.close(); }
+});

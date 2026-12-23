@@ -20,27 +20,33 @@ export function bindInteraction(host, signal, {
         reset();
         cancel();
     }
-    function track(event) {
-        if (event.pointerId !== active?.id) return;
+    function recognizeDrag(event, releasing) {
         if (horizontal && !active.dragged) {
             const dx = Math.abs(event.clientX - active.x);
             const dy = Math.abs(event.clientY - active.y);
             if (dy > 6 && dy > dx) {
                 // A pan-y surface can wait for pointercancel from native scrolling.
                 // Leave the pointer uncaptured until horizontal intent is clear.
-                if (!deferVertical) interrupt();
-                return;
+                if (!releasing && !deferVertical) interrupt();
+                return false;
             }
-            if (!horizontal(dx)) return;
-            host.setPointerCapture(active.id);
+            if (!horizontal(dx)) return false;
+            if (!releasing) host.setPointerCapture(active.id);
             active.dragged = true;
         }
-        move(event);
+        return true;
+    }
+    function track(event) {
+        if (event.pointerId === active?.id && recognizeDrag(event, false)) move(event);
     }
     function up(event) {
         if (event.pointerId !== active?.id) return;
+        // A quick flick can cross the threshold on pointerup alone. Use its
+        // coordinates immediately, without trying to capture a released pointer.
+        if (horizontal && !active.dragged && recognizeDrag(event, true)) move(event);
+        const dragged = active.dragged;
         reset();
-        end(event, suppressClick);
+        end(event, dragged);
     }
     function cancelled(event) {
         if (event.pointerId === active?.id) interrupt();

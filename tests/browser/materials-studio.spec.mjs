@@ -366,3 +366,48 @@ test('repeated drags snap to the release item after diagonal starts and off-cent
         }
     } finally { await browser.close(); }
 });
+
+test('quick releases commit both selections before the minimum lift expires, even without a move', async () => {
+    const browser = wk ? await webkit.launch({executablePath:webkit.executablePath()}) :
+        await chromium.launch({executablePath:process.env.CHROMIUM || undefined,args:['--enable-unsafe-swiftshader']});
+    try {
+        const page = await browser.newPage({viewport:{width:1280,height:900}});
+        await page.route('https://**/*',r=>r.abort());
+        const errors = [];
+        page.on('pageerror',e=>errors.push(e.message));
+        await page.goto(url.href+'?demo=selection');
+        await page.waitForFunction(()=>document.querySelectorAll('[data-selection-ready] > button:is([aria-current=page],[aria-checked=true])').length===2);
+        for (const kind of ['nav','segments']) {
+            const bar = page.locator('[data-neo-selection='+kind+']');
+            // Dispatch in a single task so no spring frame or hold timer can
+            // run between pickup, release and the activation assertion.
+            for (const jitter of [false,true,false,true]) {
+                const result = await bar.evaluate((el,jitter)=>{
+                    const buttons = [...el.querySelectorAll(':scope > button')];
+                    const from = buttons.find(b=>b.matches('[aria-current=page],[aria-checked=true]'));
+                    const to = from === buttons[0] ? buttons.at(-1) : buttons[0];
+                    const clicks = [];
+                    const count = e=>{if(el.contains(e.target)) clicks.push(buttons.indexOf(e.target));};
+                    window.addEventListener('click',count,true);
+                    function send(target,type,offset=0) {
+                        const r=target.getBoundingClientRect();
+                        target.dispatchEvent(new PointerEvent(type,{
+                            bubbles:true,isPrimary:true,pointerId:1,pointerType:'mouse',button:0,
+                            buttons:type==='pointerup'?0:1,clientX:r.x+r.width/2+offset,clientY:r.y+r.height/2
+                        }));
+                    }
+                    send(from,'pointerdown');
+                    if(jitter) send(from,'pointermove',2);
+                    send(to,'pointerup');
+                    window.removeEventListener('click',count,true);
+                    return {clicks,index:buttons.indexOf(to)};
+                },jitter);
+                assert.deepEqual(result.clicks,[result.index]);
+                await page.waitForFunction(el=>el.matches('[aria-current=page],[aria-checked=true]'),
+                    await bar.locator(':scope > button').nth(result.index).elementHandle());
+            }
+        }
+        await page.getByRole('heading',{name:'Sunrise'}).waitFor();
+        assert.deepEqual(errors,[]);
+    } finally { await browser.close(); }
+});

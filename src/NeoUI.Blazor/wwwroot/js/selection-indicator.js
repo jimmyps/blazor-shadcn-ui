@@ -17,7 +17,7 @@
  *                   of the active/hovered element — useful for underline variants)
  */
 
-/** @type {WeakMap<Element, { observer: MutationObserver, cleanup: () => void }>} */
+/** @type {WeakMap<Element, () => void>} */
 const instanceMap = new WeakMap();
 
 /**
@@ -109,7 +109,7 @@ function applyPosition(indicator, container, activeEl, instant, transition, fixe
     if (instant) {
         indicator.style.transition = 'none';
         Object.assign(indicator.style, styles);
-        requestAnimationFrame(() => { if (indicator.isConnected) indicator.style.transition = transition; });
+        requestAnimationFrame(() => { if (indicator.isConnected && !indicator.hidden) indicator.style.transition = transition; });
     } else {
         Object.assign(indicator.style, styles);
     }
@@ -167,6 +167,40 @@ export function init(indicator, selector, hoverEnabled, hoverTarget) {
     const container = indicator.parentElement;
     if (!container) return;
 
+    // Only the immediate owner can replace this indicator. Tabs and other
+    // nested selections can still animate inside a Liquid application.
+    const start = () => trackIndicator(indicator, container, selector, hoverEnabled, hoverTarget);
+    if (!container.matches('[role=group],[role=navigation]')) {
+        instanceMap.set(indicator, start());
+        return;
+    }
+
+    let stop;
+    function syncOwner() {
+        const liquid = container.matches('[data-neo-selection][data-neo-material=Liquid]');
+        if (liquid) {
+            stop?.();
+            stop = null;
+            indicator.hidden = true;
+            indicator.style.transition = 'none';
+            indicator.style.opacity = '0';
+            delete indicator.dataset.siHover;
+        } else if (!stop) {
+            indicator.hidden = false;
+            stop = start();
+        }
+    }
+    syncOwner();
+    const owner = new MutationObserver(syncOwner);
+    owner.observe(container, { attributeFilter: ['data-neo-material', 'data-neo-selection'] });
+    instanceMap.set(indicator, () => {
+        owner.disconnect();
+        stop?.();
+        indicator.hidden = false;
+    });
+}
+
+function trackIndicator(indicator, container, selector, hoverEnabled, hoverTarget) {
     // Ensure the container creates a positioning context for the absolute indicator
     const pos = window.getComputedStyle(container).position;
     if (pos === 'static') container.style.position = 'relative';
@@ -208,7 +242,7 @@ export function init(indicator, selector, hoverEnabled, hoverTarget) {
     // so indicator.style.transition was never initialized. Ensure it's set now so that
     // the first hover or selection change animates correctly instead of jumping instantly.
     if (!indicator.style.transition) {
-        requestAnimationFrame(() => { if (indicator.isConnected) indicator.style.transition = transition; });
+        requestAnimationFrame(() => { if (indicator.isConnected && !indicator.hidden) indicator.style.transition = transition; });
     }
 
     // Watch for attribute changes that signal a new active item.
@@ -371,16 +405,14 @@ export function init(indicator, selector, hoverEnabled, hoverTarget) {
         if (child !== indicator) resizeObserver.observe(child);
     }
 
-    instanceMap.set(indicator, {
-        observer,
-        cleanup: () => {
-            resizeObserver.disconnect();
-            if (resizeRafId) { cancelAnimationFrame(resizeRafId); resizeRafId = null; }
-            hoverHandlers.forEach(fn => fn());
-            container.removeEventListener('transitionend', onLayoutTransitionEnd);
-            container.removeEventListener('transitioncancel', onLayoutTransitionEnd);
-        },
-    });
+    return () => {
+        observer.disconnect();
+        resizeObserver.disconnect();
+        if (resizeRafId) cancelAnimationFrame(resizeRafId);
+        hoverHandlers.forEach(fn => fn());
+        container.removeEventListener('transitionend', onLayoutTransitionEnd);
+        container.removeEventListener('transitioncancel', onLayoutTransitionEnd);
+    };
 }
 
 /**
@@ -390,9 +422,6 @@ export function init(indicator, selector, hoverEnabled, hoverTarget) {
  * @param {HTMLElement} indicator
  */
 export function dispose(indicator) {
-    const instance = instanceMap.get(indicator);
-    if (!instance) return;
-    instance.observer.disconnect();
-    instance.cleanup();
+    instanceMap.get(indicator)?.();
     instanceMap.delete(indicator);
 }
