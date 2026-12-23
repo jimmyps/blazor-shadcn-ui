@@ -477,3 +477,68 @@ test('selection survives capture loss and an echoed pickup, while real reversals
         }
     } finally { await browser.close(); }
 });
+
+test('Liquid selection settles into the hovered item without a second fill or size rebound', async () => {
+    const browser = wk ? await webkit.launch({executablePath:webkit.executablePath()}) :
+        await chromium.launch({executablePath:process.env.CHROMIUM || undefined,args:['--enable-unsafe-swiftshader']});
+    try {
+        const page = await browser.newPage({viewport:{width:448,height:840}});
+        await page.route('https://**/*',r=>r.abort());
+        await page.goto(url.href+'?demo=selection');
+        await page.waitForFunction(()=>document.querySelectorAll('[data-selection-ready]').length===2);
+        for (const kind of ['nav','segments']) {
+            if (kind==='segments') await page.getByRole('button',{name:'Dark',exact:true}).click();
+            const bar = page.locator('[data-neo-selection='+kind+']');
+            const [start,end] = await bar.evaluate(el=>{
+                // Slow the springs so even a software renderer samples the handoff.
+                el.style.setProperty('--selection-slow','2');
+                // Isolate size from velocity flex. WebKit rounds the pointer
+                // to integer pixels, so a centered release can still travel.
+                el.style.setProperty('--selection-stretch','0px');
+                return [...el.querySelectorAll(':scope > button')].map(button=>{
+                    const r=button.getBoundingClientRect();
+                    return [r.x+r.width/2,r.y+r.height/2];
+                });
+            });
+            await page.mouse.move(...start);
+            await page.mouse.down();
+            await page.mouse.move(...end,{steps:6});
+            await page.waitForFunction(el=>+el.querySelector('.neo-glass-active').style.getPropertyValue('--selection-lift')>.9999,
+                await bar.elementHandle());
+            await bar.evaluate(el=>{
+                const face = el.querySelector('.neo-glass-active');
+                const button = el.querySelectorAll(':scope > button')[1];
+                const box = button.getBoundingClientRect();
+                window.landing = new Promise(resolve=>{
+                    const frames = [];
+                    function sample() {
+                        const r=face.getBoundingClientRect(), hover=getComputedStyle(face,'::after');
+                        const lift=+face.style.getPropertyValue('--selection-lift');
+                        frames.push({lift,width:r.width/box.width,height:r.height/box.height,left:r.left-box.left,
+                            copies:el.hasAttribute('data-label-lensing'),opacity:+hover.opacity,
+                            tint:hover.backgroundColor,button:getComputedStyle(button).backgroundColor});
+                        if (lift>0) requestAnimationFrame(sample);
+                        else resolve(frames);
+                    }
+                    window.addEventListener('pointerup',()=>requestAnimationFrame(sample),{once:true});
+                });
+            });
+            await page.mouse.up();
+            await page.waitForFunction(el=>+el.style.getPropertyValue('--selection-lift')===0,
+                await bar.locator('.neo-glass-active').elementHandle());
+            const frames=await page.evaluate(()=>window.landing);
+            const final=frames.at(-1);
+            assert.ok(Math.abs(final.left)<.05 && Math.abs(final.width-1)<.001 && Math.abs(final.height-1)<.001);
+            assert.ok(frames.some(f=>f.copies && f.lift<.25 && f.tint===final.tint));
+            for (const frame of frames) {
+                assert.ok(Math.abs(frame.opacity+frame.lift-1)<.001);
+                assert.ok(Math.abs(frame.height-(1+.2*frame.lift))<.003);
+                assert.ok(Math.abs(frame.width-(1+.2*frame.lift))<.003);
+            }
+            await page.mouse.move(1,1);
+            await page.waitForFunction(el=>getComputedStyle(el.querySelector('.neo-glass-active'),'::after').backgroundColor===
+                getComputedStyle(el.querySelectorAll(':scope > button')[1]).backgroundColor,await bar.elementHandle());
+            assert.notEqual(final.tint,final.button);
+        }
+    } finally { await browser.close(); }
+});

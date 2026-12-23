@@ -27,7 +27,7 @@ export function motionModeChanged(previous, next) {
 
 export function thumbMotion(draw, linked = { stiffness:625, damping:42 }) {
     let size = 0, light = 0, fast = 0, slow = 0;
-    let settings, pressedAt = -Infinity, timer;
+    let settings, pressedAt = -Infinity, timer, lowering = false;
     const geometry = createSpring(0,625,42,v=>size=v,draw);
     const optics = createSpring(0,625,50,v=>light=v,draw);
 
@@ -45,13 +45,29 @@ export function thumbMotion(draw, linked = { stiffness:625, damping:42 }) {
     }
     const recent = createSpring(0,3600,120,measureSpeed(v=>fast=v),draw);
     const history = createSpring(0,400,40,measureSpeed(v=>slow=v),draw);
+    // Selection can bounce on pickup, but its return should follow the
+    // critically damped optical fade all the way to the resting silhouette.
+    function tuneGeometry() {
+        const rate = 1/settings.slow;
+        if (lowering && settings.settleWithOptics && settings.separate) {
+            const opticalRate = 25*settings.optics*rate;
+            geometry.tune(opticalRate*opticalRate,2*opticalRate);
+        } else {
+            geometry.tune((settings.separate ? 625 : linked.stiffness)*rate*rate,
+                (settings.separate ? 50*(1-settings.bounce) : linked.damping)*rate);
+        }
+    }
     function lower() {
-        geometry.set(0);
+        lowering = true;
+        tuneGeometry();
+        geometry.set(0,false,settings.settleWithOptics && settings.separate ? 0 : undefined);
         if (settings.separate) optics.set(0);
     }
     function press() {
         clearTimeout(timer);
         pressedAt = performance.now();
+        lowering = false;
+        tuneGeometry();
         geometry.set(1);
         if (settings.separate) optics.set(1);
     }
@@ -59,12 +75,11 @@ export function thumbMotion(draw, linked = { stiffness:625, damping:42 }) {
         configure(next) {
             const rate = 1/next.slow;
             const opticalRate = 25*next.optics*rate;
-            geometry.tune((next.separate ? 625 : linked.stiffness)*rate*rate,
-                (next.separate ? 50*(1-next.bounce) : linked.damping)*rate);
+            settings = next;
+            tuneGeometry();
             optics.tune(opticalRate*opticalRate,2*opticalRate);
             recent.tune(3600*rate*rate,120*rate);
             history.tune(400*rate*rate,40*rate);
-            settings = next;
         },
         get amount() {
             return Math.max(0, Math.min(1,settings.separate ? light : size));

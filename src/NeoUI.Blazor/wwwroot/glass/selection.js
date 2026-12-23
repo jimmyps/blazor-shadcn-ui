@@ -13,6 +13,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 // moving lens previews a gesture and only activates a destination on release.
 export function createSelection(bar, paintLens) {
     const face = bar.querySelector('.neo-glass-active');
+    const provider = bar.hasAttribute('data-neo-selection');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const quiet = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)');
     const events = new AbortController();
@@ -33,7 +34,8 @@ export function createSelection(bar, paintLens) {
         const flex = feel.acceleration ? Math.max(-.32,lens.flex) : Math.abs(rate)/(Math.abs(rate)+600);
         const stretch = extra * raised * flex;
         const direction = feel.acceleration ? Math.tanh(velocity * slow / 180) : Math.sign(rate);
-        const shift = center - width / 2 - direction * stretch * (gesture?.moved ? .12 : .24);
+        // Keep the same stretch anchor when a moving pill is released.
+        const shift = center - width / 2 - direction * stretch * (provider || gesture?.moved ? .12 : .24);
         // A percentage targets the resting size on both axes. Original and
         // other bars keep their pixel lift. Travel flex is transient in either mode.
         const liftX = glassScale ? glassScale - 1 : growX / width;
@@ -100,6 +102,7 @@ export function createSelection(bar, paintLens) {
         const refined = read('--selection-refined',0) === 1;
         // A longer sweep needs more room before reaching maximum flex.
         const nextFeel = motionSettings(style, refined, slow, extra ? 250 : 0);
+        nextFeel.settleWithOptics = provider;
         const changed = motionModeChanged(feel, nextFeel);
         feel = nextFeel;
         lens.configure(feel);
@@ -108,7 +111,8 @@ export function createSelection(bar, paintLens) {
         // labels and the nested ToggleGroup without relying on offsetParent.
         const box = bar.getBoundingClientRect();
         if (!box.width) return;
-        barWidth=bar.offsetWidth;
+        // Preserve fractional tab widths so the lens settles on the exact hit area.
+        barWidth = (provider && style.boxSizing === 'border-box' && parseFloat(style.width)) || bar.offsetWidth;
         barHeight=bar.offsetHeight;
         const scale = box.width / barWidth;
         const items = selectionItems(bar).map(el=>{
@@ -118,7 +122,7 @@ export function createSelection(bar, paintLens) {
         slots = items.filter(s=>!s.el.matches(':disabled,[aria-disabled=true]'));
         if (gesture && !slots.length) cancel();
         const next = items.find(s=>s.el.matches('[aria-current=location],[aria-current=page],[aria-checked=true]'));
-        if (bar.hasAttribute('data-neo-selection') && face.hidden !== !next) face.hidden = !next;
+        if (provider && face.hidden !== !next) face.hidden = !next;
         height = face.offsetHeight || 44;
         if (!next) {
             release();
@@ -238,7 +242,7 @@ export function createSelection(bar, paintLens) {
     const observer = new MutationObserver(records => {
         if (records.some(r=>r.type === 'attributes' || r.target === bar || r.target.closest?.('button'))) refresh();
     });
-    observer.observe(bar,{subtree:true,childList:bar.hasAttribute('data-neo-selection'),attributes:true,attributeFilter:['aria-checked','aria-current','disabled','aria-disabled']});
+    observer.observe(bar,{subtree:true,childList:provider,attributes:true,attributeFilter:['aria-checked','aria-current','disabled','aria-disabled']});
     bar.dataset.selectionReady='true';
     return {
         update(next){settings=next;refresh();},

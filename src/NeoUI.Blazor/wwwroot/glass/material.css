@@ -250,6 +250,7 @@ neo-material-face::after {
    layout, focus ring and hit targets throughout the gesture. */
 [data-neo-selection] {
     --bar-pad:5px;
+    --selection-hover:color-mix(in srgb,currentColor 6%,transparent);
     --selection-glass-scale:var(--neo-liquid-segment-glass-scale,120%);
     --selection-content-scale:var(--neo-liquid-segment-content-scale,114.5%);
     --selection-refined:1;
@@ -285,7 +286,13 @@ neo-material-face::after {
     transition-property:background-color;
     min-height:40px; box-shadow:none;
 }
-[data-neo-selection] > button:enabled:hover { background:color-mix(in srgb,currentColor 6%,transparent); }
+[data-neo-selection]:where(:not([data-selection-ready])) > button:enabled:hover { background:var(--selection-hover); }
+@media (hover:hover) {
+    [data-neo-selection][data-selection-ready]:not([data-label-lensing]) > button:enabled:hover:not([aria-checked=true],[aria-current=page]),
+    [data-neo-selection][data-selection-ready]:has(> button:enabled:hover:is([aria-checked=true],[aria-current=page])) .neo-glass-active::after {
+        background:var(--selection-hover);
+    }
+}
 [data-neo-selection] > button:focus-visible { outline:2px solid currentColor; outline-offset:-3px; }
 /* Liquid owns selection. In other materials an opted-in indicator owns it. */
 [data-neo-selection][data-neo-material=Liquid] > [data-selection-indicator] { display:none; }
@@ -296,10 +303,20 @@ neo-material-face::after {
 [data-neo-selection] > neo-material-face::after { content:none; }
 [data-neo-selection] .neo-glass-active {
     position:absolute; left:0; inset-block:var(--bar-pad); border-radius:999px; z-index:2;
-    background:color-mix(in srgb,var(--selected-fill) calc(100% - var(--selection-lift,0) * 100%),transparent);
-    box-shadow:0 1px 5px #08141b26,inset 0 0 0 1px color-mix(in srgb,currentColor 8%,transparent); transform-origin:center;
+    --selection-rest:calc(1 - var(--selection-lift,0));
+    background:color-mix(in srgb,var(--selected-fill) calc(var(--selection-rest) * 100%),transparent);
+    transform-origin:center;
+    box-shadow:0 calc(1px + 4px * var(--selection-lift,0)) calc(5px + 9px * var(--selection-lift,0))
+            color-mix(in srgb,#08141b26,#092b3529 calc(100% * var(--selection-lift,0))),
+        inset 0 0 0 1px color-mix(in srgb,currentColor calc(8% * var(--selection-rest)),transparent);
 }
-[data-neo-selection][data-selection-lifted] .neo-glass-active { box-shadow:0 5px 14px #092b3529; }
+/* The selected hover belongs to the moving pill. Returning the real labels
+   must not introduce a second fill on the button underneath the pointer. */
+[data-neo-selection] .neo-glass-active::after {
+    content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+    opacity:var(--selection-rest);
+    transition:background-color 120ms ease-out;
+}
 [data-neo-selection] .neo-glass-active > .neo-glass-surface {
     position:absolute; inset:0; overflow:hidden; border-radius:inherit; opacity:var(--selection-lift,0);
     background:color-mix(in srgb,var(--neo-fill) var(--glass-tint,2%),transparent);
@@ -317,7 +334,7 @@ neo-material-face::after {
 [data-neo-selection][data-label-lensing]:has(:focus-visible) .neo-glass-active { outline:2px solid var(--foreground); }
 
 @media (prefers-reduced-motion:reduce) {
-    button[data-neo-material] { transition:none; }
+    button[data-neo-material], [data-neo-selection] > button, [data-neo-selection] .neo-glass-active::after { transition:none; }
     neo-material-face::after,neo-material-face > .neo-glass-surface,.neo-material-label { transform:none;transition:none; }
 }
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
