@@ -155,14 +155,15 @@ export function createSelection(bar, paintLens) {
         const box = bar.getBoundingClientRect();
         const scale = box.width / barWidth;
         const start = (event.clientX - box.left) / scale;
-        gesture = {left:box.left, scale, start, offset:slot.center-start, width:slot.width, moved:false};
+        gesture = {left:box.left, scale, start, offset:slot.center-start, width:slot.width, moved:false,
+            downX:event.clientX, downY:event.clientY, lastX:event.clientX};
         target(slot);
         lens.press();
     }
-    function position(event) {
+    function position(clientX) {
         // Preserve the pickup point briefly without carrying its offset into
         // the hit test. A release inside an item always belongs to that item.
-        const pointer = (event.clientX - gesture.left) / gesture.scale;
+        const pointer = (clientX - gesture.left) / gesture.scale;
         const pickup = Math.max(0, 1 - Math.abs(pointer - gesture.start) / (gesture.width / 2));
         const x = pointer + gesture.offset * pickup;
         const end = clamp(x,slots[0].center,slots.at(-1).center);
@@ -178,7 +179,8 @@ export function createSelection(bar, paintLens) {
             gesture.moved = true;
             tune(true);
         }
-        const {point,slot} = position(event);
+        gesture.lastX = event.clientX;
+        const {point,slot} = position(event.clientX);
         travel(point);
         widen.set(slot.width);
     }
@@ -195,7 +197,13 @@ export function createSelection(bar, paintLens) {
         lens.release(true);
     }
     function up(event, dragged) {
-        const destination = dragged ? position(event).slot : null;
+        // An up that repeats the exact mouse pickup can undo a complete
+        // drag. Keep the last tracked position in that case. A real move
+        // back to the starting item updates lastX too. Other releases,
+        // including a flick without a move event, use the release point.
+        const echoed = dragged && event.pointerType === 'mouse' &&
+            event.clientX === gesture.downX && event.clientY === gesture.downY;
+        const destination = dragged ? position(echoed ? gesture.lastX : event.clientX).slot : null;
         release();
         if (destination) {
             pending = destination.el;
@@ -211,7 +219,7 @@ export function createSelection(bar, paintLens) {
         lens.release();
     }
     const contact = bindInteraction(bar, events.signal, {
-        begin:down, move, end:up, cancel, horizontal:dx=>dx>6, deferVertical:true
+        begin:down, move, end:up, cancel, horizontal:dx=>dx>6, deferVertical:true, retainMouseDrag:true
     });
     bar.addEventListener('dragstart',e=>{if(animated()) e.preventDefault();},options);
     reduced.addEventListener('change',refresh,options);

@@ -8,6 +8,7 @@ The branch integrates opt-in materials into NeoUI Button, Toggle, BottomNav and 
 
 - `/experiments/neoui` opens **Component Lab** for real NeoUI Button and Toggle controls using a scoped material provider.
 - `/experiments/neoui?demo=selection` opens **Nav & segments** in the same lab.
+- Append `&trace=1` to that route to diagnose a missed drag. The readout below the preview shows pickup, last movement and release coordinates in CSS pixels, early capture loss or cancellation, button clicks and the committed selection. It keeps the last three gestures locally until you leave the page.
 - `/components/button`, `/components/toggle`, `/components/bottom-nav` and `/components/toggle-group` use **Change theme → Styles & Layout → Material**.
 
 - `/experiments/glass` opens Field Notes with the original navigation, artwork, compound lens and optical quality selector.

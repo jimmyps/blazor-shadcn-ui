@@ -411,3 +411,57 @@ test('quick releases commit both selections before the minimum lift expires, eve
         assert.deepEqual(errors,[]);
     } finally { await browser.close(); }
 });
+
+test('selection survives capture loss and an echoed pickup, while real reversals still cancel the change', async () => {
+    const browser = wk ? await webkit.launch({executablePath:webkit.executablePath()}) :
+        await chromium.launch({executablePath:process.env.CHROMIUM || undefined,args:['--enable-unsafe-swiftshader']});
+    try {
+        const page = await browser.newPage({viewport:{width:448,height:840},deviceScaleFactor:2});
+        await page.route('https://**/*', r=>r.abort());
+        await page.goto(url.href+'?demo=selection&trace=1');
+        await page.getByText(/Local drag trace/).waitFor();
+        await page.waitForFunction(()=>document.querySelectorAll('[data-selection-ready]').length===2);
+        const session = wk ? null : await page.context().newCDPSession(page);
+        for (const kind of ['nav','segments']) {
+            const bar = page.locator('[data-neo-selection='+kind+']');
+            await bar.evaluate(el=>{
+                window.activations = [];
+                el.addEventListener('pointerdown',e=>window.dragId=e.pointerId,true);
+                window.addEventListener('click',e=>{
+                    if(el.contains(e.target) && !e.isTrusted) window.activations.push(e.target.textContent.trim());
+                },true);
+            });
+            const buttons = bar.locator(':scope > button');
+            for (const path of ['lost','reverse',...(wk ? [] : ['echo'])]) {
+                await buttons.last().click();
+                await page.waitForFunction(el=>el.matches('[aria-current=page],[aria-checked=true]'),await buttons.last().elementHandle());
+                const a = await buttons.last().boundingBox(), b = await buttons.first().boundingBox();
+                const x = a.x+a.width*.65, y = a.y+a.height/2;
+                await page.evaluate(()=>window.activations.length=0);
+                await page.mouse.move(x,y);
+                await page.mouse.down();
+                await page.mouse.move(b.x+b.width*.5,y,{steps:5});
+                if (path==='lost') {
+                    await bar.evaluate(el=>el.releasePointerCapture(window.dragId));
+                    await page.mouse.move(b.x+b.width*.45,y);
+                }
+                if (path==='reverse') await page.mouse.move(x,y,{steps:4});
+                if (path==='echo') {
+                    // Send only a release at pickup, with no return movement.
+                    await session.send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',buttons:0,x,y,clickCount:1});
+                } else await page.mouse.up();
+                const expected = path==='reverse' ? buttons.last() : buttons.first();
+                await page.waitForFunction(el=>!el.hasAttribute('data-selection-lifted'),await bar.elementHandle());
+                const label = (await expected.textContent()).trim();
+                const trace = await page.locator('neo-selection-trace').innerText();
+                if (path==='lost') assert.match(trace.split('\n')[0],/capture lost/);
+                assert.match(trace.split('\n')[1], new RegExp('Click '+label+' · Selected '+label));
+                assert.deepEqual(await page.evaluate(()=>window.activations),[label],kind+' '+path);
+                assert.equal(await bar.locator(':scope > :is([aria-current=page],[aria-checked=true])').innerText(),label);
+                const heading = path==='reverse' ? (kind==='nav' ? 'Pine lodge' : 'Golden hour') : 'Sunrise';
+                await page.getByRole('heading',{name:heading,exact:true}).waitFor();
+            }
+            if (kind==='nav') await buttons.first().click();
+        }
+    } finally { await browser.close(); }
+});

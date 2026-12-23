@@ -1,7 +1,7 @@
 // Own one primary contact. Only horizontal drags capture the pointer.
 // Buttons keep native click targeting and range inputs keep their own capture.
 export function bindInteraction(host, signal, {
-    begin, move, end, cancel, horizontal, deferVertical = false, clickHost = host
+    begin, move, end, cancel, horizontal, deferVertical = false, retainMouseDrag = false, clickHost = host
 }) {
     let active, suppressClick = false;
 
@@ -37,7 +37,10 @@ export function bindInteraction(host, signal, {
         return true;
     }
     function track(event) {
-        if (event.pointerId === active?.id && recognizeDrag(event, false)) move(event);
+        if (event.pointerId !== active?.id) return;
+        // The mouse may have been released outside the window after capture loss.
+        if (active.uncaptured && !(event.buttons & 1)) return interrupt();
+        if (recognizeDrag(event, false)) move(event);
     }
     function up(event) {
         if (event.pointerId !== active?.id) return;
@@ -58,6 +61,7 @@ export function bindInteraction(host, signal, {
         if (document.hidden) interrupt();
     }
     host.addEventListener('pointerdown', event => {
+        if (active?.uncaptured && active.id === event.pointerId) interrupt();
         if (active || !event.isPrimary || event.button !== 0) return;
         suppressClick = false;
         if (host.matches(':disabled,[aria-disabled=true]') || begin(event) === false) return;
@@ -76,7 +80,14 @@ export function bindInteraction(host, signal, {
     }, {signal});
     host.addEventListener('lostpointercapture', event => {
         // Implicit touch capture can transfer from a nested tab to the bar.
-        if (event.target === host) cancelled(event);
+        if (event.target !== host || event.pointerId !== active?.id) return;
+        // Capture controls routing. Losing it while dragging with the mouse
+        // needn't cancel selection. The window still receives up/cancel.
+        if (retainMouseDrag && active.dragged && event.pointerType === 'mouse') {
+            active.uncaptured = true;
+            return;
+        }
+        interrupt();
     }, {signal});
     if (horizontal) {
         clickHost.addEventListener('click', event => {

@@ -94,6 +94,10 @@
                     }
                 </section>
             </AppProvider>
+            @if (Selection && Trace == "1")
+            {
+                <neo-selection-trace aria-label="Local drag trace"></neo-selection-trace>
+            }
             <div class="studio-film" role="group" aria-label="Backdrop">
                 @foreach (var scene in Scenes)
                 {
@@ -252,7 +256,16 @@
     }
 
     [SupplyParameterFromQuery(Name = "demo")] public string? Demo { get; set; }
+    [SupplyParameterFromQuery(Name = "trace")] public string? Trace { get; set; }
     private bool Selection => Demo == "selection";
+    private bool TraceLoaded;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (TraceLoaded || !Selection || Trace != "1") return;
+        TraceLoaded = true;
+        await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/studio/selection-trace.js");
+    }
+
     private string Heading => Selection ? "Nav & segments" : "Button & Toggle";
     private string? Day = "one", Section = "explore";
     private string Destination => (Section, Day) switch
