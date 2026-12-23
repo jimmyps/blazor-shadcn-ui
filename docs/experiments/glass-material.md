@@ -16,15 +16,32 @@ Use [the demo theme](../../demo/NeoUI.Demo.Shared/wwwroot/styles/theme.css) as a
 
 ```css
 :root {
-    --neo-liquid-lighting: 0;
-    --neo-liquid-tint: 68%;
-    --neo-liquid-rim-width: 12px;
-    --neo-liquid-press-touch-grow: 12;
+    --neo-liquid-lighting: 1;
+    --neo-liquid-light-intensity: 0.7;
+    --neo-liquid-light-bevel: 3px;
+    --neo-liquid-shadow-intensity: 0.53;
+    --neo-liquid-tint: 35%;
+    --neo-liquid-accent-tint: 88%;
+    --neo-liquid-frost: 4px;
+    --neo-liquid-rim-width: 8px;
+    --neo-liquid-rim: 35%;
+    --neo-liquid-rim-light: 1.2;
+    --neo-liquid-edge-contrast: 1;
+    --neo-liquid-press-touch-grow: 15;
+    --neo-liquid-press-intensity: 72%;
+    --neo-liquid-adaptive-contrast: 1;
+    --neo-liquid-contrast-tint: 52%;
+    --neo-liquid-contrast-highlight: 100%;
     --neo-frosted-frost: 14px;
 }
 :root.dark {
     --neo-liquid-lighting: 1;
+    --neo-liquid-light-intensity: 0.5;
+    --neo-liquid-tint: 58%;
     --neo-liquid-rim: 32%;
+    --neo-liquid-press-intensity: 30%;
+    --neo-liquid-contrast-tint: 80%;
+    --neo-liquid-contrast-highlight: 16%;
     --neo-frosted-tint: 82%;
 }
 .toolbar {
@@ -49,6 +66,12 @@ Both controls in the toolbar use the same quieter motion and 6 px rim in either 
 Pointer gestures suppress selection while a contact is active, including when it moves over nearby text. Releasing or cancelling the contact restores normal selection immediately, even while the highlight fades.
 
 Primary buttons and pressed toggles use the accent fill. Destructive actions retain their own palette and `--neo-destructive-tint`. Slider value zoom and the navigation selection lens stay in their respective playgrounds.
+
+### Adaptive contrast for compact Liquid controls
+
+Button and Toggle share this preset. Adaptive contrast adds tint behind dark labels on dark backdrops and light labels on bright backdrops. On a difficult patch, neutral controls use the higher of the requested tint and `--neo-liquid-contrast-tint` (52% light, 80% dark). The contact light is capped at `--neo-liquid-contrast-highlight` (100% light, 16% dark). The nominal press intensities are 72% and 30%. Stronger tints and dimmer highlights are respected. Set `--neo-liquid-adaptive-contrast: 0` on a scope to use the requested values directly. Edge contrast separately controls the crystal rim.
+
+The browser estimates brightness near the label from a marked local still image with `object-fit: cover` and percentage positioning, or from an opaque RGB or neutral OKLCH ancestor background. Controls share one 48 × 48 thumbnail per image, refreshed when its source or filter changes. No image capture runs on pointer movement. This estimate cannot account for arbitrary overlapping HTML or video. Unreadable image data leaves the base values in place. Check custom foreground colors and busy backgrounds in both palettes.
 
 Dense galleries benefit from bounding blur within each opaque preview panel. See `.demo-preview` in [app-input.css](../../demo/NeoUI.Demo.Shared/wwwroot/css/app-input.css). Only create such a backdrop boundary when all pixels needed by the glass live inside it.
 

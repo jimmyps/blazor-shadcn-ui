@@ -23,14 +23,15 @@ function optics(face) {
         control: true, interactive: true, enhanced: true, surfaceOnly: true,
         renderer: ['webgl', 'css'].includes(engine) ? engine : 'auto',
         quality: token('quality') === 'advanced' ? 'advanced' : 'standard',
-        rimWidth: number('rim-width', 12, 0, 32),
-        edgeContrast: number('edge-contrast', 0, 0, 1) * (dark ? -1 : 1),
+        adaptivePalette: number('adaptive-contrast', 1, 0, 1) ? (dark ? 'dark' : 'light') : null,
+        rimWidth: number('rim-width', 8, 0, 32),
+        edgeContrast: number('edge-contrast', 1, 0, 1) * (dark ? -1 : 1),
         bend: number('bend', 170, -100, 300) / 100 * (depth / 55),
         zoom: number('zoom', 129, 100, 200) / 100,
         saturation: number('saturation', 120, 50, 180),
         dispersion: number('dispersion', 140, 0, 300) / 100,
         squircle: number('squircle', 0, 0, 100) / 100,
-        lensBlur: number('frost', 0, 0, 12)
+        lensBlur: number('frost', 4, 0, 12)
     };
 }
 

@@ -12,16 +12,23 @@
         --neo-frosted-hover-tint:88%;
         --neo-frosted-pressed-tint:96%;
         --neo-frosted-fade:140ms;
-        --neo-liquid-lighting:0;
-        --neo-liquid-tint:68%;
-        --neo-liquid-frost:0px;
+        /* Compact controls. Larger surfaces keep their own optical settings. */
+        --neo-liquid-lighting:1;
+        --neo-liquid-light-bevel:3px;
+        --neo-liquid-shadow-intensity:.53;
+        --neo-liquid-tint:35%;
+        --neo-liquid-accent-tint:88%;
+        --neo-liquid-adaptive-contrast:1;
+        --neo-liquid-contrast-tint:52%;
+        --neo-liquid-contrast-highlight:100%;
+        --neo-liquid-frost:4px;
         --neo-liquid-fallback-frost:14px;
         --neo-liquid-saturation:120%;
         --neo-liquid-crystal-rim:1;
-        --neo-liquid-rim:65%;
-        --neo-liquid-rim-light:1;
-        --neo-liquid-rim-width:12px;
-        --neo-liquid-edge-contrast:0;
+        --neo-liquid-rim:35%;
+        --neo-liquid-rim-light:1.2;
+        --neo-liquid-rim-width:8px;
+        --neo-liquid-edge-contrast:1;
         --neo-liquid-renderer:auto;
         --neo-liquid-quality:auto;
         --neo-liquid-bend:170%;
@@ -64,6 +71,15 @@
         --neo-liquid-highlight-fade:240ms;
         --neo-liquid-hover:.28;
         --neo-liquid-pressed:1;
+    }
+    :where(:root.dark) {
+        --neo-liquid-lighting:1;
+        --neo-liquid-tint:58%;
+        --neo-liquid-rim:32%;
+        --neo-liquid-light-intensity:.5;
+        --neo-liquid-press-intensity:30%;
+        --neo-liquid-contrast-tint:80%;
+        --neo-liquid-contrast-highlight:16%;
     }
 }
 
@@ -175,6 +191,12 @@ neo-material-face {
     background:color-mix(in srgb,var(--neo-fill) var(--glass-tint),transparent);
     -webkit-backdrop-filter:blur(var(--neo-liquid-fallback-frost));
     backdrop-filter:blur(var(--neo-liquid-fallback-frost));
+}
+/* Preserve semantic fills and any stronger user tint. The detector only
+   marks the face, so selecting a Toggle needs no JS remeasurement. */
+:where(button:not([data-neo-variant=Default],[data-neo-variant=Destructive],[aria-pressed=true])) > neo-material-face[data-contrast-boost] {
+    --glass-tint:max(var(--base-tint),var(--neo-liquid-contrast-tint));
+    --press-intensity:min(var(--neo-liquid-press-intensity),var(--neo-liquid-contrast-highlight));
 }
 neo-material-face[data-pressed] > .neo-glass-surface { --glass-tint:var(--neo-liquid-pressed-tint,var(--resting-tint)); }
 neo-material-face[data-glass-ready] { background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none; }

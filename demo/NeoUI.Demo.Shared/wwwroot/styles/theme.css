@@ -7,10 +7,18 @@
   /* Light Mode (Default) */
   :root {
     /* Shared by Button and Toggle. Scope any token further on a subtree. */
-    --neo-liquid-lighting: 0;
-    --neo-liquid-tint: 68%;
-    --neo-liquid-rim: 65%;
-    --neo-liquid-rim-width: 12px;
+    --neo-liquid-lighting: 1;
+    --neo-liquid-tint: 35%;
+    --neo-liquid-frost: 4px;
+    --neo-liquid-rim: 35%;
+    --neo-liquid-rim-width: 8px;
+    --neo-liquid-rim-light: 1.2;
+    --neo-liquid-edge-contrast: 1;
+    --neo-liquid-light-bevel: 3px;
+    --neo-liquid-shadow-intensity: .53;
+    --neo-liquid-adaptive-contrast: 1;
+    --neo-liquid-contrast-tint: 52%;
+    --neo-liquid-contrast-highlight: 100%;
     --neo-frosted-tint: 76%;
     --neo-frosted-frost: 14px;
 
@@ -70,8 +78,12 @@
   }
 
   .dark {
-    /* Only the differences. Rim width and frost still follow the light values. */
+    /* Dark overrides. Rim width and frost still follow the light values. */
     --neo-liquid-lighting: 1;
+    --neo-liquid-light-intensity: .5;
+    --neo-liquid-press-intensity: 30%;
+    --neo-liquid-contrast-tint: 80%;
+    --neo-liquid-contrast-highlight: 16%;
     --neo-liquid-tint: 58%;
     --neo-liquid-rim: 32%;
     --neo-frosted-tint: 82%;

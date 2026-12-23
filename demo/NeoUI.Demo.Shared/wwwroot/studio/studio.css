@@ -66,7 +66,13 @@
     background:#14463b; color:white;
 }
 .studio-scene > img, .studio-scene::after { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-.studio-scene::after { content:""; pointer-events:none; background:linear-gradient(155deg,#051f253d,transparent 33%),linear-gradient(0deg,#05191dda,transparent 48%); }
+.studio-scene::after { content:""; pointer-events:none; }
+.studio-boost { display:none; }
+.studio-preview:has(.studio-play [data-contrast-boost]) .studio-boost { display:inline; color:var(--primary); order:1; }
+@media (max-width:650px) {
+    .studio-engine { flex-wrap:wrap; max-width:125px; min-height:40px; justify-content:end; }
+    .studio-engine .studio-boost { width:100%; text-align:right; font-size:11px; }
+}
 .studio-scene > :not(img) { position:absolute; z-index:1; }
 .studio-counter { left:var(--pad); top:var(--pad); height:52px; font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:.075em; gap:12px; text-shadow:0 1px 5px #001c27aa; }
 .studio-counter i { height:1px; width:48px; background:currentColor; opacity:.85; }

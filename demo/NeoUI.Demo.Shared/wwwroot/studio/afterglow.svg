@@ -28,4 +28,18 @@
     <use xlink:href="#fan"/><use xlink:href="#fan" y="80"/><use xlink:href="#fan" y="160"/>
   </g>
   <path fill="url(#texture)" opacity=".28" d="M0 0H1400V1100H0Z"/>
+
+  <!-- Include the caption shading in the source seen by both backdrop renderers. -->
+  <defs>
+    <linearGradient id="caption" x1="0" x2="0" y1="1" y2=".52">
+      <stop stop-color="#05191d" stop-opacity=".855"/>
+      <stop offset="1" stop-color="#05191d" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="counter" x2=".2" y2=".33">
+      <stop stop-color="#051f25" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#051f25" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="100%" height="100%" fill="url(#caption)"/>
+  <rect width="100%" height="100%" fill="url(#counter)"/>
 </svg>

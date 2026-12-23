@@ -21,13 +21,14 @@ internal sealed record StudioGroup(string Name, string Icon, params StudioSettin
 
 internal sealed class StudioSettings
 {
-    private static readonly StudioGroup Lamp = new("Lighting", "sun",
+    private static StudioGroup Lighting(bool enabled, bool liquid = false) => new("Lighting", "sun",
+        new("lighting", "Lighting enabled", enabled ? 1 : 0, 0, 1, "", Night: liquid ? 1 : null),
         new("light-direction", "Direction", 315, 0, 360, "°"),
-        new("light-intensity", "Light intensity", 70, Unit: "ratio"),
-        new("light-bevel", "Bevel size", 4, 0, 24, "px"),
+        new("light-intensity", "Light intensity", 70, Unit: "ratio", Night: liquid ? 50 : null),
+        new("light-bevel", "Bevel size", liquid ? 3 : 4, 0, 24, "px"),
         new("shadow-offset", "Shadow offset", 4, 0, 24, "px"),
         new("shadow-depth", "Shadow depth", 4, 0, 16, "px"),
-        new("shadow-intensity", "Shadow intensity", 100, 0, 200, "ratio"));
+        new("shadow-intensity", "Shadow intensity", liquid ? 53 : 100, 0, 200, "ratio"));
 
     private static readonly StudioGroup Optics = new("Refraction", "scan",
         new("renderer", "Renderer", 0, Options: ["auto","webgl","css"]),
@@ -50,13 +51,10 @@ internal sealed class StudioSettings
         new("press-extension", "Extension", 6, 0, 14, ""),
         new("press-travel", "Travel", 8, 0, 16, ""),
         new("press-radius", "Highlight radius", 64, 12, 120, "px"),
-        new("press-intensity", "Highlight", 72),
+        new("press-intensity", "Highlight", 72, Night: 30),
         new("highlight-rise", "Highlight fade in", 110, 0, 400, "ms"),
         new("highlight-fade", "Highlight fade out", 240, 0, 600, "ms"),
         new("press-hold", "Minimum hold", 80, 0, 350, "ms"));
-
-    private static StudioGroup Lighting(int light, int? dark = null) =>
-        new(Lamp.Name, Lamp.Icon, [new("lighting", "Lighting enabled", light, 0, 1, "", dark), .. Lamp.Fields]);
 
     private readonly MaterialPreset _preset;
     public StudioGroup[] Groups { get; }
@@ -72,15 +70,19 @@ internal sealed class StudioSettings
     {
         MaterialPreset.Liquid => [
             new("Surface", "layers",
-                new("tint", "Tint", 68, Night: 58),
+                new("tint", "Tint", 35, Night: 58),
                 new("accent-tint", "Selected tint", 88),
-                new("frost", "Frost", 0, 0, 12, "px"),
+                new("frost", "Frost", 4, 0, 12, "px"),
                 new("crystal-rim", "Crystal rim", 1, 0, 1, ""),
-                new("rim-width", "Rim width", 12, 0, 14, "px"),
-                new("rim", "Rim strength", 65, Night: 32),
-                new("rim-light", "Rim light", 100, 0, 200, "ratio"),
-                new("edge-contrast", "Boost edge contrast", 0, 0, 1, "")),
-            Lighting(0, 1), Optics, Press],
+                new("rim-width", "Rim width", 8, 0, 14, "px"),
+                new("rim", "Rim strength", 35, Night: 32),
+                new("rim-light", "Rim light", 120, 0, 200, "ratio"),
+                new("edge-contrast", "Boost edge contrast", 1, 0, 1, ""),
+                new("adaptive-contrast", "Adaptive contrast", 1, 0, 1, "")),
+            new("Contrast limits", "contrast",
+                new("contrast-tint", "Minimum tint", 52, Night: 80),
+                new("contrast-highlight", "Maximum highlight", 100, Night: 16)),
+            Lighting(true, liquid: true), Optics, Press],
         MaterialPreset.Frosted => [
             new("Surface", "layers",
                 new("tint", "Tint", 76, Night: 82),
@@ -91,8 +93,8 @@ internal sealed class StudioSettings
                 new("hover-tint", "Hover tint", 88),
                 new("pressed-tint", "Pressed tint", 96),
                 new("fade", "Fade", 140, 0, 400, "ms")),
-            Lighting(0)],
-        MaterialPreset.Sculpted => [Lighting(1),
+            Lighting(false)],
+        MaterialPreset.Sculpted => [Lighting(true),
             new("Press", "pointer", new StudioSetting("pressed", "Brightness", 94, 50, 110, "ratio"))],
         _ => []
     };

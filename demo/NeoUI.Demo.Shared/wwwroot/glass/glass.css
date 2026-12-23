@@ -1,3 +1,15 @@
+/* Keep the raw studies on their original settings while the component
+   provider evolves independently. */
+.glass-demo {
+    --neo-liquid-adaptive-contrast:0;
+    --neo-liquid-frost:0px;
+    --neo-liquid-edge-contrast:0;
+    --neo-liquid-rim-width:12px;
+    --neo-liquid-rim-light:1;
+    --neo-liquid-rim:65%;
+    --neo-liquid-lighting:0;
+    --neo-liquid-press-intensity:72%;
+}
 /* Self-contained opt-in demo styles: no Tailwind compilation required. */
 .glass-demo { --paper:#f5f3ea; --ink:#172c2a; --muted:#526660; --line:#ccd3c8; --surface:rgba(248,249,240,.76); --selected:#d8e8ce; background:var(--paper); color:var(--ink); min-height:100vh; font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif; }
 .glass-demo[data-palette=dark] { --paper:#101f23; --ink:#f2f4e9; --muted:#b1c7c4; --line:#3d5354; --surface:rgba(20,40,43,.85); --selected:#35554c; }

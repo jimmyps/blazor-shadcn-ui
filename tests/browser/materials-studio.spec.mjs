@@ -11,6 +11,14 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
     try {
         const page = await browser.newPage({viewport:{width:1280,height:900}});
         await page.route(/^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net|unpkg\.com)\//,r=>r.abort());
+        await page.addInitScript(() => {
+            window.thumbnailReads = 0;
+            const read = CanvasRenderingContext2D.prototype.getImageData;
+            CanvasRenderingContext2D.prototype.getImageData = function(...args) {
+                if (this.canvas.width === 48 && this.canvas.height === 48) window.thumbnailReads++;
+                return read.apply(this,args);
+            };
+        });
         const errors = [];
         page.on('pageerror',e=>errors.push(e.message));
         const button = name => page.getByRole('button',{name,exact:true});
@@ -34,6 +42,45 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
         const initialRenderer = wk ? 'webgl-picture' : 'native-svg-backdrop';
         await page.goto(url.href);
         await engine(initialRenderer);
+        await token('liquid-tint','35%');
+        await token('liquid-rim-width','8px');
+        await token('liquid-rim-light','1.2');
+        await token('liquid-frost','4px');
+        await token('liquid-light-bevel','3px');
+        await token('liquid-shadow-intensity','0.53');
+        const boost = on => page.waitForFunction(on=>
+            document.querySelector('.studio-play neo-material-face').hasAttribute('data-contrast-boost') === on,on);
+        const protectedTint = () => page.locator('.studio-play neo-material-face').evaluate(el=>
+            getComputedStyle(el).getPropertyValue('--glass-tint').trim());
+        await button('Ink').click();
+        await scene('Ink');
+        await boost(true);
+        assert.match(await protectedTint(), /52%/);
+        await page.getByLabel('Adaptive contrast').uncheck();
+        await boost(false);
+        assert.equal(await protectedTint(),'35%');
+        await page.getByLabel('Adaptive contrast').check();
+        await boost(true);
+        await button('White').click();
+        await scene('White');
+        await boost(false);
+        await mode('Dark');
+        await token('liquid-press-intensity','30%');
+        await token('liquid-light-intensity','0.5');
+        await boost(true);
+        assert.match(await protectedTint(), /80%/);
+        await button('Favorite').click();
+        await favorite(true);
+        assert.equal(await page.locator('.studio-favorite neo-material-face').evaluate(el=>
+            getComputedStyle(el).getPropertyValue('--glass-tint').trim()),'88%');
+        await button('Favorite').click();
+        await favorite(false);
+        await mode('Light');
+        await button('Stillwater').click();
+        await scene('Stillwater');
+        await boost(true);
+        const reads = await page.evaluate(()=>window.thumbnailReads);
+        assert.ok(reads > 0);
         const canSelect = () => page.locator('.studio-panel h2').evaluate(el=>
             el.dispatchEvent(new Event('selectstart',{bubbles:true,cancelable:true})));
         const outside = await page.locator('.studio-panel h2').boundingBox();
@@ -53,6 +100,7 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
             await control.locator('[data-pressed]').waitFor({state:'detached'});
             assert.equal(await duration(),.24);
         }
+        assert.equal(await page.evaluate(()=>window.thumbnailReads),reads);
         await favorite(false);
         await button('Play').waitFor();
         const pointer = type => button('Play').dispatchEvent(type,
@@ -90,6 +138,9 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
         await favorite(true);
 
         const tint = page.getByRole('slider',{name:'Tint',exact:true});
+        await page.locator('.studio-section summary').filter({hasText:'Lighting'}).click();
+        await page.getByLabel('Lighting enabled',{exact:true}).uncheck();
+        await token('liquid-lighting','0');
         await tint.fill('43');
         await token('liquid-tint','43%');
         await mode('Dark');
@@ -104,6 +155,7 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
         assert.match(await code.inputValue(),/:root \{[^}]*--neo-liquid-tint: 43%;[^}]*\}\s*:root.dark \{[^}]*--neo-liquid-tint: 33%;/);
         await button('Use light settings').click();
         await token('liquid-lighting','0');
+        await token('liquid-press-intensity','72%');
         assert.doesNotMatch(await code.inputValue(),/:root.dark/);
         await mode('Light');
         await tint.fill('51');

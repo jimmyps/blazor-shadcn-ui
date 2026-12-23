@@ -35,6 +35,7 @@
                 <span class="studio-engine" aria-label="Active renderer">
                     @if (Preset == MaterialPreset.Liquid)
                     {
+                        <span class="studio-boost">Contrast boosted</span>
                         <span class="studio-default">CSS frost</span><span class="studio-svg">SVG backdrop</span>
                         <span class="studio-webgl">WebGL 2</span><span class="studio-art">SVG artwork</span>
                     }
@@ -113,6 +114,10 @@
                 {
                     <details @key="group" open="@(group == Settings.Groups[0])" class="studio-section">
                         <summary><LucideIcon Name="@group.Icon" Size="18" /> @group.Name <LucideIcon Name="chevron-down" Size="16" /></summary>
+                        @if (group.Name == "Contrast limits")
+                        {
+                            <p class="studio-tip">These limits apply to unselected controls when the backdrop makes the label harder to read.</p>
+                        }
                         @foreach (var field in group.Fields)
                         {
                             var value = Settings.Read(field, Dark);
@@ -182,7 +187,7 @@
 
     private readonly Scene[] Scenes = [
         new("Stillwater", "Alpine series", "_content/NeoUI.Demo.Shared/studio/stillwater.svg", "Pine-covered mountain ridges reflected in a turquoise lake at sunset"),
-        new("Quiet coast", "Coastal series", "_content/NeoUI.Demo.Shared/glass/landscape.svg", "A coral sun, a cobalt arch and a lime ribbon"),
+        new("Quiet coast", "Coastal series", "_content/NeoUI.Demo.Shared/studio/coast.svg", "A coral sun, a cobalt arch and a lime ribbon"),
         new("Afterglow", "Color studies", "_content/NeoUI.Demo.Shared/studio/afterglow.svg", "Bands of lavender and orange against a deep violet sky"),
         Scene.Color("White", "#FFFFFF", "dark"),
         Scene.Color("Ivory", "#F6F2E9", "dark"),
@@ -211,6 +216,7 @@
             "rim-light" or "rim" when Preset == MaterialPreset.Liquid => Get("crystal-rim") == 0,
             "frost" or "bend" or "depth" or "zoom" or "quality" or "dispersion" or "squircle" when
                 Preset == MaterialPreset.Liquid && (Get("renderer") == 2 || Get("rim-width") == 0) => true,
+            "contrast-tint" or "contrast-highlight" => Get("adaptive-contrast") == 0,
             "dispersion" => Get("quality") != 2,
             "press-extension" or "press-elasticity" or "press-travel" => Get("press-stretch") == 0,
             _ => false

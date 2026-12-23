@@ -52,13 +52,19 @@ test('ordinary gallery controls follow the theme, preserve state and release Liq
         assert.equal(await page.evaluate(()=>localStorage.getItem('neoMaterial')),'Liquid');
         const mode = page.getByLabel('Toggle dark mode').first();
         const lamp = () => face.evaluate(el=>getComputedStyle(el.firstElementChild,'::before').opacity);
-        assert.equal(await lamp(),'0');
+        const profile = () => face.evaluate(el=>{
+            const css = getComputedStyle(el);
+            return ['tint','rim','rim-width','frost','press-intensity'].map(k=>css.getPropertyValue('--neo-liquid-'+k).trim());
+        });
+        assert.deepEqual(await profile(),['35%','35%','8px','4px','72%']);
+        assert.equal(await lamp(),'1');
         await mode.click();
         await page.waitForSelector('html.dark');
+        assert.deepEqual(await profile(),['58%','32%','8px','4px','30%']);
         assert.equal(await lamp(),'1');
         await mode.click();
         await page.waitForSelector('html:not(.dark)');
-        assert.equal(await lamp(),'0');
+        assert.equal(await lamp(),'1');
         await page.keyboard.press('Escape');
         await page.goto(base+'/components/toggle');
         const basic = page.locator('div:has(> p:text("Pressed:")) > button[aria-pressed]').first();
@@ -89,7 +95,7 @@ test('light values, partial dark overrides and subtree motion compose without re
         const target = page.locator('button[data-neo-variant=Secondary]').first();
         await target.locator('[data-glass-ready]').waitFor();
         await page.addStyleTag({content:`
-            :root { --neo-liquid-tint:43%; --neo-liquid-rim-width:6px; --neo-liquid-press-mouse-grow:10; }
+            :root { --neo-liquid-lighting:0; --neo-liquid-tint:43%; --neo-liquid-rim-width:6px; --neo-liquid-press-mouse-grow:10; }
             :root.dark { --neo-liquid-lighting:1; --neo-liquid-rim-width:0px; }
             .quiet-zone { --neo-liquid-press-mouse-grow:0; --neo-liquid-tint:23%; }`});
         const values = () => target.evaluate(el => {

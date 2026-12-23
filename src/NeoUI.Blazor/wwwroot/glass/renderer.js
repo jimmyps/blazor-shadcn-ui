@@ -28,6 +28,7 @@ SOFTWARE.
  * https://github.com/0kzh/glisse
  */
 import { createPictureLens, rimLight } from './picture.js';
+import { needsContrast } from './contrast.js';
 import { mountButtonPress } from './press.js';
 import { packedMap, maps } from './packed.js';
 import { createFrameTask } from './frames.js';
@@ -52,6 +53,7 @@ function appearance(state, options) {
     state.scene = options.scene;
     state.panel = !!options.panel;
     state.rimWidth = options.rimWidth;
+    state.adaptivePalette = options.adaptivePalette;
     state.edgeContrast = options.edgeContrast || 0;
     state.rounding = state.panel ? '19px' : '999px';
     if (state.useNative===undefined || state.renderer!==options.renderer) {
@@ -137,11 +139,12 @@ function removeOptics(state) {
     state.surface.style.removeProperty('clip-path');
     state.surface.style.removeProperty('border-radius');
 }
-function backdropFor(element, overlap=false, box=element.getBoundingClientRect()) {
+function backdropFor(element, overlap=false, box=element.getBoundingClientRect(), localOnly=false) {
     for (const image of document.querySelectorAll('img[data-glass-backdrop]')) {
         // A local illustration moves with its controls. Fixed overlays still
         // need the live page (including text) behind them.
         const local=image.dataset.glassBackdrop==='local';
+        if (localOnly && !local) continue;
         if (local && !image.parentElement.contains(element)) continue;
         if (!image.complete || !image.naturalWidth) continue;
         const at=image.getBoundingClientRect();
@@ -250,6 +253,10 @@ function invalidateScene(event) {
         // Scrolling the document cannot change a local control’s crop. Keep
         // resize, image load, preset and nested scroll invalidations intact.
         if (event?.type==='scroll' && event.target===document && state.localBackdrop) continue;
+        if (state.adaptivePalette && event?.type !== 'scroll' && state.visible !== false) {
+            state.task.wake();
+            continue;
+        }
         if (state.control && (state.useNative || !hasArtwork)) continue;
         if (state.refract && !state.inspector && state.visible !== false) state.task.wake();
     }
@@ -283,6 +290,12 @@ function render(state, geometry) {
     }
     const box=geometry?.box ?? element.getBoundingClientRect();
     const artwork=geometry ? geometry.source : sourceFor(state,box);
+    if (state.adaptivePalette && !solid) {
+        // Native SVG and CSS skip the picture renderer, but use the same local
+        // illustration for contrast. Fixed scrolling scenery is never sampled.
+        const local = artwork?.local ? artwork : hasArtwork && backdropFor(element,false,box,true);
+        element.toggleAttribute('data-contrast-boost', needsContrast(element, local, state.adaptivePalette));
+    } else if (state.control) element.removeAttribute('data-contrast-boost');
     state.localBackdrop=artwork?.local || (state.renderer && state.useNative);
     if(!artwork && !state.scene && !state.inspector && !state.useNative && state.refract && !solid && !document.hidden){
         const marked=state.features && contentBehind(state);
@@ -568,6 +581,7 @@ export function cleanup(id) {
     for(const media of [state.transparency,state.contrast,state.forced])media.removeEventListener('change',state.changed);
     removePicture(state);removeOptics(state);
     state.element.style.removeProperty('--active-left');state.element.style.removeProperty('--active-width');
+    state.element.removeAttribute('data-contrast-boost');
     state.element.dataset.glassMode='frost';delete state.element.dataset.glassReady;
     mounted.delete(state.element);
     instances.delete(id);if(!instances.size){detachObserver?.disconnect();detachObserver=null;}
