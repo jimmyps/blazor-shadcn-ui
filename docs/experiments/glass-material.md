@@ -21,7 +21,7 @@ Use [the demo theme](../../demo/NeoUI.Demo.Shared/wwwroot/styles/theme.css) as a
     --neo-liquid-light-bevel: 3px;
     --neo-liquid-shadow-intensity: 0.53;
     --neo-liquid-tint: 35%;
-    --neo-liquid-accent-tint: 88%;
+    --neo-liquid-accent-tint: 70%;
     --neo-liquid-frost: 4px;
     --neo-liquid-rim-width: 8px;
     --neo-liquid-rim: 35%;

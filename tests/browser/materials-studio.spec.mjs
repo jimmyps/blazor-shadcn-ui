@@ -43,6 +43,7 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
         await page.goto(url.href);
         await engine(initialRenderer);
         await token('liquid-tint','35%');
+        await token('liquid-accent-tint','70%');
         await token('liquid-lighting','1');
         await token('liquid-rim-width','8px');
         await token('liquid-rim-light','1.2');
@@ -79,7 +80,7 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
         await button('Favorite').click();
         await favorite(true);
         assert.equal(await page.locator('.studio-favorite neo-material-face').evaluate(el=>
-            getComputedStyle(el).getPropertyValue('--glass-tint').trim()),'88%');
+            getComputedStyle(el).getPropertyValue('--glass-tint').trim()),'70%');
         await button('Favorite').click();
         await favorite(false);
         await mode('Light');
@@ -249,6 +250,9 @@ test('provider selection bars magnify locally, commit once and clean up across m
         await page.getByRole('link',{name:'Nav & segments'}).click();
         await ready();
         await scene('Sunrise');
+        const selectedTints = () => page.locator('[data-neo-selection] .neo-glass-active')
+            .evaluateAll(items=>items.map(el=>getComputedStyle(el).getPropertyValue('--accent-tint').trim()));
+        assert.deepEqual(await selectedTints(),['70%','70%']);
         assert.equal(await page.getByLabel('Adaptive contrast').isChecked(),false);
         const explore=button('Explore'), stays=button('Stays'), one=radio('Day 1'), two=radio('Day 2');
         await page.waitForFunction(()=>document.querySelector('.studio-days [aria-checked=true]'));
@@ -298,6 +302,7 @@ test('provider selection bars magnify locally, commit once and clean up across m
         await button('Dark').click();
         await page.waitForFunction(()=>[...document.querySelectorAll('[data-neo-selection] > neo-material-face > .neo-glass-surface')]
             .every(el=>getComputedStyle(el,'::before').opacity==='0'));
+        assert.deepEqual(await selectedTints(),['70%','70%']);
         await button('Ink').click();
         await stays.click();
         await scene('Pine lodge');

@@ -72,6 +72,7 @@ test('ordinary gallery controls follow the theme, preserve state and release Liq
         await basic.press('Space');
         await page.getByText('Pressed: True',{exact:true}).waitFor();
         assert.equal(await basic.getAttribute('aria-pressed'),'true');
+        assert.equal(await basic.evaluate(el=>getComputedStyle(el).getPropertyValue('--glass-tint').trim()),'70%');
         assert(await basic.evaluate(el=>el===document.activeElement));
         await open();
         await choose('Classic');

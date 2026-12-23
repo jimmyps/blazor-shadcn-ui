@@ -17,7 +17,7 @@
         --neo-liquid-light-bevel:3px;
         --neo-liquid-shadow-intensity:.53;
         --neo-liquid-tint:35%;
-        --neo-liquid-accent-tint:88%;
+        --neo-liquid-accent-tint:70%;
         --neo-liquid-adaptive-contrast:0;
         --neo-liquid-contrast-tint:52%;
         --neo-liquid-contrast-highlight:100%;
@@ -127,7 +127,7 @@
     --cast-intensity:var(--neo-liquid-shadow-intensity,var(--neo-shadow-intensity));
     --neo-fill:var(--neo-liquid-color,var(--background,#fff));
     --base-tint:var(--neo-liquid-tint);
-    --accent-tint:var(--neo-liquid-accent-tint,var(--neo-accent-tint,88%));
+    --accent-tint:var(--neo-liquid-accent-tint,var(--neo-accent-tint,70%));
     --glass-tint:var(--base-tint);
 }
 

@@ -89,7 +89,7 @@ internal sealed class StudioSettings
         MaterialPreset.Liquid => [
             new("Surface", "layers",
                 new("tint", "Tint", 35, Night: 58),
-                new("accent-tint", "Selected tint", 88),
+                new("accent-tint", "Selected tint", 70),
                 new("frost", "Frost", 4, 0, 12, "px"),
                 new("crystal-rim", "Crystal rim", 1, 0, 1, ""),
                 new("rim-width", "Rim width", 8, 0, 14, "px"),
