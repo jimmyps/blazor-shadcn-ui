@@ -44,7 +44,9 @@ Both controls in the toolbar use the same quieter motion and 6 px rim in either 
 | `--neo-sculpted-` | `color` and `pressed` brightness |
 | Each non-Classic material | `lighting` (0 or 1), `light-direction`, `light-intensity`, `light-bevel`, `shadow-offset`, `shadow-depth`, `shadow-intensity`. Shared lamp values use `--neo-light-*` and `--neo-shadow-*`. Overrides such as `--neo-liquid-shadow-offset` take precedence. |
 | `--neo-liquid-press-` | `profile` (auto, touch, mouse), `track`, `stretch`, `elasticity`, `extension`, `travel`, `slow`, `hold`, `key-hold`, `intensity`, `radius` and optional `radius-x`, `radius-y`. Each of `touch-` and `mouse-` takes `grow`, `k`, `d`, `return`, `settle`. |
-| `--neo-liquid-` feedback | `hover`, `pressed` and `highlight-fade` control contact light. `touch-action` defaults to manipulation. Reduced motion and contrast preferences take precedence. |
+| `--neo-liquid-` feedback | `hover` and `pressed` set contact light opacity. `highlight-rise` (110ms) and `highlight-fade` (240ms) control press and release separately. `touch-action` defaults to manipulation. Reduced motion and contrast preferences take precedence. |
+
+Pointer gestures suppress selection while a contact is active, including when it moves over nearby text. Releasing or cancelling the contact restores normal selection immediately, even while the highlight fades.
 
 Primary buttons and pressed toggles use the accent fill. Destructive actions retain their own palette and `--neo-destructive-tint`. Slider value zoom and the navigation selection lens stay in their respective playgrounds.
 

@@ -43,9 +43,10 @@
                 </span>
             </div>
             <AppProvider Material="@Preset">
-                <section class="studio-scene" aria-label="Slideshow preview" style="@Settings.Variables(Dark)" data-material="@Preset">
+                <section class="studio-scene" aria-label="Slideshow preview" style="@Settings.Variables(Dark)" data-material="@Preset"
+                         data-solid="@Flag(Current.Solid)" data-ink="@Current.Ink">
                     <img data-glass-backdrop="local" src="@Current.Image" alt="@Current.Description" />
-                    <div class="studio-counter" aria-hidden="true">0@(Index + 1) <i></i> 03</div>
+                    <div class="studio-counter" aria-hidden="true">@((Index + 1).ToString("D2")) <i></i> @Scenes.Length.ToString("D2")</div>
                     <Toggle Class="studio-control studio-favorite" @bind-Pressed="Current.Saved" aria-label="Favorite" title="Favorite">
                         <LucideIcon Name="heart" Size="23" />
                     </Toggle>
@@ -69,7 +70,7 @@
             <div class="studio-film" role="group" aria-label="Backdrop">
                 @foreach (var scene in Scenes)
                 {
-                    <button aria-label="@scene.Title" aria-pressed="@Flag(Current == scene)" @onclick="() => Select(scene)">
+                    <button data-solid="@Flag(scene.Solid)" title="@scene.Title" aria-label="@scene.Title" aria-pressed="@Flag(Current == scene)" @onclick="() => Select(scene)">
                         <img src="@scene.Image" alt="" />
                         @if (scene.Saved) { <LucideIcon Name="heart" Size="13" /> }
                     </button>
@@ -166,15 +167,28 @@
 </div>
 
 @code {
-    private sealed record Scene(string Title, string Collection, string Image, string Description)
+    private sealed record Scene(string Title, string Collection, string Image, string Description, string? Ink = null)
     {
         public bool Saved { get; set; }
+        public bool Solid => Ink is not null;
+
+        // Give the picture renderer the same flat color as the native backdrop.
+        public static Scene Color(string name, string hex, string ink)
+        {
+            var svg = $"<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'><rect width='1' height='1' fill='{hex}'/></svg>";
+            return new(name, $"Solid · {hex}", "data:image/svg+xml," + Uri.EscapeDataString(svg), "", ink);
+        }
     }
 
     private readonly Scene[] Scenes = [
         new("Stillwater", "Alpine series", "_content/NeoUI.Demo.Shared/studio/stillwater.svg", "Pine-covered mountain ridges reflected in a turquoise lake at sunset"),
         new("Quiet coast", "Coastal series", "_content/NeoUI.Demo.Shared/glass/landscape.svg", "A coral sun, a cobalt arch and a lime ribbon"),
-        new("Afterglow", "Color studies", "_content/NeoUI.Demo.Shared/studio/afterglow.svg", "Bands of lavender and orange against a deep violet sky")
+        new("Afterglow", "Color studies", "_content/NeoUI.Demo.Shared/studio/afterglow.svg", "Bands of lavender and orange against a deep violet sky"),
+        Scene.Color("White", "#FFFFFF", "dark"),
+        Scene.Color("Ivory", "#F6F2E9", "dark"),
+        Scene.Color("Mist", "#DDE7F3", "dark"),
+        Scene.Color("Slate", "#384658", "light"),
+        Scene.Color("Ink", "#131518", "light")
     ];
     private static readonly MaterialPreset[] Presets = Enum.GetValues<MaterialPreset>();
     private readonly Dictionary<MaterialPreset, StudioSettings> Profiles = Presets.ToDictionary(m => m, m => new StudioSettings(m));

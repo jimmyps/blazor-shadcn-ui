@@ -185,8 +185,8 @@
 .camera-heart[aria-pressed=true] svg { fill:currentColor;color:#c92a45; }
 [data-palette=dark] .camera-heart[aria-pressed=true] svg { color:#ff8ba0; }
 .camera-heart .neo-glass-optics [data-rim] { display:none; }
-.camera-heart neo-material-face[data-pressed]::after { opacity:.85;transition:none; }
 @media(hover:hover) { .camera-heart:hover neo-material-face::after { opacity:.24; } }
+.camera-heart neo-material-face[data-pressed]::after { opacity:.85; }
 .camera-dock {
     display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:28px;
     border-radius:30px;padding:20px 28px 14px;font-size:14px;font-weight:620;

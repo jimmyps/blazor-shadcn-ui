@@ -249,7 +249,12 @@
 .lab-glass-face::after {
  content:"";position:absolute;inset:0;border-radius:inherit;transform:var(--press-transform,none);
  background:radial-gradient(ellipse var(--press-radius,82px) var(--press-radius,48px) at var(--glass-contact-x,50%) var(--glass-contact-y,50%),rgb(255 255 255 / var(--press-intensity,72%)),transparent);
- box-shadow:inset 0 0 0 1px rgb(255 255 255 / 60%);opacity:0;transition:opacity 160ms;
+ box-shadow:inset 0 0 0 1px rgb(255 255 255 / 60%);opacity:0;
+ transition:opacity var(--neo-liquid-highlight-fade,240ms) cubic-bezier(.25,0,.25,1);
+}
+.lab-glass-face:where([data-pressed])::after {
+ transition-duration:var(--neo-liquid-highlight-rise,110ms);
+ transition-timing-function:cubic-bezier(.2,.65,.35,1);
 }
 @media (hover:hover) and (pointer:fine) {
  .lab-material-button:enabled:hover { --frost-fill:82%;--material-rim:62%; }
@@ -258,7 +263,7 @@
 .lab-material-button[data-neo-material=Frosted]:enabled:active { --frost-fill:94%;--material-rim:90%; }
 .lab-material-button[data-neo-material=Frosted]:enabled:active::before { transition:none; }
 .lab-material-button:enabled neo-material-face[data-pressed]::after,
-.lab-material-button:enabled:active neo-material-face::after { opacity:1;transition:none; }
+.lab-material-button:enabled:active neo-material-face::after { opacity:1; }
 @media(prefers-reduced-motion:reduce) {
  .lab-material-button[data-neo-material=Liquid] :is(.neo-glass-surface,.neo-material-label),.lab-glass-face::after { transform:none; }
  .lab-glass-face::after,.lab-material-button[data-neo-material=Frosted]::before { transition:none; }

@@ -79,6 +79,10 @@ test('glass press stretches the label with the face, tracks contact and returns 
         await button('Mouse').click();
         await page.getByLabel('Stretch enabled').uncheck();
         await page.getByLabel('Track pointer').uncheck();
+        // Blazor Server applies the checkbox value to the inherited gesture
+        // settings asynchronously. A new press samples it only at contact.
+        await page.waitForFunction(el=>getComputedStyle(el).getPropertyValue('--press-track').trim()==='0',
+            await save.elementHandle());
         await hold('mouse');
         await page.mouse.move(x+45,y);
         await page.waitForTimeout(200);

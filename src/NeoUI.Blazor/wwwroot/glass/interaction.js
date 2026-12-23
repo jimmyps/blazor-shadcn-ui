@@ -40,6 +40,9 @@ export function bindInteraction(host, signal, {
     function cancelled(event) {
         if (event.pointerId === active?.id) interrupt();
     }
+    function preventSelection(event) {
+        event.preventDefault();
+    }
     function hidden() {
         if (document.hidden) interrupt();
     }
@@ -51,6 +54,9 @@ export function bindInteraction(host, signal, {
         const listeners = new AbortController();
         active = {id:event.pointerId, x:event.clientX, y:event.clientY, dragged:false, listeners};
         const options = {signal:listeners.signal};
+        // A pull can cross selectable labels outside the original hit area.
+        // Block only selection initiation, keeping native focus, click and scrolling.
+        document.addEventListener('selectstart', preventSelection, {...options, capture:true});
         if (move) window.addEventListener('pointermove', track, {...options, passive:true});
         window.addEventListener('pointerup', up, {...options, capture:true});
         window.addEventListener('pointercancel', cancelled, {...options, capture:true});

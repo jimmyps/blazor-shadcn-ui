@@ -27,7 +27,7 @@
     .material-trigger > :is(.lab-material-label,[data-neo-placeholder],svg) { transform:var(--press-transform,none); }
 }
 @media (hover:hover) and (pointer:fine) { .material-trigger:hover .lab-glass-face::after { opacity:.3; } }
-.material-trigger .lab-glass-face[data-pressed]::after { opacity:.95;transition:none; }
+.material-trigger .lab-glass-face[data-pressed]::after { opacity:.95; }
 .trip-output { position:absolute;bottom:30px;color:white;font-size:14px;text-shadow:0 1px 4px #092c2e;padding:0 20px;text-align:center; }
 .lab-adjust { border:1px solid var(--line);border-radius:26px;padding:23px 22px; }
 .lab-adjust h2,.lab-studies h2,.lab-foot h2 { margin:0 0 20px;font-size:32px;letter-spacing:-.04em; }

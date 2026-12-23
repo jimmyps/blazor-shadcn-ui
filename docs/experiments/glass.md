@@ -22,6 +22,8 @@ The recovered v26 Site source at `72b5e3f0` records the original local `feat/neo
 
 Use the slideshow to try Button (previous, play/pause and next) and Toggle (favorite per scene). The controls sit inside an `AppProvider` with a local material selection. Their ordinary event handlers and pressed state survive material changes. The renderer indicator follows the active surface. Liquid uses the marked illustration as the local WebGL source on browsers without a native SVG backdrop.
 
+The backdrop strip has three illustrations and five solid colors (White, Ivory, Mist, Slate and Ink). The solid samples omit the illustration shading and use a one-pixel SVG so the same renderer stays active. Under **Press & stretch**, adjust **Highlight fade in** and **Highlight fade out** to tune Liquid feedback.
+
 Choose Classic for the unmodified baseline or tune Sculpted, Frosted and Liquid individually. Light supplies the base values. In Dark, the undo icon next to a field removes just its override. **Use light settings** clears every dark override for that material. **Reset** restores only the current material and mode. **Theme CSS** includes the base tokens and any remaining dark overrides. Edits last until you leave or reload the page. The gallery preference and the original Glass Lab settings stay separate.
 
 Run `NEOUI_DEMO_URL=http://127.0.0.1:3000 node --test tests/browser/materials-studio.spec.mjs` with the demo running and the browser test dependencies installed. Set `NEOUI_WEBKIT=1` for WebKit.

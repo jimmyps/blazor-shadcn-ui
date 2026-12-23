@@ -60,7 +60,8 @@
         --neo-liquid-press-key-hold:120ms;
         --neo-liquid-press-intensity:72%;
         --neo-liquid-press-radius:64px;
-        --neo-liquid-highlight-fade:160ms;
+        --neo-liquid-highlight-rise:110ms;
+        --neo-liquid-highlight-fade:240ms;
         --neo-liquid-hover:.28;
         --neo-liquid-pressed:1;
     }
@@ -142,6 +143,8 @@
 :where(button[data-neo-material=Liquid]) {
     background-color:transparent;
     touch-action:var(--neo-liquid-touch-action,manipulation);
+    -webkit-user-select:none;
+    user-select:none;
     --glass-rim:var(--neo-liquid-rim);
     --rim-light:var(--neo-liquid-rim-light);
     --rim-contrast:var(--neo-liquid-edge-contrast);
@@ -207,13 +210,18 @@ neo-material-face [data-rim] { display:none; }
 neo-material-face::after {
     content:"";transform:var(--press-transform,none);
     background:radial-gradient(ellipse var(--press-radius,var(--neo-liquid-press-radius-x,var(--neo-liquid-press-radius))) var(--press-radius,var(--neo-liquid-press-radius-y,var(--neo-liquid-press-radius))) at var(--glass-contact-x,50%) var(--glass-contact-y,50%),rgb(255 255 255 / var(--press-intensity,var(--neo-liquid-press-intensity))),transparent);
-    box-shadow:inset 0 0 0 1px rgb(255 255 255 / 60%);opacity:0;transition:opacity var(--neo-liquid-highlight-fade);
+    box-shadow:inset 0 0 0 1px rgb(255 255 255 / 60%);opacity:0;
+    transition:opacity var(--neo-liquid-highlight-fade) cubic-bezier(.25,0,.25,1);
 }
 @media (hover:hover) and (pointer:fine) {
     :where(button:enabled:hover) > neo-material-face::after { opacity:var(--neo-liquid-hover); }
 }
-:where(button:enabled) > neo-material-face[data-pressed]::after,
-:where(button:enabled:active) > neo-material-face::after { opacity:var(--neo-liquid-pressed);transition:none; }
+:where(button:enabled) > neo-material-face:where([data-pressed])::after,
+:where(button:enabled:active) > neo-material-face::after {
+    opacity:var(--neo-liquid-pressed);
+    transition-duration:var(--neo-liquid-highlight-rise);
+    transition-timing-function:cubic-bezier(.2,.65,.35,1);
+}
 @media (prefers-reduced-motion:reduce) {
     button[data-neo-material] { transition:none; }
     neo-material-face::after,neo-material-face > .neo-glass-surface,.neo-material-label { transform:none;transition:none; }

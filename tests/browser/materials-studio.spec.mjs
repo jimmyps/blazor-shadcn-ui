@@ -34,6 +34,43 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
         const initialRenderer = wk ? 'webgl-picture' : 'native-svg-backdrop';
         await page.goto(url.href);
         await engine(initialRenderer);
+        const canSelect = () => page.locator('.studio-panel h2').evaluate(el=>
+            el.dispatchEvent(new Event('selectstart',{bubbles:true,cancelable:true})));
+        const outside = await page.locator('.studio-panel h2').boundingBox();
+        for (const control of [button('Play'),button('Favorite')]) {
+            const rect = await control.boundingBox();
+            const face = control.locator('neo-material-face');
+            const duration = () => face.evaluate(el=>parseFloat(getComputedStyle(el,'::after').transitionDuration));
+            await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);
+            await page.mouse.down();
+            await control.locator('[data-pressed]').waitFor();
+            assert.equal(await duration(),.11);
+            assert.equal(await canSelect(),false);
+            await page.mouse.move(outside.x+20,outside.y+10,{steps:6});
+            assert.equal(await page.evaluate(()=>getSelection().toString()),'');
+            await page.mouse.up();
+            assert.equal(await canSelect(),true);
+            await control.locator('[data-pressed]').waitFor({state:'detached'});
+            assert.equal(await duration(),.24);
+        }
+        await favorite(false);
+        await button('Play').waitFor();
+        const pointer = type => button('Play').dispatchEvent(type,
+            {pointerType:'touch',pointerId:7,isPrimary:true,button:0});
+        await pointer('pointerdown');
+        assert.equal(await canSelect(),false);
+        await pointer('pointercancel');
+        assert.equal(await canSelect(),true);
+        await page.emulateMedia({reducedMotion:'reduce'});
+        await button('Play').focus();
+        await page.keyboard.down('Space');
+        const held = page.locator('.studio-play [data-pressed]');
+        await held.waitFor();
+        assert.equal(await held.evaluate(el=>getComputedStyle(el,'::after').transitionDuration),'0s');
+        assert.equal(await canSelect(),true);
+        await button('Favorite').focus();
+        await page.keyboard.up('Space');
+        await page.emulateMedia({reducedMotion:'no-preference'});
         const stored = () => page.evaluate(()=>localStorage.getItem('neoMaterial'));
         const original = await stored();
         await button('Favorite').press('Space');
@@ -104,6 +141,17 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
         await button('Afterglow').click();
         await scene('Afterglow');
         await engine('webgl-picture');
+        for (const name of ['White','Ivory','Mist','Slate','Ink']) {
+            await button(name).click();
+            await scene(name);
+            await page.waitForFunction(()=>document.querySelector('.studio-scene img').naturalWidth === 1);
+            await engine('webgl-picture');
+        }
+        await mode('Dark');
+        await scene('Ink');
+        await button('Next scene').click();
+        await scene('Stillwater');
+        await favorite(true);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
         assert.equal(await stored(),original);
         await page.getByRole('link',{name:'Raw experiments'}).click();

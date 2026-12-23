@@ -51,6 +51,8 @@ internal sealed class StudioSettings
         new("press-travel", "Travel", 8, 0, 16, ""),
         new("press-radius", "Highlight radius", 64, 12, 120, "px"),
         new("press-intensity", "Highlight", 72),
+        new("highlight-rise", "Highlight fade in", 110, 0, 400, "ms"),
+        new("highlight-fade", "Highlight fade out", 240, 0, 600, "ms"),
         new("press-hold", "Minimum hold", 80, 0, 350, "ms"));
 
     private static StudioGroup Lighting(int light, int? dark = null) =>
