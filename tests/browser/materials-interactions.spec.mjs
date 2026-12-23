@@ -17,9 +17,9 @@ test('glass press stretches the label with the face, tracks contact and returns 
         await page.goto(url.href);
         await page.waitForSelector('.press-scene [data-glass-ready]');
         const save = button('Save stop');
-        const face = save.locator('.lab-glass-face');
+        const face = save.locator('neo-material-face');
         const rect = await save.boundingBox();
-        const label = await save.locator('.lab-material-label').boundingBox();
+        const label = await save.locator('.neo-material-label').boundingBox();
         const x = rect.x+rect.width/2, y = rect.y+rect.height/2;
         const optics = () => face.evaluate(el=>{
             const surface = el.firstElementChild;
@@ -57,7 +57,7 @@ test('glass press stretches the label with the face, tracks contact and returns 
         // Read both layers within one frame, including the translation.
         const checkContent = async axis => {
             const pose = await save.evaluate(el=>{
-                const label = el.querySelector('.lab-material-label');
+                const label = el.querySelector('.neo-material-label');
                 const surface = el.querySelector('.neo-glass-surface');
                 const {width,height} = label.getBoundingClientRect();
                 return {glass:getComputedStyle(surface).transform, content:getComputedStyle(label).transform,width,height};
@@ -74,7 +74,7 @@ test('glass press stretches the label with the face, tracks contact and returns 
         await page.mouse.up();
         await page.waitForFunction(()=>!document.querySelector('.press-scene [style*="--press-transform"]'));
         assert(await save.isVisible(), 'releasing off the mouse target must not save');
-        assert.deepEqual(await save.locator('.lab-material-label').boundingBox(),label);
+        assert.deepEqual(await save.locator('.neo-material-label').boundingBox(),label);
         assert.deepEqual(await optics(),before);
         await button('Mouse').click();
         await page.getByLabel('Stretch enabled').uncheck();
@@ -95,7 +95,7 @@ test('glass press stretches the label with the face, tracks contact and returns 
         await page.keyboard.down('Space');
         await page.waitForSelector('[data-pressed]');
         assert.equal(await page.locator('[data-pressed] .neo-glass-surface').evaluate(el=>getComputedStyle(el).transform),'none');
-        assert.equal(await button('Saved').locator('.lab-material-label').evaluate(el=>getComputedStyle(el).transform),'none');
+        assert.equal(await button('Saved').locator('.neo-material-label').evaluate(el=>getComputedStyle(el).transform),'none');
         await page.keyboard.up('Space');
         await save.waitFor();
         assert(await save.evaluate(el=>document.activeElement===el));
@@ -129,7 +129,7 @@ test('phone can switch stops, cancel a stretch and keep the real button usable',
         await page.waitForTimeout(150);
         await page.waitForFunction(()=>!document.querySelector('.press-scene [style*="--press-transform"]'));
         const rect = await next.boundingBox();
-        const icon = next.locator('.lab-material-label svg');
+        const icon = next.locator('.neo-material-label svg');
         const originalIcon = await icon.boundingBox();
         const pointer = (type, dy=0) => next.dispatchEvent(type,{
             pointerType:'touch',pointerId:7,isPrimary:true,button:0,

@@ -14,14 +14,18 @@ const rest = [1, 1, 0, 0];
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 
 // Read inherited settings once per gesture. No layout reads while dragging.
+function pressToken(style, key) {
+    return style.getPropertyValue('--press-' + key).trim() ||
+        style.getPropertyValue('--neo-liquid-press-' + key).trim();
+}
 function response(button, pointerType) {
     const style = getComputedStyle(button);
     const read = (key, fallback, min = 0, max = 1) => {
-        const n = parseFloat(style.getPropertyValue('--press-' + key));
+        const n = parseFloat(pressToken(style, key));
         return Number.isFinite(n) ? clamp(n, min, max) : fallback;
     };
-    const preview = style.getPropertyValue('--press-profile').trim();
-    const touch = preview ? preview === 'Touch' : pointerType === 'touch' || pointerType === 'pen';
+    const preview = pressToken(style, 'profile').toLowerCase();
+    const touch = preview === 'touch' || (preview !== 'mouse' && (pointerType === 'touch' || pointerType === 'pen'));
     const profile = touch ? 'touch-' : 'mouse-';
     const slow = read('slow', 1, 1, 4);
     // Stretch time without changing the spring's damping ratio.
@@ -36,6 +40,7 @@ function response(button, pointerType) {
         elasticity: read('stretch', 1) * read('elasticity', 100, 0, 200) / 100,
         extension: read('extension', 6, 0, 14),
         travel: read('travel', 8, 0, 16),
+        hold: pointerType ? read('hold', 80, 0, 350) : read('key-hold', 120, 0, 350),
         track: read('track', 1)
     };
 }
@@ -104,7 +109,7 @@ export function mountButtonPress(button, face) {
     // A tap can finish before the first frame. Hold only the paint, never
     // the click or focus change. Cancellation bypasses this short tail.
     function finish() {
-        const delay = (typeof held.id === 'string' ? 120 : 80) - (performance.now() - held.start);
+        const delay = held.feel.hold - (performance.now() - held.start);
         if (delay > 0 && !quiet.matches) releaseTimer = setTimeout(release, delay);
         else release();
     }
@@ -148,7 +153,7 @@ export function mountButtonPress(button, face) {
     if (popup) popupPresses.set(button, handoff);
     button.addEventListener('pointermove', event => {
         if (!held && !event.buttons && event.pointerType === 'mouse' && !disabled()) {
-            const track = getComputedStyle(button).getPropertyValue('--press-track').trim() !== '0';
+            const track = pressToken(getComputedStyle(button), 'track') !== '0';
             illuminate(event, button.getBoundingClientRect(), track);
         }
     }, options);

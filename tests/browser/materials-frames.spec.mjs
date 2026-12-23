@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
 // Load the browser ES module without imposing an npm module type on the demo.
-const code = await readFile(new URL('../../demo/NeoUI.Demo.Shared/wwwroot/glass/frames.js', import.meta.url));
+const code = await readFile(new URL('../../src/NeoUI.Blazor/wwwroot/glass/frames.js', import.meta.url));
 const {createFrameTask} = await import('data:text/javascript;base64,' + code.toString('base64'));
 
 test('coalesces, reads before paint, wakes on demand and cancels the last frame', () => {

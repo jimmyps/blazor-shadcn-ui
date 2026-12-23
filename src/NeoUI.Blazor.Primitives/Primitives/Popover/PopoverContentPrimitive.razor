@@ -380,14 +380,15 @@
 
         await CleanupAsync();
 
-        if (_clickOutsideModule != null)
+        try
         {
-            await _clickOutsideModule.DisposeAsync();
+            if (_clickOutsideModule != null) await _clickOutsideModule.DisposeAsync();
+            if (_dialogModule != null) await _dialogModule.DisposeAsync();
         }
-
-        if (_dialogModule != null)
+        catch (JSDisconnectedException)
         {
-            await _dialogModule.DisposeAsync();
+            // A page navigation can close the Server circuit with the popover open.
+            // Continue releasing managed references and unsubscribing below.
         }
 
         _dotNetRef?.Dispose();

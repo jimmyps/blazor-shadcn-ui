@@ -288,6 +288,7 @@ function createStage() {
 // The CSS overlay and the still-image shader share the same rim light.
 export function rimLight(element) {
     const css=getComputedStyle(element);
+    if (element.localName==='neo-material-face' && css.getPropertyValue('--neo-liquid-crystal-rim').trim()==='0') return 0;
     const base=parseFloat(css.getPropertyValue('--glass-rim')) || 0;
     const gain=parseFloat(css.getPropertyValue('--rim-light'));
     const boost=parseFloat(css.getPropertyValue('--rim-contrast'));
@@ -350,7 +351,7 @@ export function createPictureLens(surface,image,changed) {
                 if(canvas.height!==height)canvas.height=height;
                 gl.viewport(0,0,width,height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
                 const short=Math.min(width,height),depth=options.depth*short/2;
-                const radius=rasterKey ? options.radius*density : short/2;
+                const radius=rasterKey || options.control ? options.radius*density : short/2;
                 gl.uniform2f(at.size,width,height);gl.uniform1f(at.radius,radius);gl.uniform1f(at.curve,2+2*options.squircle);gl.uniform1f(at.turn,radius);
                 gl.uniform1f(at.depth,depth);gl.uniform1f(at.bend,options.bend*depth);gl.uniform1f(at.split,.2*options.dispersion);gl.uniform1f(at.zoom,options.zoom);
                 gl.uniform2f(at.origin,(box.left-x)*density,(box.top-y)*density);gl.uniform2f(at.span,iw*density,ih*density);

@@ -1,14 +1,54 @@
 # Live material switching
 
-The proposed NeoUI API gives an application one material preference alongside its existing style variant. A theme switch from Nova to Maia can change spacing and shape while a material switch changes how a supported control paints its surface. A plain Button under the app provider should respond to the latter immediately.
+The feature branch integrates the material provider into **Button and Toggle**. Try the unmodified examples at `/components/button` and `/components/toggle`. Open **Change theme → Styles & Layout → Material**. The remaining controls still use lab adapters.
 
 ## Consumer contract
 
-**Keep consumer Razor unchanged.** An existing Button, Switch, Slider, ToggleGroup or menu keeps its parameters, bindings and child content. The proposed library integration requires no wrapper, mandatory `GlassScope`, backdrop registration, script tag, initialization call, React or consumer npm install. A theme change applies to already mounted controls and future instances, including portals. An explicitly supplied backdrop can improve rendering where the browser cannot sample arbitrary HTML. Missing or unsupported sources fall back to CSS.
+Keep existing Razor, bindings and events. Apps using `AppProvider` can select a material through `ThemeSwitcher ShowStyles`, call `await ThemeService.SetMaterialAsync(MaterialPreset.Liquid)`, or use `ThemePreset.Default with { Material = MaterialPreset.Liquid }` as their startup theme. The existing constructor and deconstruction still work. The service restores a valid `neoMaterial` preference from local storage. Style, radius and palette remain independent. Without a provider both controls retain Classic behavior.
 
-The proposed default is `Standard`. The switcher presents four presets using three underlying material values, `Standard`, `Frost`, and `Glass`. Sculpted pairs Standard with directional lighting. A supported component would default to `Inherit`. Resolve an explicit component choice first, then the nearest optional material scope, then the application default. Accessibility preferences determine what can actually be drawn. An application can set a different material around a toolbar or directly on a control. The app-wide workflow needs only the ordinary provider.
+`AppProvider` cascades the resolved `MaterialPreset`. An optional `Material` parameter pins a subtree, as in the lab. Place portal hosts inside the intended provider. Detached portals inherit CSS from their physical ancestors. A local CSS scope around a trigger cannot automatically reach a panel elsewhere in the DOM.
 
-In the proposed library integration, `ThemeService` owns the selected default and raises its existing theme-change notification. `AppProvider` cascades the material separately from `StyleVariant`. `ThemeSwitcher` writes to the service. Preserve user preference according to the same startup and persistence rules as the other theme choices. Portal hosts must carry the same resolved material as their triggering subtree.
+Classic renders the original native elements and requests no material assets. The other three treatments share a stylesheet. Liquid imports one ES module per provider on first use. The browser registers the decorative face once and upgrades instances as they approach the viewport. Disconnecting cancels work, destroys the binding and drops observers. No script tag, consumer npm install, React runtime or per-frame Blazor call is required. Arbitrary HTML can refract on the native SVG path. WebGL needs a sampleable source such as a local `img[data-glass-backdrop="local"]` in the same scene. CSS supplies the fallback.
+
+## Theme definitions and scoped defaults
+
+Use [the demo theme](../../demo/NeoUI.Demo.Shared/wwwroot/styles/theme.css) as a working example. [The material stylesheet](../../src/NeoUI.Blazor/wwwroot/glass/material.css) contains the low-specificity defaults. Write base values once. A sparse dark rule overrides only the properties it defines. Omit blank fields when generating a stylesheet. In a live editor use `style.removeProperty(name)` or `style.setProperty(name, '')` to clear a value. A literal whitespace-only CSS declaration can mask an inherited value.
+
+```css
+:root {
+    --neo-liquid-lighting: 0;
+    --neo-liquid-tint: 68%;
+    --neo-liquid-rim-width: 12px;
+    --neo-liquid-press-touch-grow: 12;
+    --neo-frosted-frost: 14px;
+}
+:root.dark {
+    --neo-liquid-lighting: 1;
+    --neo-liquid-rim: 32%;
+    --neo-frosted-tint: 82%;
+}
+.toolbar {
+    --neo-liquid-rim-width: 6px;
+    --neo-liquid-press-touch-grow: 5;
+    --neo-liquid-press-stretch: 0;
+}
+```
+
+Both controls in the toolbar use the same quieter motion and 6 px rim in either palette. Motion is sampled at the start of a press. The optical adapter listens for inherited class, inline style and palette changes. Use percentages and px literals for optical inputs read by JavaScript.
+
+| Prefix | Settings |
+| --- | --- |
+| `--neo-liquid-` | `color`, `tint`, `accent-tint`, `pressed-tint`, `frost`, `fallback-frost`, `saturation`, `crystal-rim` (0 or 1), `rim` (strength), `rim-light` (multiplier), `rim-width`, `edge-contrast` (0 or 1) |
+| `--neo-liquid-` optics | `renderer` (auto, webgl, css), `quality` (auto, standard, advanced), `bend`, `depth`, `zoom`, `dispersion`, `squircle` (optical curve). Auto uses the packed map for controls. Advanced adds dispersion. Disabling the glint retains displacement. A zero band width removes bending. |
+| `--neo-frosted-` | `color`, `tint`, `accent-tint`, `frost`, `saturation`, `rim`, `hover-tint`, `pressed-tint`, `fade` |
+| `--neo-sculpted-` | `color` and `pressed` brightness |
+| Each non-Classic material | `lighting` (0 or 1), `light-direction`, `light-intensity`, `light-bevel`, `shadow-offset`, `shadow-depth`, `shadow-intensity`. Shared lamp values use `--neo-light-*` and `--neo-shadow-*`. Overrides such as `--neo-liquid-shadow-offset` take precedence. |
+| `--neo-liquid-press-` | `profile` (auto, touch, mouse), `track`, `stretch`, `elasticity`, `extension`, `travel`, `slow`, `hold`, `key-hold`, `intensity`, `radius` and optional `radius-x`, `radius-y`. Each of `touch-` and `mouse-` takes `grow`, `k`, `d`, `return`, `settle`. |
+| `--neo-liquid-` feedback | `hover`, `pressed` and `highlight-fade` control contact light. `touch-action` defaults to manipulation. Reduced motion and contrast preferences take precedence. |
+
+Primary buttons and pressed toggles use the accent fill. Destructive actions retain their own palette and `--neo-destructive-tint`. Slider value zoom and the navigation selection lens stay in their respective playgrounds.
+
+Dense galleries benefit from bounding blur within each opaque preview panel. See `.demo-preview` in [app-input.css](../../demo/NeoUI.Demo.Shared/wwwroot/css/app-input.css). Only create such a backdrop boundary when all pixels needed by the glass live inside it.
 
 ## Component contract
 
@@ -48,11 +88,11 @@ Blazor owns values, navigation, selection, and event callbacks. NeoUI's existing
 
 ## Internal browser primitives
 
-The names below describe responsibilities inside NeoUI. They introduce no public Razor components. The implementation lives under [the demo static assets](../../demo/NeoUI.Demo.Shared/wwwroot/glass/) until the library integration is qualified.
+The names below describe responsibilities inside NeoUI. They introduce no public Razor components. The [library static assets](../../src/NeoUI.Blazor/wwwroot/glass/) own shared rendering, motion and interaction. [Demo modules](../../demo/NeoUI.Demo.Shared/wwwroot/glass/) add selection, Notes and compound backdrop adapters. The library has no imports from the demo.
 
 | Responsibility | Implementation | Boundary |
 | --- | --- | --- |
-| GlassSurface | `surface.js` and the renderer in `glass.js` | Bind one host to one renderer handle. Reuse an existing face or create an inert decorative layer. Only its owner removes it. |
+| GlassSurface | `surface.js` and the renderer in `renderer.js` | Bind one host to one renderer handle. Reuse an existing face or create an inert decorative layer. Only its owner removes it. |
 | GlassLens | `glass-lens.js`, `packed.js` and the selection overlay in `content.js` | Fit a map to the painted source. Move it with measured geometry. Magnify clipped icons and text independently of surface scale. |
 | GlassMotion | `thumb-motion.js`, `spring.js` and `frames.js` | Normalize response settings, share the spring clock, and batch invalidated surfaces. Sleep at rest. |
 | GlassInteraction | `interaction.js` and the control handlers in `selection.js`, `controls.js` and `press.js` | Track a primary contact, arbitrate horizontal drags, and release capture. Control handlers choose the preview and commit behavior. |
@@ -61,26 +101,26 @@ A navigation pill and segmented control share one selection implementation. Nati
 
 ### Interaction ownership
 
-[`bindInteraction`](../../demo/NeoUI.Demo.Shared/wwwroot/glass/interaction.js) installs global pointer listeners only during an accepted contact. A button or popup trigger keeps its native click target. The slider uses the browser's range input. The switch and selection bars wait for horizontal intent before capture, leaving vertical scrolling available. After a captured drag, the handler consumes the browser's follow-up click even if a preset change cancelled the preview. Keyboard activation and the next pointer gesture remain available.
+[`bindInteraction`](../../src/NeoUI.Blazor/wwwroot/glass/interaction.js) installs global pointer listeners only during an accepted contact. A button or popup trigger keeps its native click target. The slider uses the browser's range input. The switch and selection bars wait for horizontal intent before capture, leaving vertical scrolling available. After a captured drag, the handler consumes the browser's follow-up click even if a preset change cancelled the preview. Keyboard activation and the next pointer gesture remain available.
 
 The switch decides which state to preview. The selection bar resolves its destination. NeoUI commits values, routes and keyboard actions. The popup controller in `popups.js` reads the trigger's pose once when the portal is positioned. It keeps the portal's focus and hit targets stationary while animating the decorative sheet. The free-moving inspection lens retains its own two-axis controls.
 
 ### Internal Blazor adapter
 
-[`GlassBinding`](../../demo/NeoUI.Demo.Shared/Common/Glass/GlassBinding.cs) manages imports, updates and disposal for the pill, button face, Selection, Controls, Materials and Notes. Each binding owns a stable host or host group. After interactive render it imports one module on demand and retains one controller. The selection pair mounts or updates in one interop call. The controls and Notes controllers observe DOM settings locally. Materials passes explicit optics settings. Spring frames and pointer tracking stay in the browser.
+[`GlassBinding`](../../demo/NeoUI.Demo.Shared/Common/Glass/GlassBinding.cs) manages imports, updates and disposal for the pill, Selection, Controls, Materials and Notes. Each binding owns a stable host or host group. After interactive render it imports one module on demand and retains one controller. The selection pair mounts or updates in one interop call. The controls and Notes controllers observe DOM settings locally. Materials passes explicit optics settings. Spring frames and pointer tracking stay in the browser.
 
-The adapter serializes calls and skips superseded updates before mounting. Disposal invalidates queued work, waits for an outstanding call, then destroys any controller that arrived late and releases both JS references. A failed optional import leaves the CSS face and semantic controls usable. The library still needs circuit-loss testing and a provider integration check using application components outside the lab.
+The adapter serializes calls and skips superseded updates before mounting. Disposal invalidates queued work, waits for an outstanding call, then destroys any controller that arrived late and releases both JS references. A failed optional import leaves the CSS face and semantic controls usable. Circuit-loss and reconnect testing remains open. The gallery tests cover application components outside the lab.
 
-### Library integration target
+### Library lifecycle
 
 1. The provider resolves material and palette. Components apply CSS tokens to their existing hosts and propagate resolved values through portals. Keep parameter binding, keyboard and accessibility semantics in NeoUI.
-2. After interactive render, an internal adapter imports the shared static asset on demand. It passes a host reference, role and normalized options. Only the adapter knows the browser handle. A late import or mount must check the current lifetime before applying it.
+2. After interactive render, AppProvider imports the shared Liquid module on demand. The custom element owns the surface handle. A late import can upgrade only connected faces.
 3. Update the existing binding when appearance changes. On downgrade, cancel pending work and release filters, observers and borrowed styles. Preserve the semantic control, its value and focus. On disposal or remount, remove only renderer-owned decoration. A disconnected circuit must not leave an active frame loop.
 4. Keep the packaged runtime free of playground selectors and settings panels. CSS supplies the baseline before hydration and when enhancement is unavailable. No animation frame crosses the Blazor interop boundary.
 
 ## Shared implementation
 
-The provider in `Routes.razor` lives above the router. Its `SetPreset` updates a cascading `LabPreset`, the resolved `LabMaterial` and the lighting enable flag together. Solid is named `LabMaterial.Standard` in the original API. The separate Standard *quality* refers to the packed optical path and only matters for Glass. Switching presets preserves the numeric lighting settings. A component can override its lighting or material directly. The directional study uses a local record.
+The provider in `Routes.razor` lives above the router. Its `SetPreset` updates a cascading `MaterialPreset`, the resolved `LabMaterial` and the lighting enable flag together. Solid is named `LabMaterial.Standard` in the original API. The separate Standard *quality* refers to the packed optical path and only matters for Glass. Switching presets preserves the numeric lighting settings. The lab passes its selection to AppProvider. The directional study uses a local record.
 
 The shared `LabMaterialSwitcher` is used by the button, popup and Notes pages. A direct load of Materials, Interactions or Notes starts on Liquid. Other direct entries start on Classic. Client-side navigation preserves the choice until a full reload. The original optics page still compares its own Frost and Enhanced settings, and shares the provider’s lighting. The editor and selection stay mounted during a preset switch. No service or preference changes are made in the packages.
 
@@ -140,13 +180,13 @@ Run `NEOUI_WEBKIT=1 node --test --test-name-pattern="WebGL paper" tests/browser/
 
 ## Current branch proof
 
-Open **Live material switcher** in Glass Lab, or visit `/experiments/glass/material` in the Server or WebAssembly demo. The four presets set a demo-wide cascading value owned above the router. The button adapter renders the real NeoUI `Button` once and changes its decorative face. The **Cycle material** action calls the same setter from the focused button, so pressing Space repeatedly exercises the entire sequence without moving focus to the switcher. A deliberate click on the switcher follows ordinary browser focus behavior.
+Open **Live material switcher** in Glass Lab, or visit `/experiments/glass/material` in the Server or WebAssembly demo. The four presets set a demo-wide cascading value owned above the router. NeoUI Button changes its decorative face in place. The **Cycle material** action calls the same setter from the focused button, so pressing Space repeatedly exercises the entire sequence without moving focus to the switcher. A deliberate click on the switcher follows ordinary browser focus behavior.
 
 **Record visit** keeps the current material while counting native activations. In Glass mode, hover adds a quiet highlight. A primary press lights the contact point and grows the decorative face slightly, with more travel for touch. Space and Enter light the center. Release springs back to the resting size. The label and icons stretch with the glass. The hit target and focus outline keep their bounds, and the press controller never invokes .NET or changes the optical maps. Disabled controls skip the feedback. Reduced motion retains light without growth, and reduced transparency or increased contrast uses a solid face.
 
 Interaction references include [Apple’s interactive Liquid Glass](https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views) and [Glisse’s press behavior](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/src/internal/press.ts).
 
-The button demo starts at Classic on a fresh load. The existing Glass Lab optics comparison has its own controls. The API on `ThemeService`, the packaged switcher, local scope and persistence described above are proposals for the library integration. [Roadmap](glass-roadmap.md)
+The button demo starts at Classic on a fresh load. The existing Glass Lab optics comparison has its own controls. The ordinary gallery uses the saved theme independently. [Roadmap](glass-roadmap.md)
 
 ### Switch, slider and toggle
 
@@ -168,7 +208,7 @@ Open [Interactions → Controls](https://neoui-glass-lab.jimmyps-ong.chatgpt.sit
 
 **Slow motion** plays spring movements and switch color transitions at quarter speed. Direct manipulation still follows the pointer. **Disable controls** lets you inspect disabled states. **Reset control settings** restores the motion settings without changing the shot. The settings are local to this study and are provisional.
 
-`ControlsPlayground.razor` binds the three NeoUI components in browser interaction mode. `thumb-motion.js` runs both lenses on the shared spring scheduler. It estimates speed from frame displacement and elapsed time. The visual response leaves field positions under native input control. `controls.js` uses a dedicated switch map and shares the packed selection map for the slider. It filters the painted rail beneath each thumb, including the slider tick marks. The numeric readout scales independently about the thumb center. A switch drag previews travel locally and commits only a changed selection through the real button. The slider retains NeoUI’s standard input notifications for changed values. Animation frames make no .NET calls. The heart uses the same `LabGlassFace` and press controller as Buttons.
+`ControlsPlayground.razor` binds the three NeoUI components in browser interaction mode. `thumb-motion.js` runs both lenses on the shared spring scheduler. It estimates speed from frame displacement and elapsed time. The visual response leaves field positions under native input control. `controls.js` uses a dedicated switch map and shares the packed selection map for the slider. It filters the painted rail beneath each thumb, including the slider tick marks. The numeric readout scales independently about the thumb center. A switch drag previews travel locally and commits only a changed selection through the real button. The slider retains NeoUI’s standard input notifications for changed values. Animation frames make no .NET calls. The heart uses the same `neo-material-face` and press controller as Buttons.
 
 Reduced motion, reduced transparency, forced colors and increased contrast suppress the moving lenses. Switching away from Liquid releases the rail filters. Leaving Controls stops the springs, disconnects observers, removes input listeners and releases the toggle renderer.
 
@@ -217,7 +257,7 @@ Open **Interactions** from Materials or load `/experiments/glass/interactions/` 
 
 Growth is capped at 20% of the longer side. Press and release settings are independent per profile. Lower release damping produces more rebound. Shared controls adjust elasticity, maximum stretch, travel and the intensity, radius and tracking of the contact light. The light follows a pointer on hover and press or stays centered with tracking off. Turn off Stretch to compare plain enlargement. Slow motion divides stiffness by 16 and damping by four for quarter-speed springs. Free drag lets vertical gestures on the three preview buttons exercise stretch while leaving page gestures elsewhere alone. It starts off.
 
-The browser reads inherited `--press-*` properties at contact. Set `--press-stretch:0` on an ancestor to retain growth and illumination alone. The preview scopes overrides to its own scene. Settings apply to the next gesture. `press.js` uses the shared `spring.js` scheduler to commit two scales and two offsets together. A bounded pull follows displacement and reciprocal scaling compresses the perpendicular dimension. The decorative surface, contact highlight, label and icons inherit one transform from the button, so they stretch, travel and rebound in the same frame. The native button itself stays fixed, including the anchor used to position a popup. The source crop stays fixed during the gesture, so the lens image flexes with the button. NeoUI owns activation, selection and focus throughout. No per-frame .NET calls, new renderer, texture capture or React dependency are required.
+The playground overrides the shared motion profile with inherited `--press-*` properties at contact. Set `--press-stretch:0` on an ancestor to retain growth and illumination alone. The preview scopes overrides to its own scene. Settings apply to the next gesture. `press.js` uses the shared `spring.js` scheduler to commit two scales and two offsets together. A bounded pull follows displacement and reciprocal scaling compresses the perpendicular dimension. The decorative surface, contact highlight, label and icons inherit one transform from the button, so they stretch, travel and rebound in the same frame. The native button itself stays fixed, including the anchor used to position a popup. The source crop stays fixed during the gesture, so the lens image flexes with the button. NeoUI owns activation, selection and focus throughout. No per-frame .NET calls, new renderer, texture capture or React dependency are required.
 
 A quick tap keeps its visual response for at least 80 ms and a key press for 120 ms without delaying activation. Cancellation, loss of focus, visibility changes, disabling and disposal release the interaction. Reduced motion skips deformation. High contrast and reduced transparency retain the solid fallback. Frosted buttons keep their quieter CSS feedback. Directional lighting remains independent.
 
@@ -237,11 +277,4 @@ The floating navigation, lifted selection, artwork and compound inspection lense
 | Shadow offset | 0–24 px away from the light | 4 px |
 | Shadow depth | 0–16 px, controls softness | 4 px |
 
-Use the demo provider's `SetLighting(LabLighting)` to change the shared settings. Omit the component's `Lighting` parameter to inherit them. Supply a value on a `GlassPill` or `LabMaterialButton` to override them locally.
-
-```razor
-<LabMaterialButton Material="LabMaterial.Glass"
-                   Lighting="@(new LabLighting(Enabled: true, BevelSize: 2, ShadowOffset: 1))">
-    Save
-</LabMaterialButton>
-```
+Use the demo provider's `SetLighting(LabLighting)` for lab-wide comparisons. GlassPill also accepts a local lighting record. In ordinary apps set the [theme variables](#theme-definitions-and-scoped-defaults) on the desired subtree.

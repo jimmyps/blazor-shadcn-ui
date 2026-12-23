@@ -1,0 +1,228 @@
+/* Low-specificity theme defaults. A theme can override any subset on :root,
+   :root.dark or an ordinary subtree. Unspecified dark values keep the base. */
+@layer base {
+    :where(:root) {
+        --neo-sculpted-lighting:1;
+        --neo-sculpted-pressed:.94;
+        --neo-frosted-lighting:0;
+        --neo-frosted-tint:76%;
+        --neo-frosted-frost:14px;
+        --neo-frosted-saturation:120%;
+        --neo-frosted-rim:40%;
+        --neo-frosted-hover-tint:88%;
+        --neo-frosted-pressed-tint:96%;
+        --neo-frosted-fade:140ms;
+        --neo-liquid-lighting:0;
+        --neo-liquid-tint:68%;
+        --neo-liquid-frost:0px;
+        --neo-liquid-fallback-frost:14px;
+        --neo-liquid-saturation:120%;
+        --neo-liquid-crystal-rim:1;
+        --neo-liquid-rim:65%;
+        --neo-liquid-rim-light:1;
+        --neo-liquid-rim-width:12px;
+        --neo-liquid-edge-contrast:0;
+        --neo-liquid-renderer:auto;
+        --neo-liquid-quality:auto;
+        --neo-liquid-bend:170%;
+        --neo-liquid-depth:55%;
+        --neo-liquid-zoom:129%;
+        --neo-liquid-dispersion:140%;
+        --neo-liquid-squircle:0%;
+
+        /* Shared lamp. Each setting accepts a material-specific override. */
+        --neo-light-direction:315deg;
+        --neo-light-intensity:.7;
+        --neo-light-bevel:4px;
+        --neo-shadow-offset:4px;
+        --neo-shadow-depth:4px;
+        --neo-shadow-intensity:1;
+
+        /* Button and Toggle share a gesture profile. Read at contact time. */
+        --neo-liquid-press-profile:auto;
+        --neo-liquid-press-track:1;
+        --neo-liquid-press-stretch:1;
+        --neo-liquid-press-elasticity:100;
+        --neo-liquid-press-extension:6;
+        --neo-liquid-press-travel:8;
+        --neo-liquid-press-slow:1;
+        --neo-liquid-press-touch-grow:15;
+        --neo-liquid-press-touch-k:515;
+        --neo-liquid-press-touch-d:27;
+        --neo-liquid-press-touch-return:250;
+        --neo-liquid-press-touch-settle:12;
+        --neo-liquid-press-mouse-grow:6;
+        --neo-liquid-press-mouse-k:418;
+        --neo-liquid-press-mouse-d:29;
+        --neo-liquid-press-mouse-return:230;
+        --neo-liquid-press-mouse-settle:24;
+        --neo-liquid-press-hold:80ms;
+        --neo-liquid-press-key-hold:120ms;
+        --neo-liquid-press-intensity:72%;
+        --neo-liquid-press-radius:64px;
+        --neo-liquid-highlight-fade:160ms;
+        --neo-liquid-hover:.28;
+        --neo-liquid-pressed:1;
+    }
+}
+
+/* Resolve aliases on the actual control so scoped tokens win. */
+:where(button[data-neo-material]) {
+    position:relative;
+    isolation:isolate;
+    --dx:calc(-1 * sin(var(--lamp-angle)));
+    --dy:cos(var(--lamp-angle));
+    --bx:calc(var(--dx) * var(--lamp-bevel));
+    --by:calc(var(--dy) * var(--lamp-bevel));
+    --material-shadow:calc(var(--dx) * var(--cast-offset)) calc(var(--dy) * var(--cast-offset)) calc(var(--cast-depth) * 2.8) rgb(39 46 34 / calc(.16 * var(--cast-intensity) * var(--lamp-on)));
+}
+:where(button[data-neo-material=Sculpted]) {
+    --lamp-on:var(--neo-sculpted-lighting);
+    --lamp-angle:var(--neo-sculpted-light-direction,var(--neo-light-direction));
+    --lamp-power:var(--neo-sculpted-light-intensity,var(--neo-light-intensity));
+    --lamp-bevel:var(--neo-sculpted-light-bevel,var(--neo-light-bevel));
+    --cast-depth:var(--neo-sculpted-shadow-depth,var(--neo-shadow-depth));
+    --cast-offset:var(--neo-sculpted-shadow-offset,var(--neo-shadow-offset));
+    --cast-intensity:var(--neo-sculpted-shadow-intensity,var(--neo-shadow-intensity));
+    --neo-fill:var(--neo-sculpted-color,var(--background,#fff));
+}
+:where(button[data-neo-material=Frosted]) {
+    --lamp-on:var(--neo-frosted-lighting);
+    --lamp-angle:var(--neo-frosted-light-direction,var(--neo-light-direction));
+    --lamp-power:var(--neo-frosted-light-intensity,var(--neo-light-intensity));
+    --lamp-bevel:var(--neo-frosted-light-bevel,var(--neo-light-bevel));
+    --cast-depth:var(--neo-frosted-shadow-depth,var(--neo-shadow-depth));
+    --cast-offset:var(--neo-frosted-shadow-offset,var(--neo-shadow-offset));
+    --cast-intensity:var(--neo-frosted-shadow-intensity,var(--neo-shadow-intensity));
+    --neo-fill:var(--neo-frosted-color,var(--background,#fff));
+    --base-tint:var(--neo-frosted-tint);
+    --accent-tint:var(--neo-frosted-accent-tint,var(--neo-accent-tint,88%));
+    --glass-tint:var(--base-tint);
+}
+:where(button[data-neo-material=Liquid]) {
+    --lamp-on:var(--neo-liquid-lighting);
+    --lamp-angle:var(--neo-liquid-light-direction,var(--neo-light-direction));
+    --lamp-power:var(--neo-liquid-light-intensity,var(--neo-light-intensity));
+    --lamp-bevel:var(--neo-liquid-light-bevel,var(--neo-light-bevel));
+    --cast-depth:var(--neo-liquid-shadow-depth,var(--neo-shadow-depth));
+    --cast-offset:var(--neo-liquid-shadow-offset,var(--neo-shadow-offset));
+    --cast-intensity:var(--neo-liquid-shadow-intensity,var(--neo-shadow-intensity));
+    --neo-fill:var(--neo-liquid-color,var(--background,#fff));
+    --base-tint:var(--neo-liquid-tint);
+    --accent-tint:var(--neo-liquid-accent-tint,var(--neo-accent-tint,88%));
+    --glass-tint:var(--base-tint);
+}
+
+:where(button[data-neo-material][data-neo-variant=Default]),
+:where(button[data-neo-material][aria-pressed=true]) {
+    --neo-fill:var(--primary);
+    --glass-tint:var(--accent-tint);
+    color:var(--primary-foreground);
+}
+:where(button[data-neo-material][data-neo-variant=Destructive]) {
+    --neo-fill:var(--destructive);
+    --glass-tint:var(--neo-destructive-tint,94%);
+}
+:where(button[data-neo-material=Sculpted]) {
+    background-color:var(--neo-fill);
+    box-shadow:var(--material-shadow);
+}
+:where(button[data-neo-material=Sculpted]:enabled:active) { filter:brightness(var(--neo-sculpted-pressed)); }
+:where(button[data-neo-material=Frosted]) {
+    background-color:color-mix(in srgb,var(--neo-fill) var(--glass-tint),transparent);
+    backdrop-filter:blur(var(--neo-frosted-frost)) saturate(var(--neo-frosted-saturation));
+    -webkit-backdrop-filter:blur(var(--neo-frosted-frost)) saturate(var(--neo-frosted-saturation));
+    box-shadow:inset 0 1px 1px rgb(255 255 255 / var(--neo-frosted-rim)),var(--material-shadow);
+    transition-duration:var(--neo-frosted-fade);
+}
+@media (hover:hover) {
+    :where(button[data-neo-material=Frosted]:enabled:hover) { --glass-tint:var(--neo-frosted-hover-tint); }
+}
+:where(button[data-neo-material=Frosted]:enabled:active) { --glass-tint:var(--neo-frosted-pressed-tint); }
+:where(button[data-neo-material=Liquid]) {
+    background-color:transparent;
+    touch-action:var(--neo-liquid-touch-action,manipulation);
+    --glass-rim:var(--neo-liquid-rim);
+    --rim-light:var(--neo-liquid-rim-light);
+    --rim-contrast:var(--neo-liquid-edge-contrast);
+}
+button[data-neo-material]:focus-visible { outline:2px solid var(--ring,currentColor);outline-offset:3px; }
+:where(button[data-neo-material=Liquid]:active) { transform:none;translate:none;scale:none; }
+:where(button[data-neo-material=Sculpted],button[data-neo-material=Frosted],neo-material-face > .neo-glass-surface)::before {
+    content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+    opacity:var(--lamp-on);
+    background-image:linear-gradient(var(--lamp-angle),rgb(61 72 56 / calc(.055 * var(--lamp-power))),transparent 45%,rgb(255 255 255 / calc(.26 * var(--lamp-power))));
+    box-shadow:
+        inset calc(var(--bx) * .25) calc(var(--by) * .25) calc(var(--lamp-bevel) * .25) rgb(255 255 255 / var(--lamp-power)),
+        inset var(--bx) var(--by) calc(var(--lamp-bevel) * 1.5) calc(var(--lamp-bevel) * -.5) rgb(255 255 255 / calc(.86 * var(--lamp-power))),
+        inset calc(var(--bx) * -.75) calc(var(--by) * -.75) calc(var(--lamp-bevel) * 1.25) calc(var(--lamp-bevel) * -.5) rgb(61 72 56 / calc(.35 * var(--lamp-power)));
+}
+neo-material-face > .neo-glass-surface::before { z-index:1; }
+.neo-material-label {
+    position:relative;display:inline-flex;align-items:center;justify-content:inherit;gap:inherit;
+    pointer-events:none;transform:var(--press-transform,none);
+}
+neo-material-face, neo-material-face > .neo-glass-surface, neo-material-face::after,
+neo-material-face > .neo-glass-surface::after {
+    position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+}
+neo-material-face {
+    --resting-tint:var(--glass-tint);
+    box-shadow:var(--neo-cast-shadow,var(--material-shadow));
+    background:color-mix(in srgb,var(--neo-fill) var(--glass-tint),transparent);
+    -webkit-backdrop-filter:blur(var(--neo-liquid-fallback-frost));
+    backdrop-filter:blur(var(--neo-liquid-fallback-frost));
+}
+neo-material-face[data-pressed] > .neo-glass-surface { --glass-tint:var(--neo-liquid-pressed-tint,var(--resting-tint)); }
+neo-material-face[data-glass-ready] { background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none; }
+:where(neo-material-face > .neo-glass-surface) {
+    --rim-strength:calc(var(--glass-rim) * var(--neo-liquid-crystal-rim));
+    --rim-reach:6px;
+    --rim-highlight:calc(var(--rim-strength) * var(--rim-light) * (1 - var(--neo-liquid-edge-contrast) * .75));
+    --rim-bloom:max(0px,calc((var(--rim-light) - 1) * 1px));
+    --rim-reflection:
+        inset 0 2px 2px rgb(255 255 255 / calc(var(--rim-highlight) * .98)),
+        inset 0 -1.5px 1.75px rgb(255 255 255 / calc(var(--rim-highlight) * .86)),
+        inset 0 0 2.5px calc(1.25px + var(--rim-bloom)) rgb(255 255 255 / calc(var(--rim-highlight) * .8)),
+        inset 0 var(--rim-reach) calc(var(--rim-reach) * 1.25) calc(var(--rim-reach) * -.46) rgb(20 22 27 / calc(var(--rim-strength) * .059)),
+        inset 0 0 calc(var(--rim-reach) * 1.8) rgb(20 22 27 / calc(var(--rim-strength) * .032));
+}
+neo-material-face > .neo-glass-surface {
+    overflow:hidden;transform:var(--press-transform,none);
+    background:color-mix(in srgb,var(--neo-fill) var(--glass-tint),transparent);
+    -webkit-backdrop-filter:blur(var(--neo-liquid-fallback-frost)) saturate(var(--neo-liquid-saturation));backdrop-filter:blur(var(--neo-liquid-fallback-frost)) saturate(var(--neo-liquid-saturation));
+    box-shadow:inset 0 1px 1px rgb(255 255 255 / calc(var(--glass-rim) * var(--neo-liquid-crystal-rim) * var(--rim-light))),inset 0 -1px 1px rgb(255 255 255 / calc(var(--glass-rim) * var(--neo-liquid-crystal-rim) * var(--rim-light) / 3));
+}
+neo-material-face[data-glass-mode=enhanced] > .neo-glass-surface { background:transparent; }
+neo-material-face > .neo-glass-surface::after {
+    content:"";box-shadow:var(--rim-reflection);
+}
+neo-material-face[data-glass-mode=enhanced] > .neo-glass-surface::after {
+    background:color-mix(in srgb,var(--neo-fill) var(--glass-tint),transparent);
+}
+neo-material-face .neo-glass-optics, neo-material-face .neo-glass-webgl {
+    position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;
+}
+neo-material-face [data-rim] { display:none; }
+neo-material-face::after {
+    content:"";transform:var(--press-transform,none);
+    background:radial-gradient(ellipse var(--press-radius,var(--neo-liquid-press-radius-x,var(--neo-liquid-press-radius))) var(--press-radius,var(--neo-liquid-press-radius-y,var(--neo-liquid-press-radius))) at var(--glass-contact-x,50%) var(--glass-contact-y,50%),rgb(255 255 255 / var(--press-intensity,var(--neo-liquid-press-intensity))),transparent);
+    box-shadow:inset 0 0 0 1px rgb(255 255 255 / 60%);opacity:0;transition:opacity var(--neo-liquid-highlight-fade);
+}
+@media (hover:hover) and (pointer:fine) {
+    :where(button:enabled:hover) > neo-material-face::after { opacity:var(--neo-liquid-hover); }
+}
+:where(button:enabled) > neo-material-face[data-pressed]::after,
+:where(button:enabled:active) > neo-material-face::after { opacity:var(--neo-liquid-pressed);transition:none; }
+@media (prefers-reduced-motion:reduce) {
+    button[data-neo-material] { transition:none; }
+    neo-material-face::after,neo-material-face > .neo-glass-surface,.neo-material-label { transform:none;transition:none; }
+}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+    button[data-neo-material] {
+        background:var(--neo-fill);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;
+        border:1px solid currentColor;
+    }
+    neo-material-face,button[data-neo-material]::before { display:none; }
+    button[data-neo-material][aria-pressed=true] { outline:2px solid Highlight;outline-offset:-4px; }
+}

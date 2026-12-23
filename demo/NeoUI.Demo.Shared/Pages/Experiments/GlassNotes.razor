@@ -15,7 +15,7 @@
             <section>
                 <LabMaterialSwitcher Class="note-presets" />
                 <label class="note-night"><input type="checkbox" @bind="Dark" /> Dark mode</label>
-                @if (Preset is LabPreset.Liquid or LabPreset.Frosted)
+                @if (Preset is MaterialPreset.Liquid or MaterialPreset.Frosted)
                 {
                     <div class="note-optics">
                         <label for="note-tint">Tint</label>
@@ -26,7 +26,7 @@
                         <output for="note-frost">@Frost px</output>
                     </div>
                 }
-                @if (Preset == LabPreset.Liquid)
+                @if (Preset == MaterialPreset.Liquid)
                 {
                     <label class="note-night"><input type="checkbox" @bind="CrystalRim" /> Crystal rim</label>
                     <LabRimLight @bind-Value="RimLight" Disabled="@(!CrystalRim)" />
@@ -146,7 +146,7 @@
 </main>
 
 @code {
-    [CascadingParameter] public LabPreset Preset { get; set; }
+    [CascadingParameter] public MaterialPreset Preset { get; set; }
     private static readonly LabLighting DefaultLight = new(Enabled: true, Direction: 340, Intensity: 80, BevelSize: 9, ShadowOffset: 9, ShadowDepth: 10);
     private string Renderer = "auto";
     private bool CrystalRim = true, EdgeContrast;
@@ -155,7 +155,7 @@
     private int RimWidth = MaxRimWidth;
     private RenderFragment MenuSurface => @<div class="app-glass note-menu" aria-hidden="true" @attributes="Surface">@Edge</div>;
     private RenderFragment Edge => @<text>
-        @if (Preset == LabPreset.Liquid)
+        @if (Preset == MaterialPreset.Liquid)
         {
             <neo-lab-edge @key="Renderer" source="note-paper" renderer="@Renderer" rim="@(CrystalRim ? "on" : "off")"
                           rim-width="@RimWidth" contrast="@Contrast" aria-hidden="true"></neo-lab-edge>
@@ -164,8 +164,8 @@
     private const int DefaultTint = 26, DefaultFrost = 12;
     private int Tint = DefaultTint, Frost = DefaultFrost;
     private LabLighting Light = DefaultLight;
-    private bool LitByDefault => Preset == LabPreset.Sculpted || (Preset == LabPreset.Liquid && Dark);
-    private int Contrast => EdgeContrast && RimWidth > 0 && Renderer != "css" && Preset == LabPreset.Liquid ? (Dark ? -1 : 1) : 0;
+    private bool LitByDefault => Preset == MaterialPreset.Sculpted || (Preset == MaterialPreset.Liquid && Dark);
+    private int Contrast => EdgeContrast && RimWidth > 0 && Renderer != "css" && Preset == MaterialPreset.Liquid ? (Dark ? -1 : 1) : 0;
     private string SurfaceStyle => $"--rim-contrast:{Contrast};" + Light.CssVariables + LabRimLight.Css(RimLight) + $"--note-tint:{Tint}%;--note-frost:{Frost}px;";
     private void ResetSurface()
     {
@@ -174,11 +174,11 @@
         CrystalRim = true;
         RimLight = 100;
         RimWidth = MaxRimWidth;
-        Tint = Preset == LabPreset.Frosted ? 85 : DefaultTint;
-        Frost = Preset == LabPreset.Frosted ? 18 : DefaultFrost;
+        Tint = Preset == MaterialPreset.Frosted ? 85 : DefaultTint;
+        Frost = Preset == MaterialPreset.Frosted ? 18 : DefaultFrost;
         Light = DefaultLight with { Enabled = LitByDefault };
     }
-    private LabPreset? Applied;
+    private MaterialPreset? Applied;
     protected override void OnParametersSet()
     {
         // Use a local light for the white-paper study. Preserve the user's numeric settings.
@@ -195,7 +195,7 @@
         set
         {
             if (value == _dark) return;
-            if (Preset == LabPreset.Liquid)
+            if (Preset == MaterialPreset.Liquid)
             {
                 if (_dark) _nightLight = Light.Enabled;
                 else _dayLight = Light.Enabled;

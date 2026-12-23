@@ -59,6 +59,11 @@ window.ready=true;
 const http=createServer((req,res)=>{
     const url=new URL(req.url,'http://localhost');
     if(url.pathname==='/'){res.setHeader('Content-Type','text/html');res.end(fixture);return}
+    const asset=url.pathname.match(/^\/NeoUI\.Blazor\/glass\/([a-z.-]+\.js)$/);
+    if(asset){
+        res.setHeader('Content-Type','text/javascript');
+        return res.end(readFileSync(root+'src/NeoUI.Blazor/wwwroot/glass/'+asset[1]));
+    }
     const match=url.pathname.match(/^\/(live|old)\/((?:upstream\/)?[a-z.-]+\.(js|css|svg))$/);
     if(!match){res.writeHead(404);res.end();return}
     const [,which,path,ext]=match;

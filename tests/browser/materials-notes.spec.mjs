@@ -132,7 +132,7 @@ test('Notes keeps the Liquid rim on both portal levels without a lamp, supports 
             assert.match(await filter(),/blur\(7px\).*neo-edge-/);
             assert.match(await strip.evaluate(el=>getComputedStyle(el).backgroundImage),/135deg/);
             await role('button','Reset surface').click();
-            assert.ok(await rim.isChecked());
+            await page.getByRole('checkbox',{name:'Crystal rim',checked:true}).waitFor();
             assert.equal(await rimLight.inputValue(),'100');
             assert.equal(await rimWidth.inputValue(),'14');
             assert.equal(await cast.inputValue(),'100');
@@ -228,13 +228,17 @@ test('WebGL paper shares one upload, refracts both menus and sleeps between chan
         const rimLight=page.getByRole('slider',{name:'Rim light intensity'});
         const reflection=()=>strip.evaluate(c=>getComputedStyle(c.parentElement,'::after').boxShadow);
         const originalReflection=await reflection();
+        const waitReflection = previous => page.waitForFunction(([canvas, before]) =>
+            getComputedStyle(canvas.parentElement,'::after').boxShadow !== before,[strip,previous]);
         await rimLight.fill('0');
-        assert.notEqual(await reflection(),originalReflection);
+        await waitReflection(originalReflection);
+        const dimmed = await reflection();
         await rimLight.fill('165');
+        await waitReflection(dimmed);
         assert.notEqual(await reflection(),originalReflection);
         await rim.uncheck();
-        assert(await rimLight.isDisabled());
         await page.locator('.note-strip neo-lab-edge[rim=off]').waitFor({state:'attached'});
+        assert(await rimLight.isDisabled());
         assert.equal(await width.inputValue(),'14');
         assert.equal(await strip.evaluate(c=>getComputedStyle(c.parentElement,'::after').boxShadow.includes('inset')),false);
         await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));

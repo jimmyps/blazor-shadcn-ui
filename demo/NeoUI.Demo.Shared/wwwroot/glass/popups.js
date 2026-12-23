@@ -1,4 +1,4 @@
-import { mountButtonPress, takePopupPress } from './press.js';
+import { mountButtonPress, takePopupPress } from '../../NeoUI.Blazor/glass/press.js';
 
 // Animate only a decorative shell between the two rectangles. NeoUI retains
 // focus, hit testing, selection and the floating portal's position transform.

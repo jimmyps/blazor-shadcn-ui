@@ -1,7 +1,7 @@
 // Adapter for the demo's explicitly marked editor. Draw only visible paper
 // and text, never arbitrary DOM, controls, overlay content or screen captures.
-import {createFrameTask} from './frames.js';
-import {createPictureLens} from './picture.js';
+import {createFrameTask} from '../../NeoUI.Blazor/glass/frames.js';
+import {createPictureLens} from '../../NeoUI.Blazor/glass/picture.js';
 
 const pages=new WeakMap();
 let revision=0;

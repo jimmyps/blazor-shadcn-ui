@@ -13,17 +13,17 @@
     box-shadow:0 8px 22px #102e3226;
 }
 .press-scene .lab-material-button:nth-child(2) { width:174px; }
-.press-scene[data-free-drag=true] .lab-material-button[data-material=Glass] { touch-action:pinch-zoom; }
+.press-scene[data-free-drag=true] .lab-material-button[data-neo-material=Liquid] { touch-action:pinch-zoom; }
 .press-scene .neo-glass-optics [data-rim] { display:none; }
-.press-scene .lab-material-label { display:inline-flex;align-items:center;gap:10px; }
-.press-scene .lab-material-label svg { width:22px;height:22px; }
-.press-scene .lab-material-button:is([data-material=Glass],[data-material=Frost]) { background:transparent; }
-.press-scene .lab-glass-face { --glass-tint:58%;--glass-rim:72%; }
+.press-scene .neo-material-label { display:inline-flex;align-items:center;gap:10px; }
+.press-scene .lab-material-button svg { width:22px;height:22px; }
+.press-scene .lab-material-button:is([data-neo-material=Liquid],[data-neo-material=Frosted]) { background:transparent; }
+.press-scene neo-material-face { --glass-tint:58%;--glass-rim:72%; }
 .press-scene .lab-material-button:focus-visible { outline:3px solid var(--paper);outline-offset:4px;border-radius:999px;box-shadow:0 0 0 5px var(--ink); }
 [data-preset=Sculpted] .press-scene .lab-material-button { background-image:var(--neo-wash);box-shadow:var(--neo-edge-shadow),var(--neo-cast-shadow); }
 [data-palette=dark] .press-scene img { filter:brightness(.52) saturate(1.3); }
 [data-palette=dark] .press-title { color:#fff; }
-[data-palette=dark] .press-scene .lab-material-button[data-material=Frost] { color:#142825; }
+[data-palette=dark] .press-scene .lab-material-button[data-neo-material=Frosted] { color:#142825; }
 .press-hint { position:absolute;bottom:0;width:100%;text-align:center;padding:42px 24px 26px;color:#fff;font-size:14px;line-height:1.5;background:linear-gradient(transparent,#092c32a8); }
 .press-tools,.press-tools label,.press-group { display:flex;align-items:center; }
 .press-tools { flex-wrap:wrap;gap:12px 24px;padding:19px 4px;font-size:14px; }
@@ -67,7 +67,7 @@
 @media(max-height:570px) { .press-preview { position:static; } }
 @media(prefers-reduced-motion:reduce) { .press-reduced { display:block;font-size:14px;padding-bottom:12px; } }
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
-    .press-scene .lab-material-button:is([data-material=Glass],[data-material=Frost]) { color:CanvasText;background:Canvas; }
+    .press-scene .lab-material-button:is([data-neo-material=Liquid],[data-neo-material=Frosted]) { color:CanvasText;background:Canvas; }
 }
 @media(max-width:370px) { .press-tools output { display:none; } }
 
@@ -174,17 +174,19 @@
     color:var(--ink);background:var(--paper);border:1px solid var(--line);box-shadow:0 6px 20px #0822311a;
 }
 .camera button.camera-heart {
+    --neo-fill:var(--paper);
+    --neo-liquid-press-radius-x:82px;--neo-liquid-press-radius-y:48px;
     display:grid;place-items:center;position:relative;isolation:isolate;padding:0;width:54px;height:54px;
     border-radius:50%;touch-action:manipulation;transition:none;
 }
-.camera-heart .lab-glass-face { z-index:-1;--glass-tint:66%; }
-.camera-heart .lab-material-label,.camera-heart .neo-glass-surface { transform:var(--press-transform,none); }
-.camera-heart .lab-material-label { display:grid;pointer-events:none; }
-.camera-heart[aria-pressed=true] .lab-material-label svg { fill:currentColor;color:#c92a45; }
-[data-palette=dark] .camera-heart[aria-pressed=true] .lab-material-label svg { color:#ff8ba0; }
+.camera-heart neo-material-face { z-index:-1;--glass-tint:66%; }
+.camera-heart .neo-material-label,.camera-heart .neo-glass-surface { transform:var(--press-transform,none); }
+.camera-heart .neo-material-label { display:grid;pointer-events:none; }
+.camera-heart[aria-pressed=true] svg { fill:currentColor;color:#c92a45; }
+[data-palette=dark] .camera-heart[aria-pressed=true] svg { color:#ff8ba0; }
 .camera-heart .neo-glass-optics [data-rim] { display:none; }
-.camera-heart .lab-glass-face[data-pressed]::after { opacity:.85;transition:none; }
-@media(hover:hover) { .camera-heart:hover .lab-glass-face::after { opacity:.24; } }
+.camera-heart neo-material-face[data-pressed]::after { opacity:.85;transition:none; }
+@media(hover:hover) { .camera-heart:hover neo-material-face::after { opacity:.24; } }
 .camera-dock {
     display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:28px;
     border-radius:30px;padding:20px 28px 14px;font-size:14px;font-weight:620;
@@ -297,8 +299,8 @@
 [data-palette=dark] [data-refined=true] .exposure-thumb span {
     color:white;text-shadow:0 0 2px #102e32,0 0 4px #102e32,0 0 6px #102e32;
 }
-[data-refined=true] .camera-heart .lab-glass-face[data-pressed] { --glass-tint:calc(var(--drag-tint) * 1%); }
-[data-refined=true] .camera-heart:has([data-pressed]) .lab-material-label {
+[data-refined=true] .camera-heart neo-material-face[data-pressed] { --glass-tint:calc(var(--drag-tint) * 1%); }
+[data-refined=true] .camera-heart:has([data-pressed]) .neo-material-label {
     filter:drop-shadow(0 0 2px var(--paper));
 }
 .camera :is(button.camera-switch,button.camera-heart):focus-visible,

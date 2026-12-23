@@ -192,6 +192,9 @@ public record ThemePreset(
     MenuAccent    MenuAccent    = MenuAccent.Subtle,
     MenuColor     MenuColor     = MenuColor.Default)
 {
+    /// <summary>Optional material. Preserves the existing constructor and deconstruction.</summary>
+    public MaterialPreset Material { get; init; } = MaterialPreset.Classic;
+
     /// <summary>Clean, neutral default — the classic NeoUI look.</summary>
     public static readonly ThemePreset Default = new("Default");
 
@@ -229,6 +232,7 @@ public class ThemeService
     private bool _isDarkMode;
     private BaseColor _baseColor;
     private PrimaryColor _primaryColor;
+    private MaterialPreset _material;
     private StyleVariant _styleVariant;
     private RadiusPreset _radiusPreset;
     private FontPreset _fontPreset;
@@ -248,6 +252,9 @@ public class ThemeService
 
     /// <summary>Gets the current primary color.</summary>
     public PrimaryColor CurrentPrimaryColor => _primaryColor;
+
+    /// <summary>Gets the active surface treatment.</summary>
+    public MaterialPreset CurrentMaterial => _material;
 
     /// <summary>Gets the current visual style variant.</summary>
     public StyleVariant CurrentStyleVariant => _styleVariant;
@@ -276,6 +283,7 @@ public class ThemeService
         _isDarkMode   = _defaults.IsDarkMode;
         _baseColor    = _defaults.BaseColor;
         _primaryColor = _defaults.PrimaryColor;
+        _material     = _defaults.Material;
         _styleVariant = _defaults.StyleVariant;
         _radiusPreset = _defaults.RadiusPreset;
         _fontPreset   = _defaults.FontPreset;
@@ -296,7 +304,9 @@ public class ThemeService
             var savedTheme        = await _jsRuntime.InvokeAsync<string?>("localStorage.getItem", "theme");
             var savedBaseColor    = await _jsRuntime.InvokeAsync<string?>("localStorage.getItem", "baseColor");
             var savedPrimaryColor = await _jsRuntime.InvokeAsync<string?>("localStorage.getItem", "primaryColor");
+            var materialRead = _jsRuntime.InvokeAsync<string?>("localStorage.getItem", "neoMaterial");
             var savedStyle        = await _jsRuntime.InvokeAsync<string?>("localStorage.getItem", "styleVariant");
+            var savedMaterial = await materialRead;
             var savedRadius       = await _jsRuntime.InvokeAsync<string?>("localStorage.getItem", "radiusPreset");
             var savedFont         = await _jsRuntime.InvokeAsync<string?>("localStorage.getItem", "fontPreset");
             var savedMenuAccent   = await _jsRuntime.InvokeAsync<string?>("localStorage.getItem", "menuAccent");
@@ -311,6 +321,9 @@ public class ThemeService
 
             if (!string.IsNullOrEmpty(savedPrimaryColor) && Enum.TryParse<PrimaryColor>(savedPrimaryColor, true, out var primaryColor))
                 _primaryColor = primaryColor;
+
+            if (Enum.TryParse<MaterialPreset>(savedMaterial, true, out var material) && Enum.IsDefined(material))
+                _material = material;
 
             if (!string.IsNullOrEmpty(savedStyle) && Enum.TryParse<StyleVariant>(savedStyle, true, out var styleVariant))
                 _styleVariant = styleVariant;
@@ -336,6 +349,7 @@ public class ThemeService
             _isDarkMode   = _defaults.IsDarkMode;
             _baseColor    = _defaults.BaseColor;
             _primaryColor = _defaults.PrimaryColor;
+            _material     = _defaults.Material;
             _styleVariant = _defaults.StyleVariant;
             _radiusPreset = _defaults.RadiusPreset;
             _fontPreset   = _defaults.FontPreset;
@@ -384,6 +398,16 @@ public class ThemeService
         _primaryColor = primaryColor;
         await ApplyThemeAsync();
         await SaveAsync("primaryColor", _primaryColor.ToString());
+        OnThemeChanged?.Invoke();
+    }
+
+    /// <summary>Switches the material without changing the style or palette.</summary>
+    public async Task SetMaterialAsync(MaterialPreset material)
+    {
+        if (!Enum.IsDefined(material)) throw new ArgumentOutOfRangeException(nameof(material));
+        if (_material == material) return;
+        _material = material;
+        await SaveAsync("neoMaterial", material.ToString());
         OnThemeChanged?.Invoke();
     }
 
@@ -462,6 +486,7 @@ public class ThemeService
     {
         _baseColor    = preset.BaseColor;
         _primaryColor = preset.PrimaryColor;
+        _material     = preset.Material;
         _styleVariant = preset.StyleVariant;
         _radiusPreset = preset.RadiusPreset;
         _fontPreset   = preset.FontPreset;
@@ -474,6 +499,7 @@ public class ThemeService
         await SaveAsync("baseColor",    _baseColor.ToString());
         await SaveAsync("primaryColor", _primaryColor.ToString());
         await SaveAsync("styleVariant", _styleVariant.ToString());
+        await SaveAsync("neoMaterial",  _material.ToString());
         await SaveAsync("radiusPreset", _radiusPreset.ToString());
         await SaveAsync("fontPreset",   _fontPreset.ToString());
         await SaveAsync("menuAccent",   _menuAccent.ToString());

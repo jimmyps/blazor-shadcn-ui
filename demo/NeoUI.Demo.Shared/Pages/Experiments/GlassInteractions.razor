@@ -40,12 +40,12 @@
                     <h1>@Stops[Stop]</h1>
                 </div>
                 <div class="lab-material-actions" role="group" aria-label="Trip controls">
-                    <LabMaterialButton Renderer="auto" AriaLabel="Previous stop" OnClick="() => Step(-1)"><LucideIcon Name="arrow-left" Size="23" /></LabMaterialButton>
-                    <LabMaterialButton Renderer="auto" OnClick="ToggleSaved">
+                    <Button Class="lab-material-button" Variant="ButtonVariant.Secondary" AriaLabel="Previous stop" OnClick="() => Step(-1)"><LucideIcon Name="arrow-left" Size="23" /></Button>
+                    <Button Class="lab-material-button" Variant="ButtonVariant.Secondary" OnClick="ToggleSaved">
                         <LucideIcon Name="@(Saved[Stop] ? "check" : "bookmark")" Size="20" />
                         @(Saved[Stop] ? "Saved" : "Save stop")
-                    </LabMaterialButton>
-                    <LabMaterialButton Renderer="auto" AriaLabel="Next stop" OnClick="() => Step(1)"><LucideIcon Name="arrow-right" Size="23" /></LabMaterialButton>
+                    </Button>
+                    <Button Class="lab-material-button" Variant="ButtonVariant.Secondary" AriaLabel="Next stop" OnClick="() => Step(1)"><LucideIcon Name="arrow-right" Size="23" /></Button>
                 </div>
                 <p class="press-hint">@(Liquid ? "Hold and drag a button. Release to feel it spring back." : "Select Liquid to try elastic press and drag.")</p>
             </section>
@@ -101,12 +101,12 @@
 </div>
 
 @code {
-    [CascadingParameter] public LabPreset Preset { get; set; }
+    [CascadingParameter] public MaterialPreset Preset { get; set; }
     [SupplyParameterFromQuery(Name = "demo")] private string? Study { get; set; }
     [SupplyParameterFromQuery(Name = "stop")] private string? StopId { get; set; }
     private bool Controls => Study == "controls";
     private bool Selection => Study == "selection";
-    private bool Liquid => Preset == LabPreset.Liquid;
+    private bool Liquid => Preset == MaterialPreset.Liquid;
     private readonly string[] Stops = ["Cove Beach", "Harbor Point", "Pine Island"];
     private readonly bool[] Saved = new bool[3];
     private int Stop;

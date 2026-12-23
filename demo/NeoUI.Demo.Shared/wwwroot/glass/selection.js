@@ -1,6 +1,6 @@
-import { bindInteraction } from './interaction.js';
-import { createSpring } from './spring.js';
-import { thumbMotion, motionSettings, motionModeChanged } from './thumb-motion.js';
+import { bindInteraction } from '../../NeoUI.Blazor/glass/interaction.js';
+import { createSpring } from '../../NeoUI.Blazor/glass/spring.js';
+import { thumbMotion, motionSettings, motionModeChanged } from '../../NeoUI.Blazor/glass/thumb-motion.js';
 // Plain-browser adaptation of Glisse segments.tsx's slide/lift choreography.
 // MIT, Copyright (c) 2026 Kelvin Zhang. Full notice: ./GLISSE-LICENSE.txt.
 const itemSelector = 'a[href],button[role=radio]';

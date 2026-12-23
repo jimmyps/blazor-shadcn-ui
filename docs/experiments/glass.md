@@ -1,12 +1,12 @@
 # NeoUI Glass Lab
 
-An opt-in, demo-scoped Blazor experiment at `/experiments/glass`. Open **Glass
-Lab** from the gallery. The public demo opens the comparison page. Choose **Notes** in the header, then **Appearance** to adjust the lighting. These branch changes run locally on both Server and WebAssembly. Main, package sources/references, theme defaults and
-release configuration are unchanged.
+The branch integrates opt-in materials into NeoUI Button and Toggle. The Glass Lab at `/experiments/glass` retains the broader control experiments. Package versions and release configuration are unchanged.
 
 [Roadmap](glass-roadmap.md) · [Live material switching and component architecture](glass-material.md)
 
 ## Entry points
+
+- `/components/button` and `/components/toggle` use **Change theme → Styles & Layout → Material**.
 
 - `/experiments/glass` opens Field Notes with the original navigation, artwork, compound lens and optical quality selector.
 - `/experiments/glass/material` opens the four-preset live switcher with real NeoUI buttons.
@@ -93,8 +93,7 @@ manual scrolling is not scrollspy.
 
 Options include `enhanced`, `quality`, `depth`, `bend`, `dispersion`, `zoom`, `lensBlur`,
 `squircle`, `saturation` and an optional `statusId`. Inputs are bounded. Tint and
-rim are CSS variables. Static assets ship at
-`/_content/NeoUI.Demo.Shared/glass/`; consumers need no React, npm or bundler.
+rim are CSS variables. The shared renderer ships under `/_content/NeoUI.Blazor/glass/`. The lab entry point and examples live at `/_content/NeoUI.Demo.Shared/glass/`. Consumers need no React, npm or bundler.
 The existing gallery uses its usual development tools.
 
 The renderer computes signed edge normals and a normalized quartic/Snell bezel
@@ -146,7 +145,7 @@ The framework-independent geometry, quartic bezel and RGB recombination adapt
 with [refraction.ts](https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/src/internal/refraction.ts)
 as a pipeline reference. Control ranges come from its `site/src/pages/pages.tsx`.
 Glisse is copyright (c) 2026 Kelvin Zhang, MIT licensed. The complete notice is
-embedded in `glass.js` and `packed.js` and shipped as `GLISSE-LICENSE.txt`. The shader in `picture.js` is copied from its `internal/optics.ts` with the full
+embedded in `renderer.js` and `packed.js` and shipped as `GLISSE-LICENSE.txt`. The shader in `picture.js` is copied from its `internal/optics.ts` with the full
 MIT notice. No React wrappers, upstream photographs, or runtime dependencies
 are imported.
 `landscape.svg` and card illustrations are original local artwork.
@@ -158,6 +157,18 @@ From the repository root, install the browser fixtures and run against a local h
 ```sh
 npm ci --prefix tests/browser
 CHROMIUM=/usr/bin/chromium NEOUI_DEMO_URL=http://127.0.0.1:3000 node --test --test-concurrency=1 tests/browser/glass-lab.spec.mjs tests/browser/materials*.spec.mjs
+```
+
+### Verify Button and Toggle
+
+With `NEOUI_DEMO_URL` pointing to the running Server or WebAssembly host, use the existing browser dependencies. The gallery tests use the checked-in Floating UI copy. The capture and benchmark commands work against both the old lab and the integrated build. Use a separate screenshots directory for each release and compare with `diff -qr`.
+
+```sh
+node --test tests/browser/materials-provider.spec.mjs
+NEOUI_WEBKIT=1 node --test tests/browser/materials-provider.spec.mjs
+MATERIAL_SCREENSHOTS=/tmp/neoui-current node tests/browser/materials-provider-captures.mjs
+node tests/browser/materials-provider-bench.mjs
+NEOUI_WEBKIT=1 MATERIAL_FRAMES=360 node tests/browser/materials-provider-bench.mjs
 ```
 
 ### Verify the internal adapter

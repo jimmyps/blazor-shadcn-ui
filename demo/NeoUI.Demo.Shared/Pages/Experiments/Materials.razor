@@ -125,11 +125,11 @@
 @code {
     private readonly (string Id, string Text, string Icon)[] Sections = [
         ("journey","Journey","house"),("places","Places","compass"),("notes","Notes","square-check"),("about","About","circle-user")];
-    [CascadingParameter] public LabPreset Choice { get; set; }
+    [CascadingParameter] public MaterialPreset Choice { get; set; }
     [CascadingParameter] public LabLighting Light { get; set; } = new();
     [CascadingParameter] public LabMaterialProvider Provider { get; set; } = default!;
     private string Preset => Choice.ToString();
-    private LabPreset? Applied;
+    private MaterialPreset? Applied;
     private string Current="journey", Note="", Quality="auto";
     private bool Dark, EdgeContrast, CrystalRim=true;
     private string Renderer="auto";
@@ -175,8 +175,8 @@
     private void ApplyPreset()
     {
         Applied = Choice;
-        Tint = Choice == LabPreset.Frosted ? 76 : 55;
-        Frost = Choice == LabPreset.Frosted ? 12 : 0;
+        Tint = Choice == MaterialPreset.Frosted ? 76 : 55;
+        Frost = Choice == MaterialPreset.Frosted ? 12 : 0;
     }
 
     private void Reset()
@@ -187,7 +187,7 @@
         RimLight = 100;
         RimWidth=14;
         (Bend, Depth, Zoom, Dispersion, Saturation, Squircle) = (170,55,129,140,120,0);
-        Provider.SetLighting(new LabLighting(Enabled: Choice==LabPreset.Sculpted));
+        Provider.SetLighting(new LabLighting(Enabled: Choice==MaterialPreset.Sculpted));
         ApplyPreset();
     }
 

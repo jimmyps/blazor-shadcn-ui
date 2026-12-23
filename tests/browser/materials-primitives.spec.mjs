@@ -15,7 +15,7 @@ test('surface bindings preserve borrowed DOM and release only their own resource
         await page.goto(url.href);
         await page.waitForSelector('.stop-nav[data-selection-ready]');
         const result = await page.evaluate(async () => {
-            const {createGlassSurface} = await import('/_content/NeoUI.Demo.Shared/glass/surface.js');
+            const {createGlassSurface} = await import('/_content/NeoUI.Blazor/glass/surface.js');
             const calls = [];
             const renderer = {
                 mount() { calls.push('mount'); return 0; },
@@ -56,7 +56,7 @@ test('a moving lens reuses one map, skips identical writes and restores the sour
         await page.waitForSelector('.stop-nav[data-selection-ready]');
         const result = await page.evaluate(async () => {
             const {createGlassLens} = await import('/_content/NeoUI.Demo.Shared/glass/glass-lens.js');
-            const {selectionMap} = await import('/_content/NeoUI.Demo.Shared/glass/packed.js');
+            const {selectionMap} = await import('/_content/NeoUI.Blazor/glass/packed.js');
             const source = document.createElement('div');
             source.style.filter = 'brightness(0.9)';
             const original = source.style.filter;

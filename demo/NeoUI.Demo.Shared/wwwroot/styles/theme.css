@@ -6,6 +6,14 @@
 @layer base {
   /* Light Mode (Default) */
   :root {
+    /* Shared by Button and Toggle. Scope any token further on a subtree. */
+    --neo-liquid-lighting: 0;
+    --neo-liquid-tint: 68%;
+    --neo-liquid-rim: 65%;
+    --neo-liquid-rim-width: 12px;
+    --neo-frosted-tint: 76%;
+    --neo-frosted-frost: 14px;
+
     --background: oklch(1 0 0);
     --foreground: oklch(0.1450 0 0);
     --card: oklch(1 0 0);
@@ -62,6 +70,12 @@
   }
 
   .dark {
+    /* Only the differences. Rim width and frost still follow the light values. */
+    --neo-liquid-lighting: 1;
+    --neo-liquid-tint: 58%;
+    --neo-liquid-rim: 32%;
+    --neo-frosted-tint: 82%;
+
     --background: oklch(0.1450 0 0);
     --foreground: oklch(0.9850 0 0);
     --card: oklch(0.2050 0 0);

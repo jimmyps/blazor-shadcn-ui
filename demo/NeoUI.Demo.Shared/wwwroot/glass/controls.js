@@ -1,10 +1,10 @@
-import { bindInteraction } from './interaction.js';
+import { bindInteraction } from '../../NeoUI.Blazor/glass/interaction.js';
 // The actual switch, native range and toggle retain NeoUI's browser field
 // controllers. Only the decorative tracks and thumbs use these springs.
-import { createSpring } from './spring.js';
-import { thumbMotion, motionSettings, motionModeChanged } from './thumb-motion.js';
+import { createSpring } from '../../NeoUI.Blazor/glass/spring.js';
+import { thumbMotion, motionSettings, motionModeChanged } from '../../NeoUI.Blazor/glass/thumb-motion.js';
 import { createGlassLens } from './glass-lens.js';
-import { packedMap } from './packed.js';
+import { packedMap } from '../../NeoUI.Blazor/glass/packed.js';
 
 const clamp = value => Math.max(0, Math.min(1, value));
 

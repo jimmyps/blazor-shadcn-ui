@@ -230,22 +230,22 @@
 .lab-material-art img { position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1; }
 .lab-material-page output { display:block;margin-top:14px;font-size:14px; }
 .lab-material-actions { display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:16px;padding:24px; }
-.lab-material-art .lab-material-button { position:relative;isolation:isolate;border-radius:999px;padding-inline:22px;min-height:44px; }
-.lab-material-button:is([data-material=Frost],[data-material=Glass]) { background:transparent;color:#142825; }
-.lab-material-button:is([data-material=Frost],[data-material=Glass])::before,
+.lab-material-art .lab-material-button { --neo-fill:var(--paper);--glass-tint:24%;--glass-rim:65%;position:relative;isolation:isolate;border-radius:999px;padding-inline:22px;min-height:44px; }
+.lab-material-button:is([data-neo-material=Frosted],[data-neo-material=Liquid]) { backdrop-filter:none;-webkit-backdrop-filter:none;background:transparent;color:#142825; }
+.lab-material-button:is([data-neo-material=Frosted],[data-neo-material=Liquid])::before,
 .lab-glass-face { position:absolute;inset:0;border-radius:inherit;pointer-events:none; }
-.lab-material-button[data-material=Frost]::before { content:"";background:rgb(248 249 240 / var(--frost-fill,72%));box-shadow:inset 0 0 0 1px rgb(255 255 255 / var(--material-rim,32%));transition:background-color 140ms,box-shadow 140ms;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px); }
+.lab-material-button[data-neo-material=Frosted]::before { content:"";background:rgb(248 249 240 / var(--frost-fill,72%));box-shadow:inset 0 0 0 1px rgb(255 255 255 / var(--material-rim,32%));transition:background-color 140ms,box-shadow 140ms;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px); }
 .lab-glass-face { --glass-tint:24%;--glass-rim:65%; }
 .lab-glass-face[data-glass-mode=enhanced] > .neo-glass-surface { background:transparent; }
 .lab-glass-face[data-glass-mode=enhanced] > .neo-glass-surface::after { content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--paper) var(--glass-tint),transparent); }
 .lab-material-label { position:relative; }
 /* Move the label and its icons with the lens. Visual overflow cannot
    enlarge the native hit target or move the focus outline. */
-.lab-material-button[data-material=Glass] > .lab-material-label {
+.lab-material-button[data-neo-material=Liquid] > .neo-material-label {
  display:inline-flex;align-items:center;pointer-events:none;transform:var(--press-transform,none);
 }
-.lab-material-button:is([data-material=Frost],[data-material=Glass]):active { transform:none;translate:none;scale:none; }
-.lab-material-button[data-material=Glass] .neo-glass-surface { transform:var(--press-transform,none); }
+.lab-material-button:is([data-neo-material=Frosted],[data-neo-material=Liquid]):active { transform:none;translate:none;scale:none; }
+.lab-material-button[data-neo-material=Liquid] .neo-glass-surface { transform:var(--press-transform,none); }
 .lab-glass-face::after {
  content:"";position:absolute;inset:0;border-radius:inherit;transform:var(--press-transform,none);
  background:radial-gradient(ellipse var(--press-radius,82px) var(--press-radius,48px) at var(--glass-contact-x,50%) var(--glass-contact-y,50%),rgb(255 255 255 / var(--press-intensity,72%)),transparent);
@@ -253,35 +253,35 @@
 }
 @media (hover:hover) and (pointer:fine) {
  .lab-material-button:enabled:hover { --frost-fill:82%;--material-rim:62%; }
- .lab-material-button:enabled:hover .lab-glass-face::after { opacity:.28; }
+ .lab-material-button:enabled:hover neo-material-face::after { opacity:.28; }
 }
-.lab-material-button[data-material=Frost]:enabled:active { --frost-fill:94%;--material-rim:90%; }
-.lab-material-button[data-material=Frost]:enabled:active::before { transition:none; }
-.lab-material-button:enabled .lab-glass-face[data-pressed]::after,
-.lab-material-button:enabled:active .lab-glass-face::after { opacity:1;transition:none; }
+.lab-material-button[data-neo-material=Frosted]:enabled:active { --frost-fill:94%;--material-rim:90%; }
+.lab-material-button[data-neo-material=Frosted]:enabled:active::before { transition:none; }
+.lab-material-button:enabled neo-material-face[data-pressed]::after,
+.lab-material-button:enabled:active neo-material-face::after { opacity:1;transition:none; }
 @media(prefers-reduced-motion:reduce) {
- .lab-material-button[data-material=Glass] :is(.neo-glass-surface,.lab-material-label),.lab-glass-face::after { transform:none; }
- .lab-glass-face::after,.lab-material-button[data-material=Frost]::before { transition:none; }
+ .lab-material-button[data-neo-material=Liquid] :is(.neo-glass-surface,.neo-material-label),.lab-glass-face::after { transform:none; }
+ .lab-glass-face::after,.lab-material-button[data-neo-material=Frosted]::before { transition:none; }
 }
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
- .lab-material-button:is([data-material=Frost],[data-material=Glass]) { background:Canvas;color:CanvasText;border:1px solid CanvasText; }
- .lab-glass-face,.lab-material-button[data-material=Frost]::before { display:none; }
- .lab-material-button:is([data-material=Frost],[data-material=Glass]):enabled:active { color:HighlightText;background:Highlight; }
+ .lab-material-button:is([data-neo-material=Frosted],[data-neo-material=Liquid]) { background:Canvas;color:CanvasText;border:1px solid CanvasText; }
+ .lab-glass-face,.lab-material-button[data-neo-material=Frosted]::before { display:none; }
+ .lab-material-button:is([data-neo-material=Frosted],[data-neo-material=Liquid]):enabled:active { color:HighlightText;background:Highlight; }
  @media (hover:hover) and (pointer:fine) {
-  .lab-material-button:is([data-material=Frost],[data-material=Glass]):enabled:hover { outline:2px solid ButtonText;outline-offset:2px; }
+  .lab-material-button:is([data-neo-material=Frosted],[data-neo-material=Liquid]):enabled:hover { outline:2px solid ButtonText;outline-offset:2px; }
  }
 }
 
 /* Lighting sits above the optical paint and below the interactive content. */
 .glass-demo[data-palette=dark] { --shine:207 225 220; --shade:0 8 9; }
-.neo-glass-surface::before,.lab-material-button[data-material=Frost]::after {
+.neo-glass-surface::before,.lab-material-button[data-neo-material=Frosted]::after {
  content:var(--neo-light-layer,none);position:absolute;inset:0;pointer-events:none;border-radius:inherit;
  background-image:var(--neo-wash);box-shadow:var(--neo-edge-shadow);
 }
 .neo-glass-surface::before { z-index:1; }
 .neo-glass-inspector > .neo-glass-surface::before { border-radius:50%;corner-shape:superellipse(var(--neo-corner-power,1)); }
-.lab-material-button[data-material=Frost]::after { box-shadow:var(--neo-edge-shadow),var(--neo-cast-shadow); }
-.lab-material-button[data-material=Frost] .lab-material-label { z-index:1; }
+.lab-material-button[data-neo-material=Frosted]::after { box-shadow:var(--neo-edge-shadow),var(--neo-cast-shadow); }
+.lab-material-button[data-neo-material=Frosted]::before,.lab-material-button[data-neo-material=Frosted]::after { z-index:-1; }
 .lab-glass-face { box-shadow:var(--neo-cast-shadow,none); }
 .lab-material-page .light-controls { max-width:25rem; margin-top:16px; }
 .lab-material-page .light-controls output { display:inline; margin:0; font:inherit; }
@@ -289,7 +289,7 @@
 .glass-settings .light-heading { flex-wrap:wrap; }
 .glass-settings label.light-switch { margin:0; }
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
- .glass-demo .neo-glass-surface::before,.glass-demo .lab-material-button[data-material=Frost]::after { content:none; }
+ .glass-demo .neo-glass-surface::before,.glass-demo .lab-material-button[data-neo-material=Frosted]::after { content:none; }
  .glass-demo :is(.neo-glass-pill,.neo-glass-inspector,.neo-glass-active,.lab-glass-face) { --neo-cast-shadow:initial; }
 }
 .glass-demo .light-controls { --accent:var(--ink); }
@@ -299,11 +299,11 @@
 /* The base button stays mounted. A lit solid face reuses the same bevel
    variables as the original directional lighting study. */
 .lab-material-page .lab-material-art { margin-top:20px; }
-.lab-material-page .lab-material-button[data-material=Standard] {
+.lab-material-page .lab-material-button:not([data-neo-material=Liquid],[data-neo-material=Frosted]) {
     background-color:var(--paper);color:var(--ink);background-image:var(--neo-wash,none);
     box-shadow:var(--neo-edge-shadow,none),var(--neo-cast-shadow,0 0 transparent);
 }
-.lab-material-button[data-material=Standard]:active { filter:brightness(.94); }
+.lab-material-button:not([data-neo-material=Liquid],[data-neo-material=Frosted]):active { filter:brightness(.94); }
 .glass-header { gap:14px;flex-wrap:wrap; }
 .glass-settings select { width:100%;padding:7px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px; }
 @media(max-width:600px) {
@@ -312,13 +312,13 @@
     .glass-header .glass-brand { width:100%; }
 }
 @media(forced-colors:active),(prefers-contrast:more),(prefers-reduced-transparency:reduce) {
-    .lab-material-page .lab-material-button[data-material=Standard] { background:Canvas;color:CanvasText;border:1px solid CanvasText;box-shadow:none; }
+    .lab-material-page .lab-material-button:not([data-neo-material=Liquid],[data-neo-material=Frosted]) { background:Canvas;color:CanvasText;border:1px solid CanvasText;box-shadow:none; }
 }
 
 /* Keep the reflected arc above the tint on all Liquid faces. */
-:is([data-glass-mode=enhanced],.material-lab[data-preset=Liquid] [data-material-face],.lab-material-button[data-material=Glass] .lab-glass-face)
+:is([data-glass-mode=enhanced],.material-lab[data-preset=Liquid] [data-material-face],.lab-material-button[data-neo-material=Liquid] neo-material-face)
     > .neo-glass-surface { --rim-reach:6px; }
-:is([data-glass-mode=enhanced],.material-lab[data-preset=Liquid] [data-material-face],.lab-material-button[data-material=Glass] .lab-glass-face)
+:is([data-glass-mode=enhanced],.material-lab[data-preset=Liquid] [data-material-face],.lab-material-button[data-neo-material=Liquid] neo-material-face)
     > .neo-glass-surface::after {
     content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
     box-shadow:var(--rim-reflection);
@@ -326,3 +326,8 @@
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
     .glass-demo .neo-glass-surface::after { display:none!important; }
 }
+
+/* The lighting editor supplies its own lamp, including its on/off state. */
+.lab-lighting-context .neo-glass-surface::before,
+.lab-lighting-context .lab-material-button[data-neo-material=Frosted]::before { opacity:1; }
+.lab-lighting-context button[data-neo-material=Sculpted]::before { content:none; }

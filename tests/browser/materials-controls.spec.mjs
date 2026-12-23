@@ -144,7 +144,7 @@ test('exposure, toggle and motion controls survive live theme changes and reset 
         await page.mouse.down();
         await page.mouse.move(anchor.x+80,anchor.y+30);
         await page.waitForSelector('.camera-heart [data-pressed]');
-        await page.waitForFunction(()=>document.querySelector('.camera-heart .lab-material-label').getBoundingClientRect().width>26);
+        await page.waitForFunction(()=>document.querySelector('.camera-heart .neo-material-label').getBoundingClientRect().width>26);
         assert.equal(await heart.getAttribute('aria-pressed'),'true');
         assert.deepEqual(await heart.boundingBox(),anchor);
         await page.mouse.up();

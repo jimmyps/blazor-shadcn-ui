@@ -30,6 +30,9 @@ namespace NeoUI.Blazor;
 /// </example>
 public partial class Toggle : ComponentBase
 {
+    [CascadingParameter]
+    private MaterialPreset Material { get; set; }
+
     [CascadingParameter(Name = "StyleVariant")]
     private StyleVariant _styleVariant { get; set; }
     /// <summary>

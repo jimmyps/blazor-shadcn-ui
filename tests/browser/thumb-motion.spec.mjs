@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {thumbMotion, motionModeChanged, motionSettings} from '../../demo/NeoUI.Demo.Shared/wwwroot/glass/thumb-motion.js';
+import {thumbMotion, motionModeChanged, motionSettings} from '../../src/NeoUI.Blazor/wwwroot/glass/thumb-motion.js';
 
 // Advance the real spring scheduler at a fixed cadence without wall-clock
 // timing assertions. This test runs isolated from the browser suite.

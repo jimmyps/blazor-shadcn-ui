@@ -161,6 +161,9 @@ public partial class Button : ComponentBase
     [CascadingParameter(Name = "TriggerContext")]
     public TriggerContext? TriggerContext { get; set; }
 
+    [CascadingParameter]
+    private MaterialPreset Material { get; set; }
+
     [CascadingParameter(Name = "StyleVariant")]
     private StyleVariant _styleVariant { get; set; } = StyleVariant.Default;
 

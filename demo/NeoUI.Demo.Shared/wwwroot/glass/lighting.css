@@ -37,7 +37,7 @@
 [data-neo-lit=false] { --neo-light-layer:none; --neo-cast-shadow:initial; }
 
 /* Resolve the bevel on each face so local lighting and palette overrides inherit. */
-.lit-surface,.neo-glass-surface,.lab-material-button[data-material=Frost],.lab-material-button[data-material=Standard][data-neo-lit=true],.lab-lighting-context[data-neo-lit=true] .lab-material-button[data-material=Standard]:not([data-neo-lit=false]) {
+.lit-surface,.neo-glass-surface,.lab-material-button[data-neo-material=Frosted],.lab-material-button:not([data-neo-material=Liquid],[data-neo-material=Frosted])[data-neo-lit=true],.lab-lighting-context[data-neo-lit=true] .lab-material-button:not([data-neo-material=Liquid],[data-neo-material=Frosted]):not([data-neo-lit=false]) {
     --bevel-x:calc(var(--neo-away-x) * var(--neo-bevel));
     --bevel-y:calc(var(--neo-away-y) * var(--neo-bevel));
     --neo-wash:linear-gradient(var(--neo-angle),rgb(var(--shade,61 72 56) / calc(.055 * var(--neo-power))),transparent 45%,rgb(var(--shine,255 255 255) / calc(.26 * var(--neo-power))));

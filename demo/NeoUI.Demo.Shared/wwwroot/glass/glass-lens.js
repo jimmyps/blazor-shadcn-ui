@@ -1,5 +1,5 @@
 import { boxUnits } from './upstream/lens.js';
-import { selectionMap } from './packed.js';
+import { selectionMap } from '../../NeoUI.Blazor/glass/packed.js';
 
 let nextSelection=0;
 // WebKit uses bounding-box units. Keep those coordinates local to the source.

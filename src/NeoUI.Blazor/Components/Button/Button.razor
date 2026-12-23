@@ -18,14 +18,30 @@
     @onmouseleave="@(TriggerContext?.BrowserOwned == true || TriggerContext?.OnMouseLeave == null ? default(EventCallback<MouseEventArgs>) : EventCallback.Factory.Create<MouseEventArgs>(this, HandleMouseLeave))"
     @onfocus="@(TriggerContext?.BrowserOwned == true || TriggerContext?.OnFocus == null ? default(EventCallback<FocusEventArgs>) : EventCallback.Factory.Create<FocusEventArgs>(this, HandleFocus))"
     @onblur="@(TriggerContext?.BrowserOwned == true || TriggerContext?.OnBlur == null ? default(EventCallback<FocusEventArgs>) : EventCallback.Factory.Create<FocusEventArgs>(this, HandleBlur))"
+    data-neo-material="@(Material == MaterialPreset.Classic ? null : Material.ToString())"
+    data-neo-variant="@(Material == MaterialPreset.Classic ? null : Variant.ToString())"
     @attributes="AdditionalAttributes">
-    @if (Icon != null && IconPosition == IconPosition.Start)
+    @if (Material == MaterialPreset.Liquid)
     {
-        <span class="me-2">@Icon</span>
+        <neo-material-face aria-hidden="true" inert></neo-material-face>
+        <span class="neo-material-label">@Content</span>
     }
-    @ChildContent
-    @if (Icon != null && IconPosition == IconPosition.End)
+    else
     {
-        <span class="ms-2">@Icon</span>
+        @Content
     }
 </button>
+
+@code {
+    private RenderFragment? Content => Icon is null ? ChildContent : @<text>
+        @if (IconPosition == IconPosition.Start)
+        {
+            <span class="me-2">@Icon</span>
+        }
+        @ChildContent
+        @if (IconPosition == IconPosition.End)
+        {
+            <span class="ms-2">@Icon</span>
+        }
+    </text>;
+}

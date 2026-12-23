@@ -17,8 +17,27 @@ The [consumer contract](glass-material.md#consumer-contract) keeps existing Razo
 | Extract browser primitives inside the demo | Implemented | Share surface bindings, moving filters, pointer handling and motion settings across the existing controls. Preserve the switch map, native backdrop path, label alignment and the public demo entry points. |
 | Qualify rendering and cost | In progress | Compare held controls in both palettes across builds using identical viewports. Track map identity, frame intervals, DOM reads, SVG writes, texture uploads and teardown. Repeat on a physical iPhone before drawing device or energy conclusions. |
 | [Share the Blazor adapter](glass-material.md#internal-blazor-adapter) | Implemented in the lab | Check both Server and WebAssembly across preset changes, focused text, a live portal, cancelled drags, delayed imports and failed optics. |
-| Integrate the application provider | Planned | Exercise unmodified consumer examples on Server and WebAssembly. Verify values, callbacks, focus, disposal and circuit reconnect. No mandatory scope, extra imports or per-control initialization. |
-| Package the shared assets | Planned after qualification | Move the internal JS and CSS behind the library static asset boundary. Retain upstream notices, lazy loading and solid fallbacks. Keep playground controls and demo artwork out of the package. |
+| Integrate the application provider | Button and Toggle implemented | Live selection and persistence through ThemeService, unchanged gallery examples, CSS overrides and browser-owned cleanup. Circuit reconnect remains open. |
+| Package the shared assets | Library source integrated | The Razor class library serves the renderer, motion, surface and style assets with notices. Release qualification and package publication are separate. |
+
+### Application provider qualification
+
+See the [theme definition and scoped example](glass-material.md#theme-definitions-and-scoped-defaults). Classic makes no material asset requests. Sculpted and Frosted use CSS. Liquid upgrades nearby faces on demand and shares the browser modules with the experiments. The gallery bounds backdrop sampling within each opaque demo panel. Large groups of overlapping backdrop blurs were expensive on software WebKit.
+
+All 16 [control crops](../../tests/browser/materials-provider-captures.mjs) matched byte for byte after the springs settled. The comparison covers Button and Toggle at rest and held off-center in light and dark, with Chromium and WebKit at 1.5 device scale. Provider checks also ran on the unmodified gallery examples in Blazor Server and WebAssembly on both engines.
+
+The [provider benchmark](../../tests/browser/materials-provider-bench.mjs) compares the same Button and Toggle in the WebAssembly Interactions playground against `47992a0`. Each run starts with a real press, sends one synthetic move per animation frame and records 90 intervals after warm-up. Times are requestAnimationFrame intervals in milliseconds, with software rendering on Linux at 1260 × 840. Chromium has one sample per build. WebKit shows the median of three runs per build for each statistic. The WebKit tail varies across runs. These measurements cannot establish a speedup or mobile frame-rate guarantee.
+
+| Engine and control | Before median / p95 | Integrated median / p95 |
+| --- | ---: | ---: |
+| Chromium SVG Button | 16.7 / 16.7 | 16.7 / 16.7 |
+| Chromium SVG Toggle | 16.7 / 16.8 | 16.7 / 16.7 |
+| WebKit WebGL Button | 22 / 40 | 23 / 45 |
+| WebKit WebGL Toggle | 16 / 35 | 16 / 24 |
+
+A separate 360-frame WebKit run measured Button at 22 / 36 ms before and 23 / 32 ms after, and Toggle at 16 / 20 ms before and 16 / 22 ms after (median / p95). The shorter WebKit runs show a higher Button p95 after integration. Keep this as an open device check.
+
+Both builds showed zero measured control bounding-box reads and zero optical subtree mutations during movement. Filter identity and canvas draw/upload counters stayed stable. The control subtree had no mutations during 500 ms after settling. Physical iPhone scrolling, power consumption, dense scenes and reconnect still require qualification. Next, use the same theme and lifecycle for the selection surfaces, then qualify Switch and Slider before expanding overlay support.
 
 ### First extraction results
 
@@ -176,7 +195,7 @@ Start with Safari on a physical iPhone and Chrome on Android. Run the same seque
 
 Start with the real Button live-switch proof and its app-wide material cascade. Exercise Classic → Sculpted → Frosted → Liquid → Classic, including a switch during module loading. Then make the pill and inspector consume the same small Blazor-facing API for material, appearance and an optional marked backdrop. Keep activation, selected value and keyboard behavior in their NeoUI controls. Keep renderer selection, motion, source caching and disposal in the browser module. Retain CSS frost as the baseline and the existing accessibility preferences.
 
-The proposed integration puts the material default in ThemeService and cascades it through AppProvider. Local overrides are optional. [Architecture and working proof](glass-material.md)
+Button and Toggle now receive the material default from ThemeService through AppProvider. Local overrides are optional. [Architecture and working proof](glass-material.md)
 
 **Done when** focus and button identity survive live switching, both existing lens examples use the contract in the Server and WebAssembly hosts, navigating away releases resources, and moving the lens produces no per-frame .NET calls. The advanced optics controls can stay in the lab while ordinary callers get usable defaults.
 

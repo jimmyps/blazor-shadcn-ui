@@ -39,7 +39,7 @@ try {
             '[data-controls-ready] .camera-heart [data-glass-ready]');
         await page.evaluate(async()=>{
             await document.fonts.ready;
-            window.isSpringing = (await import('/_content/NeoUI.Demo.Shared/glass/spring.js')).springing;
+            window.isSpringing = (await import('/_content/NeoUI.Blazor/glass/spring.js')).springing;
         });
         for (const palette of ['light','dark']) {
             if (palette==='dark') await page.locator('.lab-palette').click();

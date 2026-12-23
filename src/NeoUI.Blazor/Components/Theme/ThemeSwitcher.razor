@@ -89,6 +89,20 @@
 
                             <TabsContent Value="styles" Class="space-y-4 mt-0 px-4">
                                 <div class="space-y-3">
+                                    <h4 class="text-xs font-medium text-muted-foreground uppercase tracking-wide">@Localizer["ThemeSwitcher.Material"]</h4>
+                                    <div role="group" aria-label="@Localizer["ThemeSwitcher.Material"]" class="grid grid-cols-2 gap-1">
+                                        @foreach (var material in Enum.GetValues<MaterialPreset>())
+                                        {
+                                            var selected = ThemeService.CurrentMaterial == material;
+                                            <button type="button" class="@GetOptionClass(selected)"
+                                                    aria-pressed="@(selected ? "true" : "false")"
+                                                    @onclick="() => ThemeService.SetMaterialAsync(material)">
+                                                @Localizer[$"ThemeSwitcher.Material.{material}"]
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="space-y-3">
                                     <h4 class="text-xs font-medium text-muted-foreground uppercase tracking-wide">@Localizer["ThemeSwitcher.Style"]</h4>
                                     <div class="grid grid-cols-4 gap-1">
                                         @foreach (var variant in Enum.GetValues<StyleVariant>())

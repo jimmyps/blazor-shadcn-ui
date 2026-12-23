@@ -11,8 +11,7 @@
             <div class="camera-top">
                 <span><LucideIcon Name="camera" Size="17" />Field camera</span>
                 <Toggle Class="camera-heart lit-surface" InteractionMode="InteractionMode.Browser" @bind-Pressed="Favorite" Disabled="@Disabled" aria-label="Favorite">
-                    @if (Liquid) { <LabGlassFace Renderer="auto" /> }
-                    <span class="lab-material-label"><LucideIcon Name="heart" Size="25" /></span>
+                    <LucideIcon Name="heart" Size="25" />
                 </Toggle>
             </div>
             <div class="camera-caption">
@@ -87,8 +86,8 @@
 </main>
 
 @code {
-    [CascadingParameter] public LabPreset Preset { get; set; }
-    private bool Liquid => Preset == LabPreset.Liquid;
+    [CascadingParameter] public MaterialPreset Preset { get; set; }
+    private bool Liquid => Preset == MaterialPreset.Liquid;
     private bool Grid, Favorite, Disabled, Slow;
     private double Exposure = 60;
     private int OriginalStretch = 11, RefinedStretch = 21, Snap = 100, Damping = 85;

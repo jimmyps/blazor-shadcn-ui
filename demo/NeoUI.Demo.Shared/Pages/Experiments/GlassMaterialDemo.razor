@@ -15,8 +15,8 @@
         <div class="lab-material-art">
             <img src="_content/NeoUI.Demo.Shared/glass/landscape.svg" data-glass-backdrop alt="" />
             <div class="lab-material-actions">
-                <LabMaterialButton OnClick="RecordVisit">Record visit</LabMaterialButton>
-                <LabMaterialButton OnClick="Cycle">Cycle material</LabMaterialButton>
+                <Button Class="lab-material-button" Variant="ButtonVariant.Secondary" OnClick="RecordVisit">Record visit</Button>
+                <Button Class="lab-material-button" Variant="ButtonVariant.Secondary" OnClick="Cycle">Cycle material</Button>
             </div>
         </div>
         <LabLightingControls />
@@ -25,16 +25,16 @@
 
 
 @code {
-    [CascadingParameter] public LabPreset Current { get; set; }
+    [CascadingParameter] public MaterialPreset Current { get; set; }
     [CascadingParameter] public LabMaterialProvider Provider { get; set; } = default!;
     private int _visits;
     private void RecordVisit() => _visits++;
 
     private void Cycle() => Provider.SetPreset(Current switch
     {
-        LabPreset.Classic => LabPreset.Sculpted,
-        LabPreset.Sculpted => LabPreset.Frosted,
-        LabPreset.Frosted => LabPreset.Liquid,
-        _ => LabPreset.Classic
+        MaterialPreset.Classic => MaterialPreset.Sculpted,
+        MaterialPreset.Sculpted => MaterialPreset.Frosted,
+        MaterialPreset.Frosted => MaterialPreset.Liquid,
+        _ => MaterialPreset.Classic
     });
 }

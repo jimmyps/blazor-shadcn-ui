@@ -116,8 +116,8 @@
 
 @code {
     [Parameter] public string? StopId { get; set; }
-    [CascadingParameter] public LabPreset Preset { get; set; }
-    private bool Liquid => Preset == LabPreset.Liquid;
+    [CascadingParameter] public MaterialPreset Preset { get; set; }
+    private bool Liquid => Preset == MaterialPreset.Liquid;
     private readonly (string Id, string Label, string Name, string Icon, string Distance, int X, int Y)[] Stops = [
         ("beach", "Beach", "Cove Beach", "waves", "0 km", 42, 86),
         ("harbor", "Harbor", "Harbor Point", "anchor", "2.4 km", 153, 73),

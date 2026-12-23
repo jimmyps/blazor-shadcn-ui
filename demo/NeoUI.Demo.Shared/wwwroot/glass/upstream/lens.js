@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 // Adapted from Glisse 91ea5e93786588b57c952ba28add1a4192caecc0.
-import { springing, within } from "../spring.js";
+import { springing, within } from "../../../NeoUI.Blazor/glass/spring.js";
 import { container, svg } from "./svg.js";
 
 // A lens is glass over content of its own, like a switch's thumb over its

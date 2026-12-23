@@ -1,9 +1,16 @@
 @namespace NeoUI.Blazor
 @using NeoUI.Blazor.Services
 @implements IDisposable
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+
+@if (ResolvedMaterial != MaterialPreset.Classic)
+{
+    <link rel="stylesheet" href="_content/NeoUI.Blazor/glass/material.css" />
+}
 
 <CascadingValue Value="@_styleVariant" Name="StyleVariant" IsFixed="false">
-    @ChildContent
+    <CascadingValue Value="ResolvedMaterial">@ChildContent</CascadingValue>
 </CascadingValue>
 
 @code {
@@ -13,6 +20,29 @@
     /// </summary>
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Optional local override. Otherwise follow the live theme.</summary>
+    [Parameter] public MaterialPreset? Material { get; set; }
+
+    private MaterialPreset ResolvedMaterial => Material ?? ThemeService.CurrentMaterial;
+    private bool _requestedRenderer;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_requestedRenderer || ResolvedMaterial != MaterialPreset.Liquid) return;
+        _requestedRenderer = true;
+        try
+        {
+            // One definition upgrades existing and future faces, including portaled content.
+            await using var module = await JS.InvokeAsync<IJSObjectReference>(
+                "import", "./_content/NeoUI.Blazor/glass/material.js");
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException)
+        {
+            // Keep the CSS surface and allow a later render to retry.
+            _requestedRenderer = false;
+        }
+    }
 
     [Inject]
     private ThemeService ThemeService { get; set; } = default!;

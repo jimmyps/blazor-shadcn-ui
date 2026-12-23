@@ -4,7 +4,7 @@
 <HeadContent>
     <link rel="stylesheet" href="_content/NeoUI.Demo.Shared/glass/lighting.css" />
 </HeadContent>
-<AppProvider>
+<AppProvider Material="@Preset">
     <div class="lab-lighting-context" data-neo-lit="@Lighting.EnabledAttribute" style="@Lighting.CssVariables">
         <RenderStateProvider>@Body</RenderStateProvider>
         <ContainerPortalHost />
@@ -13,5 +13,6 @@
 </AppProvider>
 
 @code {
+    [CascadingParameter] public MaterialPreset Preset { get; set; }
     [CascadingParameter] public LabLighting Lighting { get; set; } = new();
 }

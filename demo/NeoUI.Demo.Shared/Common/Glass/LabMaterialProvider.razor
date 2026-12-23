@@ -11,12 +11,12 @@
 
 @code {
     [Parameter] public RenderFragment? ChildContent { get; set; }
-    private LabPreset _preset;
+    private MaterialPreset _preset;
     private LabLighting _lighting = new();
     private LabMaterial Material => _preset switch
     {
-        LabPreset.Frosted => LabMaterial.Frost,
-        LabPreset.Liquid => LabMaterial.Glass,
+        MaterialPreset.Frosted => LabMaterial.Frost,
+        MaterialPreset.Liquid => LabMaterial.Glass,
         _ => LabMaterial.Standard
     };
 
@@ -26,7 +26,7 @@
         var path = new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/');
         if (path.EndsWith("/experiments/glass/materials") || path.EndsWith("/experiments/glass/notes")
             || path.EndsWith("/experiments/glass/interactions"))
-            _preset = LabPreset.Liquid;
+            _preset = MaterialPreset.Liquid;
     }
 
     public void SetLighting(LabLighting lighting)
@@ -36,17 +36,17 @@
         StateHasChanged();
     }
 
-    public void SetPreset(LabPreset preset)
+    public void SetPreset(MaterialPreset preset)
     {
         _preset = preset;
-        _lighting = _lighting with { Enabled = preset == LabPreset.Sculpted };
+        _lighting = _lighting with { Enabled = preset == MaterialPreset.Sculpted };
         StateHasChanged();
     }
 
     public void SetMaterial(LabMaterial material) => SetPreset(material switch
     {
-        LabMaterial.Frost => LabPreset.Frosted,
-        LabMaterial.Glass => LabPreset.Liquid,
-        _ => LabPreset.Classic
+        LabMaterial.Frost => MaterialPreset.Frosted,
+        LabMaterial.Glass => MaterialPreset.Liquid,
+        _ => MaterialPreset.Classic
     });
 }

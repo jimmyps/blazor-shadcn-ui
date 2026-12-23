@@ -8,8 +8,17 @@
     disabled="@Disabled"
     @onclick="@(BrowserInteraction ? default(EventCallback<MouseEventArgs>) : EventCallback.Factory.Create<MouseEventArgs>(this, OnClickAsync))"
     class="@CssClass"
+    data-neo-material="@(Material == MaterialPreset.Classic ? null : Material.ToString())"
     @attributes="AdditionalAttributes">
-    @ChildContent
+    @if (Material == MaterialPreset.Liquid)
+    {
+        <neo-material-face aria-hidden="true" inert></neo-material-face>
+        <span class="neo-material-label">@ChildContent</span>
+    }
+    else
+    {
+        @ChildContent
+    }
 </button>
 
 </BrowserStateHost>

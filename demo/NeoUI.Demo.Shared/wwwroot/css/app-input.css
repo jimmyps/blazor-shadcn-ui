@@ -79,3 +79,10 @@
   grid-template-columns: repeat(auto-fill, minmax(--value(--spacing, [length]), 1fr));
 }
 
+
+/* The gallery stacks many independent, opaque previews. Bound backdrop sampling
+   to each panel so a WebKit blur cannot resample all preceding examples. */
+.demo-preview:has(button:is([data-neo-material=Liquid],[data-neo-material=Frosted])) {
+  background-color: var(--background);
+  filter: opacity(1);
+}
