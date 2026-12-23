@@ -26,7 +26,7 @@ internal sealed record StudioGroup(string Name, string Icon, params StudioSettin
 internal sealed class StudioSettings
 {
     private static StudioGroup Lighting(bool enabled, bool liquid = false) => new("Lighting", "sun",
-        new("lighting", "Lighting enabled", enabled ? 1 : 0, 0, 1, "", Night: liquid ? 1 : null),
+        new("lighting", "Lighting enabled", enabled ? 1 : 0, 0, 1, "", Night: liquid ? 0 : null),
         new("light-direction", "Direction", 315, 0, 360, "°"),
         new("light-intensity", "Light intensity", 70, Unit: "ratio", Night: liquid ? 50 : null),
         new("light-bevel", "Bevel size", liquid ? 3 : 4, 0, 24, "px"),
@@ -95,7 +95,7 @@ internal sealed class StudioSettings
                 new("rim-width", "Rim width", 8, 0, 14, "px"),
                 new("rim", "Rim strength", 35, Night: 32),
                 new("rim-light", "Rim light", 120, 0, 200, "ratio"),
-                new("edge-contrast", "Boost edge contrast", 1, 0, 1, ""),
+                new("edge-contrast", "Boost edge contrast", 1, 0, 1, "", Night: 1),
                 new("adaptive-contrast", "Adaptive contrast", 0, 0, 1, "")),
             new("Contrast limits", "contrast",
                 new("contrast-tint", "Minimum tint", 52, Night: 80),

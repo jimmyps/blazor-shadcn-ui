@@ -35,7 +35,8 @@ Use [the demo theme](../../demo/NeoUI.Demo.Shared/wwwroot/styles/theme.css) as a
     --neo-frosted-frost: 14px;
 }
 :root.dark {
-    --neo-liquid-lighting: 1;
+    --neo-liquid-lighting: 0;
+    --neo-liquid-edge-contrast: 1;
     --neo-liquid-light-intensity: 0.5;
     --neo-liquid-tint: 58%;
     --neo-liquid-rim: 32%;
@@ -79,7 +80,7 @@ Dense galleries benefit from bounding blur within each opaque preview panel. See
 
 `BottomNav` and a single-select `ToggleGroup` share one base surface per bar. Existing `@bind-ActiveTab`, `@bind-Value`, item events and disabled states remain authoritative. Multiple selection and scrollable groups keep their original interaction and layout. Classic uses the original markup. Sculpted and Frosted have a static selection. Liquid adds a draggable lens. No extra Razor wrapper, script tag or consumer event handler is required.
 
-The decorative face owns the moving lens and clipped, inert text and icon copies. Horizontal dragging previews the nearest available item. Release clicks the actual target once. Taps, keyboard activation and optional deselection keep their native behavior. In Liquid, Left and Right move focus on the nav pill and Home and End reach the edges. Enter or Space activates. Browser-mode ToggleGroup retains its own arrow navigation. The selection follows the committed `aria-current` or `aria-checked` state. A missing selection hides the indicator.
+The decorative face owns the moving lens and clipped, inert text and icon copies. Dragging previews the enabled item under the pointer. The pickup offset eases out as the lens moves. Release clicks the target once, even if the lens is still catching up. In gaps or beyond the ends, the nearest available item wins. Taps, keyboard activation and optional deselection keep their native behavior. In Liquid, Left and Right move focus on the nav pill and Home and End reach the edges. Enter or Space activates. Browser-mode ToggleGroup retains its own arrow navigation. The selection follows the committed `aria-current` or `aria-checked` state. A missing selection hides the indicator.
 
 Use `--neo-liquid-` followed by the settings below. These are also available under **Selection motion** at `/experiments/neoui?demo=selection`. Overrides can be scoped to one bar or a palette. Drag tint affects the raised surface. The base retains its own tint and frost.
 
@@ -284,7 +285,7 @@ The raised face bends the **painted bar**, including its tint. Chromium samples 
 
 The Selection demo starts at 1.1× background zoom and 1.145× label zoom. Changing content scale leaves the background displacement map intact. The raised face magnifies icons and labels uniformly around the moving horizontal center and the original row’s vertical center. The label strip scales inside the clip, so stretching the capsule never changes the text baseline independently of its icon. The two inert copies show magnified content inside the lens and unscaled content outside. Both are removed when the lift settles.
 
-Horizontal movement past 6 CSS px captures the pointer. Only release activates the nearest available item. Vertical scrolling, cancellation and loss of capture return the preview to the committed value. Changes to the actual aria-current or aria-checked attributes also move the selection. Reduced motion, reduced transparency and increased contrast suppress lift and stretch. The links and radio buttons remain operable.
+Horizontal movement past 6 CSS px captures the pointer once it dominates vertical movement. Initial vertical drift leaves the gesture pending so the browser can still scroll. Only release activates the destination. Vertical scrolling, cancellation and loss of capture return the preview to the committed value. Changes to the actual aria-current or aria-checked attributes also move the selection. Reduced motion, reduced transparency and increased contrast suppress lift and stretch. The links and radio buttons remain operable.
 
 Run `node --test tests/browser/materials-selection.spec.mjs` with `NEOUI_DEMO_URL` set to the running host. Repeat with `NEOUI_WEBKIT=1` for WebKit. The additional touch sequence uses Chromium’s DevTools protocol.
 

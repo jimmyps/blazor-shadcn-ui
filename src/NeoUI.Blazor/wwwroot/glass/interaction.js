@@ -1,7 +1,7 @@
 // Own one primary contact. Only horizontal drags capture the pointer.
 // Buttons keep native click targeting and range inputs keep their own capture.
 export function bindInteraction(host, signal, {
-    begin, move, end, cancel, horizontal, clickHost = host
+    begin, move, end, cancel, horizontal, deferVertical = false, clickHost = host
 }) {
     let active, suppressClick = false;
 
@@ -25,7 +25,12 @@ export function bindInteraction(host, signal, {
         if (horizontal && !active.dragged) {
             const dx = Math.abs(event.clientX - active.x);
             const dy = Math.abs(event.clientY - active.y);
-            if (dy > 6 && dy > dx) return interrupt();
+            if (dy > 6 && dy > dx) {
+                // A pan-y surface can wait for pointercancel from native scrolling.
+                // Leave the pointer uncaptured until horizontal intent is clear.
+                if (!deferVertical) interrupt();
+                return;
+            }
             if (!horizontal(dx)) return;
             host.setPointerCapture(active.id);
             active.dragged = true;

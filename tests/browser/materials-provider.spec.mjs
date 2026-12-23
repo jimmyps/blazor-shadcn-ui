@@ -61,7 +61,7 @@ test('ordinary gallery controls follow the theme, preserve state and release Liq
         await mode.click();
         await page.waitForSelector('html.dark');
         assert.deepEqual(await profile(),['58%','32%','8px','4px','30%']);
-        assert.equal(await lamp(),'1');
+        assert.equal(await lamp(),'0');
         await mode.click();
         await page.waitForSelector('html:not(.dark)');
         assert.equal(await lamp(),'1');

@@ -43,6 +43,7 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
         await page.goto(url.href);
         await engine(initialRenderer);
         await token('liquid-tint','35%');
+        await token('liquid-lighting','1');
         await token('liquid-rim-width','8px');
         await token('liquid-rim-light','1.2');
         await token('liquid-frost','4px');
@@ -71,6 +72,7 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
         await boost(false);
         await mode('Dark');
         await token('liquid-press-intensity','30%');
+        await token('liquid-lighting','0');
         await token('liquid-light-intensity','0.5');
         await boost(true);
         assert.match(await protectedTint(), /80%/);
@@ -150,6 +152,8 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
         await token('liquid-tint','43%');
         await mode('Dark');
         await token('liquid-tint','58%');
+        await token('liquid-lighting','0');
+        await page.getByLabel('Lighting enabled',{exact:true}).check();
         await token('liquid-lighting','1');
         await button('Use light value for Tint').click();
         await token('liquid-tint','43%');
@@ -169,6 +173,7 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
         await token('liquid-tint','51%');
         await button('Reset').click();
         await token('liquid-tint','58%');
+        await token('liquid-lighting','0');
         await mode('Light');
         await token('liquid-tint','51%');
 
@@ -291,6 +296,8 @@ test('provider selection bars magnify locally, commit once and clean up across m
         await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-neo-selection=segments]'))
             .getPropertyValue('--selection-content-scale').trim()==='123.5%');
         await button('Dark').click();
+        await page.waitForFunction(()=>[...document.querySelectorAll('[data-neo-selection] > neo-material-face > .neo-glass-surface')]
+            .every(el=>getComputedStyle(el,'::before').opacity==='0'));
         await button('Ink').click();
         await stays.click();
         await scene('Pine lodge');
@@ -318,4 +325,39 @@ test('provider selection bars magnify locally, commit once and clean up across m
     } finally {
         await browser.close();
     }
+});
+
+test('repeated drags snap to the release item after diagonal starts and off-center grabs', async () => {
+    const browser = wk ? await webkit.launch({executablePath:webkit.executablePath()}) :
+        await chromium.launch({executablePath:process.env.CHROMIUM || undefined,args:['--enable-unsafe-swiftshader']});
+    try {
+        const page = await browser.newPage({viewport:{width:1240,height:850}});
+        await page.route('https://**/*', r=>r.abort());
+        await page.goto(url.href+'?demo=selection');
+        await page.waitForFunction(()=>document.querySelectorAll('[data-selection-ready] > button:is([aria-checked=true],[aria-current=page])').length===2);
+        for (const kind of ['nav','segments']) {
+            const bar = page.locator('[data-neo-selection='+kind+']');
+            const buttons = bar.locator(':scope > button');
+            let from = buttons.first(), to = buttons.last();
+            // Reverse direction without waiting for the lift to settle.
+            for (const path of ['center','center','drift','edge','edge','drift']) {
+                const a = await from.boundingBox(), b = await to.boundingBox();
+                const fraction = path !== 'edge' ? .5 : a.x < b.x ? .86 : .14;
+                const x = a.x + a.width*fraction, y = a.y + a.height/2;
+                await page.mouse.move(x,y);
+                await page.mouse.down();
+                if (path==='drift') await page.mouse.move(x+2,y+8);
+                await page.mouse.move(b.x+b.width*(1-fraction),b.y+b.height/2,{steps:5});
+                await page.mouse.up();
+                await page.waitForFunction(el=>el.matches('[aria-current=page],[aria-checked=true]'),
+                    await to.elementHandle(),{timeout:4000});
+                [from,to] = [to,from];
+            }
+            await page.waitForFunction(el=>{
+                const bar=el.parentElement, face=bar.querySelector('.neo-glass-active');
+                return !bar.hasAttribute('data-selection-lifted') &&
+                    Math.abs(face.getBoundingClientRect().left-el.getBoundingClientRect().left)<1;
+            },await from.elementHandle());
+        }
+    } finally { await browser.close(); }
 });

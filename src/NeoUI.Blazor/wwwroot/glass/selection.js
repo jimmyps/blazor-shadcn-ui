@@ -152,18 +152,25 @@ export function createSelection(bar, paintLens) {
         const slot = slots.find(s=>s.el===tab);
         if (!slot) return false;
         pending = null;
-        gesture = {start:event.clientX, anchor:slot.center,
-            moved:false, scale:bar.getBoundingClientRect().width/bar.offsetWidth};
+        const box = bar.getBoundingClientRect();
+        const scale = box.width / barWidth;
+        const start = (event.clientX - box.left) / scale;
+        gesture = {left:box.left, scale, start, offset:slot.center-start, width:slot.width, moved:false};
         target(slot);
         lens.press();
     }
     function position(event) {
-        const x = gesture.anchor + (event.clientX - gesture.start)/gesture.scale;
+        // Preserve the pickup point briefly without carrying its offset into
+        // the hit test. A release inside an item always belongs to that item.
+        const pointer = (event.clientX - gesture.left) / gesture.scale;
+        const pickup = Math.max(0, 1 - Math.abs(pointer - gesture.start) / (gesture.width / 2));
+        const x = pointer + gesture.offset * pickup;
         const end = clamp(x,slots[0].center,slots.at(-1).center);
         const delta = x - end;
         // Asymptotic resistance affects paint only, never the hit test.
         const point = edge > 0 ? end + delta * edge / (Math.abs(delta) + 2 * edge) : end;
-        const slot = slots.reduce((a,b)=>Math.abs(b.center-end)<Math.abs(a.center-end) ? b : a);
+        const slot = slots.find(s=>Math.abs(s.center-pointer) <= s.width/2)
+            ?? slots.reduce((a,b)=>Math.abs(b.center-pointer)<Math.abs(a.center-pointer) ? b : a);
         return {point,slot};
     }
     function move(event) {
@@ -204,7 +211,7 @@ export function createSelection(bar, paintLens) {
         lens.release();
     }
     const contact = bindInteraction(bar, events.signal, {
-        begin:down, move, end:up, cancel, horizontal:dx=>dx>6
+        begin:down, move, end:up, cancel, horizontal:dx=>dx>6, deferVertical:true
     });
     bar.addEventListener('dragstart',e=>{if(animated()) e.preventDefault();},options);
     reduced.addEventListener('change',refresh,options);

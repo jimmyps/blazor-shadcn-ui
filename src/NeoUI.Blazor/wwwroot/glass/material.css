@@ -73,7 +73,8 @@
         --neo-liquid-pressed:1;
     }
     :where(:root.dark) {
-        --neo-liquid-lighting:1;
+        --neo-liquid-lighting:0;
+        --neo-liquid-edge-contrast:1;
         --neo-liquid-tint:58%;
         --neo-liquid-rim:32%;
         --neo-liquid-light-intensity:.5;

@@ -79,7 +79,8 @@
 
   .dark {
     /* Dark overrides. Rim width and frost still follow the light values. */
-    --neo-liquid-lighting: 1;
+    --neo-liquid-lighting: 0;
+    --neo-liquid-edge-contrast: 1;
     --neo-liquid-light-intensity: .5;
     --neo-liquid-press-intensity: 30%;
     --neo-liquid-contrast-tint: 80%;
