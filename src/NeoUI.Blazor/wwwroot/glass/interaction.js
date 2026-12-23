@@ -38,8 +38,9 @@ export function bindInteraction(host, signal, {
     }
     function track(event) {
         if (event.pointerId !== active?.id) return;
-        // The mouse may have been released outside the window after capture loss.
-        if (active.uncaptured && !(event.buttons & 1)) return interrupt();
+        // Chromium can send lostpointercapture → move with buttons=0 → up.
+        // Ignore that move without aborting the pending release or committing early.
+        if (active.uncaptured && !(event.buttons & 1)) return;
         if (recognizeDrag(event, false)) move(event);
     }
     function up(event) {
@@ -61,7 +62,6 @@ export function bindInteraction(host, signal, {
         if (document.hidden) interrupt();
     }
     host.addEventListener('pointerdown', event => {
-        if (active?.uncaptured && active.id === event.pointerId) interrupt();
         if (active || !event.isPrimary || event.button !== 0) return;
         suppressClick = false;
         if (host.matches(':disabled,[aria-disabled=true]') || begin(event) === false) return;
@@ -85,6 +85,9 @@ export function bindInteraction(host, signal, {
         // needn't cancel selection. The window still receives up/cancel.
         if (retainMouseDrag && active.dragged && event.pointerType === 'mouse') {
             active.uncaptured = true;
+            // If the release occurred outside the window, discard the old
+            // contact before the next press, even on another control.
+            window.addEventListener('pointerdown', cancelled, {capture:true, signal:active.listeners.signal});
             return;
         }
         interrupt();

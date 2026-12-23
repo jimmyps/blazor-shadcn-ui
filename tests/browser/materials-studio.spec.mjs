@@ -432,7 +432,7 @@ test('selection survives capture loss and an echoed pickup, while real reversals
                 },true);
             });
             const buttons = bar.locator(':scope > button');
-            for (const path of ['lost','reverse',...(wk ? [] : ['echo'])]) {
+            for (const path of ['lost','reverse',...(wk ? [] : ['zero-buttons','echo'])]) {
                 await buttons.last().click();
                 await page.waitForFunction(el=>el.matches('[aria-current=page],[aria-checked=true]'),await buttons.last().elementHandle());
                 const a = await buttons.last().boundingBox(), b = await buttons.first().boundingBox();
@@ -440,21 +440,33 @@ test('selection survives capture loss and an echoed pickup, while real reversals
                 await page.evaluate(()=>window.activations.length=0);
                 await page.mouse.move(x,y);
                 await page.mouse.down();
-                await page.mouse.move(b.x+b.width*.5,y,{steps:5});
+                const destination = b.x+b.width*.5;
+                await page.mouse.move(path==='zero-buttons' ? destination+3 : destination,y,{steps:5});
                 if (path==='lost') {
                     await bar.evaluate(el=>el.releasePointerCapture(window.dragId));
                     await page.mouse.move(b.x+b.width*.45,y);
                 }
+                if (path==='zero-buttons') {
+                    // Chromium drops capture before a final move with buttons=0.
+                    // The actual pointerup at that same position must still commit.
+                    await session.send('Input.dispatchMouseEvent',{
+                        type:'mouseMoved',buttons:0,x:destination,y
+                    });
+                    assert.deepEqual(await page.evaluate(()=>window.activations),[]);
+                }
                 if (path==='reverse') await page.mouse.move(x,y,{steps:4});
-                if (path==='echo') {
-                    // Send only a release at pickup, with no return movement.
-                    await session.send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',buttons:0,x,y,clickCount:1});
+                if (path==='echo' || path==='zero-buttons') {
+                    // Release without sending any further moves.
+                    await session.send('Input.dispatchMouseEvent',{
+                        type:'mouseReleased',button:'left',buttons:0,x:path==='echo' ? x : destination,y,clickCount:1
+                    });
                 } else await page.mouse.up();
                 const expected = path==='reverse' ? buttons.last() : buttons.first();
                 await page.waitForFunction(el=>!el.hasAttribute('data-selection-lifted'),await bar.elementHandle());
                 const label = (await expected.textContent()).trim();
                 const trace = await page.locator('neo-selection-trace').innerText();
                 if (path==='lost') assert.match(trace.split('\n')[0],/capture lost/);
+                if (path==='zero-buttons') assert.match(trace.split('\n')[0],/capture lost, buttons=0/);
                 assert.match(trace.split('\n')[1], new RegExp('Click '+label+' · Selected '+label));
                 assert.deepEqual(await page.evaluate(()=>window.activations),[label],kind+' '+path);
                 assert.equal(await bar.locator(':scope > :is([aria-current=page],[aria-checked=true])').innerText(),label);

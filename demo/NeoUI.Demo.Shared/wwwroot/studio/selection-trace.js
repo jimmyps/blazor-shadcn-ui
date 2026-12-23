@@ -13,7 +13,7 @@ customElements.define('neo-selection-trace', class extends HTMLElement {
         const paint = () => {
             const selected = drag.bar.querySelector(':scope > :is([aria-current=page],[aria-checked=true])');
             history[0] = drag.start + ' → ' + (drag.move || '–') + ' → ' + drag.end +
-                (drag.lost ? ' (capture lost)' : '') + '\nClick ' + (drag.clicks.join(', ') || '–') +
+                (drag.lost ? (drag.zero ? ' (capture lost, buttons=0)' : ' (capture lost)') : '') + '\nClick ' + (drag.clicks.join(', ') || '–') +
                 ' · Selected ' + name(selected);
             this.textContent = history.join('\n');
         };
@@ -25,7 +25,9 @@ customElements.define('neo-selection-trace', class extends HTMLElement {
             history.length = Math.min(history.length,3);
         },options);
         window.addEventListener('pointermove', e => {
-            if (drag && !drag.end && e.pointerId===drag.id) drag.move=coords(e);
+            if (!drag || drag.end || e.pointerId!==drag.id) return;
+            drag.move=coords(e);
+            if (drag.lost && e.buttons===0) drag.zero=true;
         },options);
         window.addEventListener('lostpointercapture', e => {
             if (drag && !drag.end && e.target===drag.bar && e.pointerId===drag.id) drag.lost=true;
