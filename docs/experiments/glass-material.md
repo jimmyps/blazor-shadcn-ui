@@ -1,14 +1,14 @@
 # Live material switching
 
-The feature branch integrates the material provider into **Button and Toggle**. Try the unmodified examples at `/components/button` and `/components/toggle`. Open **Change theme → Styles & Layout → Material**. The remaining controls still use lab adapters.
+The feature branch integrates the material provider into **Button, Toggle, BottomNav and non-scrollable single-select ToggleGroup**. Try the unmodified examples at `/components/button`, `/components/toggle`, `/components/bottom-nav` and `/components/toggle-group`. Open **Change theme → Styles & Layout → Material**. The remaining controls still use lab adapters.
 
 ## Consumer contract
 
-Keep existing Razor, bindings and events. Apps using `AppProvider` can select a material through `ThemeSwitcher ShowStyles`, call `await ThemeService.SetMaterialAsync(MaterialPreset.Liquid)`, or use `ThemePreset.Default with { Material = MaterialPreset.Liquid }` as their startup theme. The existing constructor and deconstruction still work. The service restores a valid `neoMaterial` preference from local storage. Style, radius and palette remain independent. Without a provider both controls retain Classic behavior.
+Keep existing Razor, bindings and events. Apps using `AppProvider` can select a material through `ThemeSwitcher ShowStyles`, call `await ThemeService.SetMaterialAsync(MaterialPreset.Liquid)`, or use `ThemePreset.Default with { Material = MaterialPreset.Liquid }` as their startup theme. The existing constructor and deconstruction still work. The service restores a valid `neoMaterial` preference from local storage. Style, radius and palette remain independent. Without a provider the controls retain Classic behavior.
 
 `AppProvider` cascades the resolved `MaterialPreset`. An optional `Material` parameter pins a subtree, as in the lab. Place portal hosts inside the intended provider. Detached portals inherit CSS from their physical ancestors. A local CSS scope around a trigger cannot automatically reach a panel elsewhere in the DOM.
 
-Classic renders the original native elements and requests no material assets. The other three treatments share a stylesheet. Liquid imports one ES module per provider on first use. The browser registers the decorative face once and upgrades instances as they approach the viewport. Disconnecting cancels work, destroys the binding and drops observers. No script tag, consumer npm install, React runtime or per-frame Blazor call is required. Arbitrary HTML can refract on the native SVG path. WebGL needs a sampleable source such as a local `img[data-glass-backdrop="local"]` in the same scene. CSS supplies the fallback.
+Classic renders the original native elements and requests no material assets. The other three treatments share a stylesheet. Liquid imports the browser adapter on first use. A selection bar loads its motion and label overlay on demand. The browser registers the decorative face once and upgrades instances as they approach the viewport. Disconnecting cancels work, destroys the binding and drops observers. No script tag, consumer npm install, React runtime or per-frame Blazor call is required. Arbitrary HTML can refract on the native SVG path. WebGL needs a sampleable source such as a local `img[data-glass-backdrop="local"]` in the same scene. CSS supplies the fallback.
 
 ## Theme definitions and scoped defaults
 
@@ -29,7 +29,7 @@ Use [the demo theme](../../demo/NeoUI.Demo.Shared/wwwroot/styles/theme.css) as a
     --neo-liquid-edge-contrast: 1;
     --neo-liquid-press-touch-grow: 15;
     --neo-liquid-press-intensity: 72%;
-    --neo-liquid-adaptive-contrast: 1;
+    --neo-liquid-adaptive-contrast: 0;
     --neo-liquid-contrast-tint: 52%;
     --neo-liquid-contrast-highlight: 100%;
     --neo-frosted-frost: 14px;
@@ -65,15 +65,32 @@ Both controls in the toolbar use the same quieter motion and 6 px rim in either 
 
 Pointer gestures suppress selection while a contact is active, including when it moves over nearby text. Releasing or cancelling the contact restores normal selection immediately, even while the highlight fades.
 
-Primary buttons and pressed toggles use the accent fill. Destructive actions retain their own palette and `--neo-destructive-tint`. Slider value zoom and the navigation selection lens stay in their respective playgrounds.
+Primary buttons and pressed toggles use the accent fill. Destructive actions retain their own palette and `--neo-destructive-tint`. Slider value zoom remains in the raw playground.
 
 ### Adaptive contrast for compact Liquid controls
 
-Button and Toggle share this preset. Adaptive contrast adds tint behind dark labels on dark backdrops and light labels on bright backdrops. On a difficult patch, neutral controls use the higher of the requested tint and `--neo-liquid-contrast-tint` (52% light, 80% dark). The contact light is capped at `--neo-liquid-contrast-highlight` (100% light, 16% dark). The nominal press intensities are 72% and 30%. Stronger tints and dimmer highlights are respected. Set `--neo-liquid-adaptive-contrast: 0` on a scope to use the requested values directly. Edge contrast separately controls the crystal rim.
+**Adaptive contrast is off by default.** Enable it with `--neo-liquid-adaptive-contrast: 1` on the theme or an ancestor of the relevant controls. At zero the renderer skips the contrast estimate and thumbnail read. This option applies to neutral Button and Toggle faces and the shared base of each selection bar. Adaptive contrast adds tint behind dark labels on dark backdrops and light labels on bright backdrops. On a difficult patch, neutral controls use the higher of the requested tint and `--neo-liquid-contrast-tint` (52% light, 80% dark). The contact light is capped at `--neo-liquid-contrast-highlight` (100% light, 16% dark). The nominal press intensities are 72% and 30%. Stronger tints and dimmer highlights are respected. Set `--neo-liquid-adaptive-contrast: 0` on a scope to use the requested values directly. Edge contrast separately controls the crystal rim.
 
 The browser estimates brightness near the label from a marked local still image with `object-fit: cover` and percentage positioning, or from an opaque RGB or neutral OKLCH ancestor background. Controls share one 48 × 48 thumbnail per image, refreshed when its source or filter changes. No image capture runs on pointer movement. This estimate cannot account for arbitrary overlapping HTML or video. Unreadable image data leaves the base values in place. Check custom foreground colors and busy backgrounds in both palettes.
 
 Dense galleries benefit from bounding blur within each opaque preview panel. See `.demo-preview` in [app-input.css](../../demo/NeoUI.Demo.Shared/wwwroot/css/app-input.css). Only create such a backdrop boundary when all pixels needed by the glass live inside it.
+
+### Selection bars in the provider
+
+`BottomNav` and a single-select `ToggleGroup` share one base surface per bar. Existing `@bind-ActiveTab`, `@bind-Value`, item events and disabled states remain authoritative. Multiple selection and scrollable groups keep their original interaction and layout. Classic uses the original markup. Sculpted and Frosted have a static selection. Liquid adds a draggable lens. No extra Razor wrapper, script tag or consumer event handler is required.
+
+The decorative face owns the moving lens and clipped, inert text and icon copies. Horizontal dragging previews the nearest available item. Release clicks the actual target once. Taps, keyboard activation and optional deselection keep their native behavior. In Liquid, Left and Right move focus on the nav pill and Home and End reach the edges. Enter or Space activates. Browser-mode ToggleGroup retains its own arrow navigation. The selection follows the committed `aria-current` or `aria-checked` state. A missing selection hides the indicator.
+
+Use `--neo-liquid-` followed by the settings below. These are also available under **Selection motion** at `/experiments/neoui?demo=selection`. Overrides can be scoped to one bar or a palette. Drag tint affects the raised surface. The base retains its own tint and frost.
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `nav-glass-scale`, `segment-glass-scale` | 120% | Raised capsule size |
+| `nav-content-scale`, `segment-content-scale` | 114.5% | Magnification of text and icons inside the capsule |
+| `selection-tint` | 2% | Tint while raised |
+| `selection-stretch`, `selection-flex` | 34px, 100% | Maximum extension and response to changes of speed |
+| `selection-speed`, `selection-damping` | 100%, 100% | Travel speed and damping |
+| `selection-edge`, `selection-bounce`, `selection-hold` | 14px, 38%, 220ms | Overscroll distance, rebound and minimum lift time |
 
 ## Component contract
 
@@ -113,12 +130,12 @@ Blazor owns values, navigation, selection, and event callbacks. NeoUI's existing
 
 ## Internal browser primitives
 
-The names below describe responsibilities inside NeoUI. They introduce no public Razor components. The [library static assets](../../src/NeoUI.Blazor/wwwroot/glass/) own shared rendering, motion and interaction. [Demo modules](../../demo/NeoUI.Demo.Shared/wwwroot/glass/) add selection, Notes and compound backdrop adapters. The library has no imports from the demo.
+The names below describe responsibilities inside NeoUI. They introduce no public Razor components. The [library static assets](../../src/NeoUI.Blazor/wwwroot/glass/) own shared rendering, motion and interaction. [Demo modules](../../demo/NeoUI.Demo.Shared/wwwroot/glass/) add Notes and compound backdrop adapters. The library has no imports from the demo.
 
 | Responsibility | Implementation | Boundary |
 | --- | --- | --- |
 | GlassSurface | `surface.js` and the renderer in `renderer.js` | Bind one host to one renderer handle. Reuse an existing face or create an inert decorative layer. Only its owner removes it. |
-| GlassLens | `glass-lens.js`, `packed.js` and the selection overlay in `content.js` | Fit a map to the painted source. Move it with measured geometry. Magnify clipped icons and text independently of surface scale. |
+| GlassLens | `glass-lens.js`, `packed.js` and the selection overlay in `selection-overlay.js` | Fit a map to the painted source. Move it with measured geometry. Magnify clipped icons and text independently of surface scale. |
 | GlassMotion | `thumb-motion.js`, `spring.js` and `frames.js` | Normalize response settings, share the spring clock, and batch invalidated surfaces. Sleep at rest. |
 | GlassInteraction | `interaction.js` and the control handlers in `selection.js`, `controls.js` and `press.js` | Track a primary contact, arbitrate horizontal drags, and release capture. Control handlers choose the preview and commit behavior. |
 

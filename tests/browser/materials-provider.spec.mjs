@@ -137,3 +137,30 @@ test('light values, partial dark overrides and subtree motion compose without re
         }
     } finally { await browser.close(); }
 });
+
+test('unmodified galleries use a single face per eligible bar, including optional selection',async()=>{
+    const browser = await launch();
+    try {
+        const page = await browser.newPage({viewport:{width:1280,height:900}});
+        await page.route('https://**/*',r=>r.abort());
+        await page.addInitScript(()=>localStorage.setItem('neoMaterial','Liquid'));
+        await page.goto(base+'/components/bottom-nav');
+        const bar = page.locator('[data-neo-selection=nav][data-selection-ready]').first();
+        await bar.waitFor();
+        assert.equal(await bar.locator('neo-material-face').count(),1);
+        await bar.getByRole('button',{name:'Search'}).click();
+        await bar.locator('[aria-label=Search][aria-current=page]').waitFor();
+        await page.goto(base+'/components/toggle-group');
+        const group = page.locator('[data-neo-selection=segments][data-selection-ready]').first();
+        await group.waitFor();
+        assert.equal(await group.locator('neo-material-face').count(),1);
+        assert.equal(await page.locator('[data-neo-selection=segments]').count(),1);
+        const first = group.getByRole('radio').first();
+        await first.click();
+        await group.locator('.neo-glass-active').waitFor({state:'hidden'});
+        await first.click();
+        await group.locator('.neo-glass-active').waitFor();
+        assert.equal(await first.getAttribute('aria-checked'),'true');
+        assert.equal(await group.evaluate(el=>getComputedStyle(el).getPropertyValue('--neo-liquid-adaptive-contrast').trim()),'0');
+    } finally { await browser.close(); }
+});

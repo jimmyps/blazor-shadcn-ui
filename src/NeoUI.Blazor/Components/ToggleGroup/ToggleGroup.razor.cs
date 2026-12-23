@@ -31,6 +31,10 @@ namespace NeoUI.Blazor;
 /// </example>
 public partial class ToggleGroup : ComponentBase
 {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? Surface => Type != ToggleGroupType.Single || Scrollable || Material == MaterialPreset.Classic
+        ? null : Material.ToString();
+
     /// <summary>
     /// Gets or sets the type of toggle group (single or multiple selection).
     /// </summary>

@@ -298,7 +298,7 @@ function render(state, geometry) {
     } else if (state.control) element.removeAttribute('data-contrast-boost');
     state.localBackdrop=artwork?.local || (state.renderer && state.useNative);
     if(!artwork && !state.scene && !state.inspector && !state.useNative && state.refract && !solid && !document.hidden){
-        const marked=state.features && contentBehind(state);
+        const marked=state.features?.createContentRefraction && contentBehind(state);
         if(marked){
             if(state.pictureLens)state.pictureLens.canvas.hidden=true;
             renderCompound(state,solid,marked);return;
@@ -478,7 +478,7 @@ export function mount(element, options={}, features) {
     state.visibility=()=>paint(state);document.addEventListener('visibilitychange',state.visibility);
     // A changed label can move its siblings without changing their sizes.
     state.resize=new ResizeObserver(()=>{
-        if (state.localBackdrop && !(state.control && state.useNative)) invalidateScene();
+        if (!state.selectionController && state.localBackdrop && !(state.control && state.useNative)) invalidateScene();
         else state.changed();
     });
     state.resize.observe(element);

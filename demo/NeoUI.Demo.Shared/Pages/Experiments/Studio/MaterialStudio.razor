@@ -3,7 +3,7 @@
 @implements IDisposable
 @inject IJSRuntime JS
 
-<PageTitle>Button &amp; Toggle · NeoUI Component Lab</PageTitle>
+<PageTitle>@Heading · NeoUI Component Lab</PageTitle>
 <link rel="stylesheet" href="_content/NeoUI.Demo.Shared/studio/studio.css" />
 
 <div class="neo-studio @(Dark ? "dark" : "")" data-palette="@(Dark ? "dark" : "light")">
@@ -16,7 +16,10 @@
                     <path d="M22 21V5L30 11V27Z" fill="#56cbaa" />
                 </svg>NeoUI
             </a>
-            <span class="studio-name">Component lab</span>
+            <nav class="studio-examples" aria-label="Component lab">
+                <a href="/experiments/neoui" aria-current="@(!Selection ? "page" : null)">Button &amp; Toggle</a>
+                <a href="/experiments/neoui?demo=selection" aria-current="@(Selection ? "page" : null)">Nav &amp; segments</a>
+            </nav>
             <a class="studio-raw" href="/experiments/glass">Raw experiments <LucideIcon Name="arrow-up-right" Size="16" /></a>
             <div role="group" aria-label="Color mode" class="studio-modes">
                 @foreach (var night in new[] { false, true })
@@ -31,7 +34,7 @@
     <main class="studio-width studio-main">
         <div class="studio-preview">
             <div class="studio-heading">
-                <h1>Button &amp; Toggle</h1>
+                <h1>@Heading</h1>
                 <span class="studio-engine" aria-label="Active renderer">
                     @if (Preset == MaterialPreset.Liquid)
                     {
@@ -44,28 +47,51 @@
                 </span>
             </div>
             <AppProvider Material="@Preset">
-                <section class="studio-scene" aria-label="Slideshow preview" style="@Settings.Variables(Dark)" data-material="@Preset"
+                <section class="studio-scene" aria-label="@(Selection ? "Trip planner preview" : "Slideshow preview")" style="@Settings.Variables(Dark)" data-material="@Preset"
                          data-solid="@Flag(Current.Solid)" data-ink="@Current.Ink">
                     <img data-glass-backdrop="local" src="@Current.Image" alt="@Current.Description" />
-                    <div class="studio-counter" aria-hidden="true">@((Index + 1).ToString("D2")) <i></i> @Scenes.Length.ToString("D2")</div>
-                    <Toggle Class="studio-control studio-favorite" @bind-Pressed="Current.Saved" aria-label="Favorite" title="Favorite">
-                        <LucideIcon Name="heart" Size="23" />
-                    </Toggle>
-                    <div class="studio-caption" aria-live="@(Playing ? "off" : "polite")">
-                        <span>@Current.Collection</span>
-                        <h2>@Current.Title</h2>
-                    </div>
-                    <div class="studio-controls">
-                        <Button Class="studio-control" Variant="ButtonVariant.Secondary" AriaLabel="Previous scene" OnClick="() => Move(-1)">
-                            <LucideIcon Name="arrow-left" Size="24" />
-                        </Button>
-                        <Button Class="studio-control studio-play" Variant="ButtonVariant.Secondary" OnClick="Play">
-                            <LucideIcon Name="@(Playing ? "pause" : "play")" Size="18" /> @(Playing ? "Pause" : "Play")
-                        </Button>
-                        <Button Class="studio-control" Variant="ButtonVariant.Secondary" AriaLabel="Next scene" OnClick="() => Move(1)">
-                            <LucideIcon Name="arrow-right" Size="24" />
-                        </Button>
-                    </div>
+                    @if (Selection)
+                    {
+                        <div class="studio-days" role="radiogroup" aria-label="Itinerary day">
+                            <ToggleGroup Type="ToggleGroupType.Single" InteractionMode="InteractionMode.Browser" Required @bind-Value="Day">
+                                <ToggleGroupItem Value="one">Day 1</ToggleGroupItem>
+                                <ToggleGroupItem Value="two">Day 2</ToggleGroupItem>
+                            </ToggleGroup>
+                        </div>
+                        <div class="studio-caption studio-trip" aria-live="polite">
+                            <span>@Current.Title · @(Day == "one" ? "Day 1" : "Day 2")</span>
+                            <h2>@Destination</h2>
+                        </div>
+                        <div class="studio-nav">
+                            <BottomNav Fixed="false" AriaLabel="Trip planner" @bind-ActiveTab="Section">
+                                <BottomNavItem Value="explore" Icon="compass" Label="Explore" />
+                                <BottomNavItem Value="trails" Icon="footprints" Label="Trails" />
+                                <BottomNavItem Value="stays" Icon="tent" Label="Stays" />
+                            </BottomNav>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="studio-counter" aria-hidden="true">@((Index + 1).ToString("D2")) <i></i> @Scenes.Length.ToString("D2")</div>
+                        <Toggle Class="studio-control studio-favorite" @bind-Pressed="Current.Saved" aria-label="Favorite" title="Favorite">
+                            <LucideIcon Name="heart" Size="23" />
+                        </Toggle>
+                        <div class="studio-caption" aria-live="@(Playing ? "off" : "polite")">
+                            <span>@Current.Collection</span>
+                            <h2>@Current.Title</h2>
+                        </div>
+                        <div class="studio-controls">
+                            <Button Class="studio-control" Variant="ButtonVariant.Secondary" AriaLabel="Previous scene" OnClick="() => Move(-1)">
+                                <LucideIcon Name="arrow-left" Size="24" />
+                            </Button>
+                            <Button Class="studio-control studio-play" Variant="ButtonVariant.Secondary" OnClick="Play">
+                                <LucideIcon Name="@(Playing ? "pause" : "play")" Size="18" /> @(Playing ? "Pause" : "Play")
+                            </Button>
+                            <Button Class="studio-control" Variant="ButtonVariant.Secondary" AriaLabel="Next scene" OnClick="() => Move(1)">
+                                <LucideIcon Name="arrow-right" Size="24" />
+                            </Button>
+                        </div>
+                    }
                 </section>
             </AppProvider>
             <div class="studio-film" role="group" aria-label="Backdrop">
@@ -78,7 +104,7 @@
                 }
                 @if (Preset == MaterialPreset.Liquid)
                 {
-                    <span><LucideIcon Name="pointer" Size="16" /> Press and drag a control</span>
+                    <span><LucideIcon Name="pointer" Size="16" /> @(Selection ? "Drag either selection" : "Press and drag a control")</span>
                 }
             </div>
         </div>
@@ -112,6 +138,7 @@
                 }
                 @foreach (var group in Settings.Groups)
                 {
+                    if ((Selection && group.Name == "Press & stretch") || (!Selection && group.Name == "Selection motion")) continue;
                     <details @key="group" open="@(group == Settings.Groups[0])" class="studio-section">
                         <summary><LucideIcon Name="@group.Icon" Size="18" /> @group.Name <LucideIcon Name="chevron-down" Size="16" /></summary>
                         @if (group.Name == "Contrast limits")
@@ -153,7 +180,8 @@
                                 </div>
                                 @if (!field.Switch && field.Options is null)
                                 {
-                                    <input type="range" id="@id" min="@field.Min" max="@field.Max" value="@value" disabled="@blocked"
+                                    <input type="range" id="@id" min="@field.SliderValue(field.Min)" max="@field.SliderValue(field.Max)"
+                                        step="@(field.Unit == "half-percent" ? "0.5" : "1")" value="@field.SliderValue(value)" disabled="@blocked"
                                         style="--progress:@((value-field.Min)*100/(field.Max-field.Min))%" @oninput="e => SetValue(field, e)" />
                                 }
                             </div>
@@ -206,7 +234,7 @@
     {
         "webgl" => "WebGL 2", "css" => "CSS only", _ => char.ToUpperInvariant(option[0]) + option[1..]
     };
-    private void SetValue(StudioSetting field, ChangeEventArgs e) => Settings.Set(field, Dark, Convert.ToInt32(e.Value));
+    private void SetValue(StudioSetting field, ChangeEventArgs e) => Settings.Set(field, Dark, field.Parse(e.Value));
     private bool Inactive(StudioSetting field)
     {
         int Get(string key) => Settings.Read(Settings.Groups.SelectMany(g => g.Fields).First(f => f.Key == key), Dark);
@@ -221,6 +249,21 @@
             "press-extension" or "press-elasticity" or "press-travel" => Get("press-stretch") == 0,
             _ => false
         };
+    }
+
+    [SupplyParameterFromQuery(Name = "demo")] public string? Demo { get; set; }
+    private bool Selection => Demo == "selection";
+    private string Heading => Selection ? "Nav & segments" : "Button & Toggle";
+    private string? Day = "one", Section = "explore";
+    private string Destination => (Section, Day) switch
+    {
+        ("trails", "one") => "Lake loop", ("trails", _) => "Ridge walk",
+        ("stays", "one") => "Pine lodge", ("stays", _) => "Base camp",
+        (_, "one") => "Sunrise", _ => "Golden hour"
+    };
+    protected override void OnParametersSet()
+    {
+        if (Selection) Stop();
     }
 
     private int Index;

@@ -17,8 +17,12 @@ The [consumer contract](glass-material.md#consumer-contract) keeps existing Razo
 | Extract browser primitives inside the demo | Implemented | Share surface bindings, moving filters, pointer handling and motion settings across the existing controls. Preserve the switch map, native backdrop path, label alignment and the public demo entry points. |
 | Qualify rendering and cost | In progress | Compare held controls in both palettes across builds using identical viewports. Track map identity, frame intervals, DOM reads, SVG writes, texture uploads and teardown. Repeat on a physical iPhone before drawing device or energy conclusions. |
 | [Share the Blazor adapter](glass-material.md#internal-blazor-adapter) | Implemented in the lab | Check both Server and WebAssembly across preset changes, focused text, a live portal, cancelled drags, delayed imports and failed optics. |
-| Integrate the application provider | Button and Toggle implemented | Live selection and persistence through ThemeService, unchanged gallery examples, CSS overrides and browser-owned cleanup. Circuit reconnect remains open. |
+| Integrate the application provider | Button, Toggle, BottomNav and single-select non-scrollable ToggleGroup implemented | Live selection and persistence through ThemeService, unchanged gallery examples, CSS overrides and browser-owned cleanup. Circuit reconnect remains open. |
 | Package the shared assets | Library source integrated | The Razor class library serves the renderer, motion, surface and style assets with notices. Release qualification and package publication are separate. |
+
+### Selection bars in the Component Lab
+
+The [nav and segment example](glass-material.md#selection-bars-in-the-provider) uses ordinary NeoUI controls and the same browser lens as the raw Selection study. The lab covers live palette and material changes, independent scale settings, keyboard activation, touch and drag. Adaptive contrast is disabled by default. Device qualification and scrollable selection groups remain open.
 
 ### Application provider qualification
 
@@ -37,7 +41,7 @@ The [provider benchmark](../../tests/browser/materials-provider-bench.mjs) compa
 
 A separate 360-frame WebKit run measured Button at 22 / 36 ms before and 23 / 32 ms after, and Toggle at 16 / 20 ms before and 16 / 22 ms after (median / p95). The shorter WebKit runs show a higher Button p95 after integration. Keep this as an open device check.
 
-Both builds showed zero measured control bounding-box reads and zero optical subtree mutations during movement. Filter identity and canvas draw/upload counters stayed stable. The control subtree had no mutations during 500 ms after settling. Physical iPhone scrolling, power consumption, dense scenes and reconnect still require qualification. Next, use the same theme and lifecycle for the selection surfaces, then qualify Switch and Slider before expanding overlay support.
+Both builds showed zero measured control bounding-box reads and zero optical subtree mutations during movement. Filter identity and canvas draw/upload counters stayed stable. The control subtree had no mutations during 500 ms after settling. Physical iPhone scrolling, power consumption, dense scenes and reconnect still require qualification. The selection bars now share this provider. Next, qualify Switch and Slider before expanding overlay support.
 
 ### First extraction results
 
@@ -195,7 +199,7 @@ Start with Safari on a physical iPhone and Chrome on Android. Run the same seque
 
 Start with the real Button live-switch proof and its app-wide material cascade. Exercise Classic → Sculpted → Frosted → Liquid → Classic, including a switch during module loading. Then make the pill and inspector consume the same small Blazor-facing API for material, appearance and an optional marked backdrop. Keep activation, selected value and keyboard behavior in their NeoUI controls. Keep renderer selection, motion, source caching and disposal in the browser module. Retain CSS frost as the baseline and the existing accessibility preferences.
 
-Button and Toggle now receive the material default from ThemeService through AppProvider. Local overrides are optional. [Architecture and working proof](glass-material.md)
+Button, Toggle, BottomNav and eligible ToggleGroup controls receive the material default from ThemeService through AppProvider. Local overrides are optional. [Architecture and working proof](glass-material.md)
 
 **Done when** focus and button identity survive live switching, both existing lens examples use the contract in the Server and WebAssembly hosts, navigating away releases resources, and moving the lens produces no per-frame .NET calls. The advanced optics controls can stay in the lab while ordinary callers get usable defaults.
 

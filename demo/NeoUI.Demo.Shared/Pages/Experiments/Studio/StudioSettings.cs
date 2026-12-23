@@ -8,13 +8,17 @@ internal sealed record StudioSetting(string Key, string Label, int Initial, int 
     string Unit = "%", int? Night = null, string[]? Options = null)
 {
     public bool Switch => Max == 1 && Options is null;
+    public string SliderValue(int n) => (Unit == "half-percent" ? n / 2m : n).ToString(CultureInfo.InvariantCulture);
+    public int Parse(object? value) => Unit == "half-percent"
+        ? (int)(Convert.ToDecimal(value, CultureInfo.InvariantCulture) * 2) : Convert.ToInt32(value);
     public string Value(int n) => Options is not null ? Options[n] : Unit switch
     {
+        "half-percent" => SliderValue(n) + "%",
         "ratio" => (n / 100m).ToString(CultureInfo.InvariantCulture),
         "°" => $"{n}deg",
         _ => $"{n}{Unit}"
     };
-    public string Display(int n) => Unit == "ratio" ? $"{n}%" : $"{n}{Unit}";
+    public string Display(int n) => Unit switch { "half-percent" => Value(n), "ratio" => $"{n}%", _ => $"{n}{Unit}" };
 }
 
 internal sealed record StudioGroup(string Name, string Icon, params StudioSetting[] Fields);
@@ -56,6 +60,20 @@ internal sealed class StudioSettings
         new("highlight-fade", "Highlight fade out", 240, 0, 600, "ms"),
         new("press-hold", "Minimum hold", 80, 0, 350, "ms"));
 
+    private static readonly StudioGroup Selection = new("Selection motion", "move-horizontal",
+        new("nav-glass-scale", "Nav glass scale", 120, 100, 150),
+        new("nav-content-scale", "Nav content scale", 229, 200, 260, "half-percent"),
+        new("segment-glass-scale", "Segment glass scale", 120, 100, 150),
+        new("segment-content-scale", "Segment content scale", 229, 200, 260, "half-percent"),
+        new("selection-tint", "Drag tint", 2),
+        new("selection-stretch", "Maximum stretch", 34, 0, 60, "px"),
+        new("selection-flex", "Flex sensitivity", 100, 0, 200),
+        new("selection-speed", "Travel speed", 100, 40, 160),
+        new("selection-damping", "Damping", 100, 50, 150),
+        new("selection-edge", "Edge resistance travel", 14, 0, 32, "px"),
+        new("selection-bounce", "Bounce", 38),
+        new("selection-hold", "Minimum lift", 220, 0, 500, "ms"));
+
     private readonly MaterialPreset _preset;
     public StudioGroup[] Groups { get; }
 
@@ -78,11 +96,11 @@ internal sealed class StudioSettings
                 new("rim", "Rim strength", 35, Night: 32),
                 new("rim-light", "Rim light", 120, 0, 200, "ratio"),
                 new("edge-contrast", "Boost edge contrast", 1, 0, 1, ""),
-                new("adaptive-contrast", "Adaptive contrast", 1, 0, 1, "")),
+                new("adaptive-contrast", "Adaptive contrast", 0, 0, 1, "")),
             new("Contrast limits", "contrast",
                 new("contrast-tint", "Minimum tint", 52, Night: 80),
                 new("contrast-highlight", "Maximum highlight", 100, Night: 16)),
-            Lighting(true, liquid: true), Optics, Press],
+            Selection, Lighting(true, liquid: true), Optics, Press],
         MaterialPreset.Frosted => [
             new("Surface", "layers",
                 new("tint", "Tint", 76, Night: 82),

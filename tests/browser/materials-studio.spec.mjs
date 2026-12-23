@@ -54,6 +54,11 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
             getComputedStyle(el).getPropertyValue('--glass-tint').trim());
         await button('Ink').click();
         await scene('Ink');
+        await boost(false);
+        assert.equal(await page.getByLabel('Adaptive contrast').isChecked(),false);
+        assert.equal(await protectedTint(),'35%');
+        assert.equal(await page.evaluate(()=>window.thumbnailReads),0);
+        await page.getByLabel('Adaptive contrast').check();
         await boost(true);
         assert.match(await protectedTint(), /52%/);
         await page.getByLabel('Adaptive contrast').uncheck();
@@ -209,6 +214,106 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
         await page.getByRole('link',{name:'Raw experiments'}).click();
         await page.locator('.neo-glass-pill[data-glass-ready=true]').waitFor();
         assert.equal(await page.locator('.studio-scene').count(),0);
+        assert.deepEqual(errors,[]);
+    } finally {
+        await browser.close();
+    }
+});
+
+test('provider selection bars magnify locally, commit once and clean up across materials', async () => {
+    const browser = wk ? await webkit.launch({executablePath:webkit.executablePath()}) :
+        await chromium.launch({executablePath:process.env.CHROMIUM || undefined,args:['--enable-unsafe-swiftshader']});
+    try {
+        const page = await browser.newPage({viewport:{width:1240,height:850},hasTouch:true});
+        const errors = [];
+        page.on('pageerror',e=>errors.push(e.message));
+        await page.route('https://**/*',r=>r.abort());
+        await page.goto(url.href);
+        const button = name => page.getByRole('button',{name,exact:true});
+        const radio = name => page.getByRole('radio',{name,exact:true});
+        const nav = page.locator('.studio-nav [role=navigation]');
+        const days = page.locator('.studio-days [role=group]');
+        const ready = () => page.waitForFunction(()=>document.querySelectorAll(
+            '[data-neo-selection][data-selection-ready] > neo-material-face[data-glass-ready]').length === 2);
+        const scene = title => page.getByRole('heading',{name:title,exact:true}).waitFor();
+        const midpoint = async item => {
+            const r = await item.boundingBox();
+            return [r.x + r.width/2, r.y + r.height/2];
+        };
+        await page.locator('.studio-play [data-glass-ready]').waitFor();
+        await page.getByRole('link',{name:'Nav & segments'}).click();
+        await ready();
+        await scene('Sunrise');
+        assert.equal(await page.getByLabel('Adaptive contrast').isChecked(),false);
+        const explore=button('Explore'), stays=button('Stays'), one=radio('Day 1'), two=radio('Day 2');
+        await page.waitForFunction(()=>document.querySelector('.studio-days [aria-checked=true]'));
+        await page.waitForFunction(engine=>document.querySelectorAll(
+            '[data-neo-selection] > neo-material-face[data-glass-renderer="'+engine+'"]').length === 2,
+            wk?'webgl-picture':'native-svg-backdrop');
+        const drag = async (bar,start,end) => {
+            const startAt = await midpoint(start), endAt = await midpoint(end);
+            await bar.evaluate(el=>{
+                window.activations = 0;
+                window.addEventListener('click',e=>{ if(el.contains(e.target.closest('button'))) window.activations++; },true);
+            });
+            assert(await bar.evaluate(el=>Number(getComputedStyle(el.querySelector('button')).zIndex) >
+                Number(getComputedStyle(el.querySelector('.neo-glass-active')).zIndex)));
+            await page.mouse.move(...startAt);
+            await page.mouse.down();
+            await page.mouse.move(...endAt,{steps:6});
+            await bar.locator('.neo-glass-active[data-glass-renderer]').waitFor();
+            await bar.locator('.neo-glass-label-zoom').waitFor();
+            assert.equal(await bar.locator('.neo-glass-active').getAttribute('data-glass-renderer'),
+                wk?'svg-content':'native-svg-backdrop');
+            assert.equal(await start.evaluate(el=>el.matches('[aria-current=page],[aria-checked=true]')),true);
+            await page.mouse.up();
+            await bar.locator('.neo-glass-label-zoom').waitFor({state:'detached'});
+            assert.equal(await page.evaluate(()=>window.activations),1);
+        };
+        await drag(nav,explore,stays);
+        await scene('Pine lodge');
+        await drag(days,one,two);
+        await scene('Base camp');
+        await two.press('ArrowLeft');
+        await scene('Pine lodge');
+        await stays.press('Home');
+        assert(await explore.evaluate(el=>el===document.activeElement));
+        await explore.press('Enter');
+        await scene('Sunrise');
+        await page.getByText('Selection motion',{exact:true}).click();
+        await page.getByLabel('Nav glass scale',{exact:true}).fill('134');
+        await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-neo-selection=nav]'))
+            .getPropertyValue('--selection-glass-scale').trim()==='134%');
+        assert.equal(await days.evaluate(el=>getComputedStyle(el).getPropertyValue('--selection-glass-scale').trim()),'120%');
+        const scale = page.getByLabel('Segment content scale',{exact:true});
+        assert.equal(await scale.inputValue(),'114.5');
+        await scale.fill('123.5');
+        await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-neo-selection=segments]'))
+            .getPropertyValue('--selection-content-scale').trim()==='123.5%');
+        await button('Dark').click();
+        await button('Ink').click();
+        await stays.click();
+        await scene('Pine lodge');
+        for (const mode of ['Classic','Sculpted','Frosted','Liquid']) {
+            await button(mode).click();
+            await page.locator('.studio-scene[data-material='+mode+']').waitFor();
+            await scene('Pine lodge');
+            if (mode==='Liquid') await ready();
+            else assert.equal(await page.locator('neo-material-face,[data-selection-ready],filter[id^=neo-selection-]').count(),0);
+        }
+        await page.setViewportSize({width:375,height:810});
+        await two.tap();
+        await scene('Base camp');
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        await page.emulateMedia({reducedMotion:'reduce'});
+        await page.mouse.move(...await midpoint(stays));
+        await page.mouse.down();
+        await page.mouse.move(...await midpoint(explore),{steps:4});
+        assert.equal(await nav.getAttribute('data-selection-lifted'),null);
+        await page.mouse.up();
+        await page.getByRole('link',{name:'Button & Toggle'}).click();
+        await button('Play').waitFor();
+        assert.equal(await page.locator('[data-selection-ready],filter[id^=neo-selection-]').count(),0);
         assert.deepEqual(errors,[]);
     } finally {
         await browser.close();

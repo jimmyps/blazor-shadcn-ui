@@ -1,6 +1,10 @@
 @namespace NeoUI.Blazor
 
-<div class="@CssClass" role="navigation" aria-label="@AriaLabel">
+<div class="@CssClass" data-neo-material="@Surface" data-neo-selection="@(Surface is null ? null : "nav")" role="navigation" aria-label="@AriaLabel">
+    @if (Surface is not null && Material == MaterialPreset.Liquid)
+    {
+        <neo-material-face aria-hidden="true" inert></neo-material-face>
+    }
     <CascadingValue Value="this">
         @ChildContent
     </CascadingValue>

@@ -1,10 +1,12 @@
-import { bindInteraction } from '../../NeoUI.Blazor/glass/interaction.js';
-import { createSpring } from '../../NeoUI.Blazor/glass/spring.js';
-import { thumbMotion, motionSettings, motionModeChanged } from '../../NeoUI.Blazor/glass/thumb-motion.js';
+import { bindInteraction } from './interaction.js';
+import { createSpring } from './spring.js';
+import { thumbMotion, motionSettings, motionModeChanged } from './thumb-motion.js';
 // Plain-browser adaptation of Glisse segments.tsx's slide/lift choreography.
 // MIT, Copyright (c) 2026 Kelvin Zhang. Full notice: ./GLISSE-LICENSE.txt.
-const itemSelector = 'a[href],button[role=radio]';
-export const selectionItems = bar => [...bar.querySelectorAll(itemSelector)];
+const itemSelector = 'a[href],button[role=radio],[data-neo-selection=nav] > button';
+export const selectionItems = bar => [...bar.querySelectorAll(
+    bar.hasAttribute('data-neo-selection') ? ':scope > button' : itemSelector
+)];
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 // A link or a required NeoUI ToggleGroup owns the committed value. The
@@ -22,7 +24,7 @@ export function createSelection(bar, paintLens) {
     const lens = thumbMotion(draw, {stiffness:676, damping:47.8});
     const animated = () => settings.enhanced && !quiet.matches && !reduced.matches;
     function draw() {
-        if (gone || !width) return;
+        if (gone || !width || !chosen) return;
         const raised = animated() ? lens.amount : 0;
         const expansion = animated() ? lens.expansion : 0;
         // Use the same pose for glass and ink. Only the shape can overshoot.
@@ -83,7 +85,6 @@ export function createSelection(bar, paintLens) {
             const value = parseFloat(style.getPropertyValue(name));
             return Number.isFinite(value) ? value : fallback;
         };
-        height = face.offsetHeight || 44;
         glassScale = read('--selection-glass-scale',0) / 100;
         contentScale = read('--selection-content-scale',0) / 100;
         growX = read('--selection-grow-x',27);
@@ -110,12 +111,26 @@ export function createSelection(bar, paintLens) {
         barWidth=bar.offsetWidth;
         barHeight=bar.offsetHeight;
         const scale = box.width / barWidth;
-        slots = selectionItems(bar).filter(el=>!el.matches(':disabled,[aria-disabled=true]')).map(el=>{
+        const items = selectionItems(bar).map(el=>{
             const r = el.getBoundingClientRect();
             return { el, center:(r.left + r.width/2 - box.left)/scale, width:r.width/scale };
         }).sort((a,b)=>a.center-b.center);
-        const next = slots.find(s=>s.el.matches('[aria-current=location],[aria-checked=true]'));
-        if (!next) return;
+        slots = items.filter(s=>!s.el.matches(':disabled,[aria-disabled=true]'));
+        if (gesture && !slots.length) cancel();
+        const next = items.find(s=>s.el.matches('[aria-current=location],[aria-current=page],[aria-checked=true]'));
+        if (bar.hasAttribute('data-neo-selection') && face.hidden !== !next) face.hidden = !next;
+        height = face.offsetHeight || 44;
+        if (!next) {
+            release();
+            lens.reset();
+            slide.stop();
+            widen.stop();
+            chosen = pending = null;
+            lastPaint = '';
+            bar.removeAttribute('data-selection-lifted');
+            paintLens(face, 0, settings);
+            return;
+        }
         const previous = chosen;
         chosen = next;
         if (!animated() || changed) {
@@ -132,7 +147,7 @@ export function createSelection(bar, paintLens) {
         draw();
     }
     function down(event) {
-        if (!animated() || gesture || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return false;
+        if (!chosen || !animated() || gesture || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return false;
         const tab = event.target.closest(itemSelector);
         const slot = slots.find(s=>s.el===tab);
         if (!slot) return false;
@@ -194,8 +209,21 @@ export function createSelection(bar, paintLens) {
     bar.addEventListener('dragstart',e=>{if(animated()) e.preventDefault();},options);
     reduced.addEventListener('change',refresh,options);
     quiet.addEventListener('change',refresh,options);
-    const observer = new MutationObserver(refresh);
-    observer.observe(bar,{subtree:true,attributes:true,attributeFilter:['aria-checked','aria-current','disabled','aria-disabled']});
+    // Browser-mode ToggleGroup owns its arrow keys. For navigation,
+    // arrows move focus and Enter or Space activates the actual button.
+    if (bar.dataset.neoSelection === 'nav') bar.addEventListener('keydown', event => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const index = slots.findIndex(slot => slot.el === event.target);
+        if (index < 0) return;
+        const next = {ArrowLeft:index-1, ArrowRight:index+1, Home:0, End:slots.length-1}[event.key];
+        if (typeof next !== 'number') return;
+        event.preventDefault();
+        slots[(next+slots.length)%slots.length].el.focus({preventScroll:true});
+    },options);
+    const observer = new MutationObserver(records => {
+        if (records.some(r=>r.type === 'attributes' || r.target === bar || r.target.closest?.('button'))) refresh();
+    });
+    observer.observe(bar,{subtree:true,childList:bar.hasAttribute('data-neo-selection'),attributes:true,attributeFilter:['aria-checked','aria-current','disabled','aria-disabled']});
     bar.dataset.selectionReady='true';
     return {
         update(next){settings=next;refresh();},

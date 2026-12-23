@@ -13,6 +13,7 @@
             <div class="neo-glass-pill view-switch" style="@(Motion.Refined ? SegmentScale.Variables : null)" @ref="Segments" role="radiogroup" aria-label="Itinerary view">
                 <span class="neo-glass-surface" aria-hidden="true"></span>
                 <span class="neo-glass-active" aria-hidden="true"></span>
+                <CascadingValue Value="MaterialPreset.Classic" IsFixed="true">
                 <ToggleGroup Class="view-options" InteractionMode="InteractionMode.Browser" Type="ToggleGroupType.Single" Required @bind-Value="View">
                     <ToggleGroupItem Value="list">
                         <span class="neo-glass-icon"><LucideIcon Name="list" Size="17" /></span><span class="neo-glass-label">List</span>
@@ -21,6 +22,7 @@
                         <span class="neo-glass-icon"><LucideIcon Name="map" Size="17" /></span><span class="neo-glass-label">Map</span>
                     </ToggleGroupItem>
                 </ToggleGroup>
+                </CascadingValue>
             </div>
             <div class="trip-route" data-view="@View">
                 @if (View == "list")

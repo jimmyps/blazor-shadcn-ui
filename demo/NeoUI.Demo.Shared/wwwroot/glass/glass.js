@@ -1,7 +1,8 @@
 // The lab adds navigation, content lenses and Notes to the library renderer.
 import { attachPaperEdge } from './paper.js';
-import { createSelection } from './selection.js';
-import { createContentRefraction, createSelectionOverlay } from './content.js';
+import { createSelection } from '../../NeoUI.Blazor/glass/selection.js';
+import { createSelectionOverlay } from '../../NeoUI.Blazor/glass/selection-overlay.js';
+import { createContentRefraction } from './content.js';
 import { drawsLens, createDrawnLens } from './upstream/drawn.js';
 import { createGlassSurface } from '../../NeoUI.Blazor/glass/surface.js';
 import { packedMap, maps } from '../../NeoUI.Blazor/glass/packed.js';

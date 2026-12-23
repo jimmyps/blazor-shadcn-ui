@@ -18,7 +18,7 @@
         --neo-liquid-shadow-intensity:.53;
         --neo-liquid-tint:35%;
         --neo-liquid-accent-tint:88%;
-        --neo-liquid-adaptive-contrast:1;
+        --neo-liquid-adaptive-contrast:0;
         --neo-liquid-contrast-tint:52%;
         --neo-liquid-contrast-highlight:100%;
         --neo-liquid-frost:4px;
@@ -84,7 +84,7 @@
 }
 
 /* Resolve aliases on the actual control so scoped tokens win. */
-:where(button[data-neo-material]) {
+:where(button[data-neo-material],[data-neo-selection][data-neo-material]) {
     position:relative;
     isolation:isolate;
     --dx:calc(-1 * sin(var(--lamp-angle)));
@@ -93,7 +93,7 @@
     --by:calc(var(--dy) * var(--lamp-bevel));
     --material-shadow:calc(var(--dx) * var(--cast-offset)) calc(var(--dy) * var(--cast-offset)) calc(var(--cast-depth) * 2.8) rgb(39 46 34 / calc(.16 * var(--cast-intensity) * var(--lamp-on)));
 }
-:where(button[data-neo-material=Sculpted]) {
+:where(button[data-neo-material=Sculpted],[data-neo-selection][data-neo-material=Sculpted]) {
     --lamp-on:var(--neo-sculpted-lighting);
     --lamp-angle:var(--neo-sculpted-light-direction,var(--neo-light-direction));
     --lamp-power:var(--neo-sculpted-light-intensity,var(--neo-light-intensity));
@@ -103,7 +103,7 @@
     --cast-intensity:var(--neo-sculpted-shadow-intensity,var(--neo-shadow-intensity));
     --neo-fill:var(--neo-sculpted-color,var(--background,#fff));
 }
-:where(button[data-neo-material=Frosted]) {
+:where(button[data-neo-material=Frosted],[data-neo-selection][data-neo-material=Frosted]) {
     --lamp-on:var(--neo-frosted-lighting);
     --lamp-angle:var(--neo-frosted-light-direction,var(--neo-light-direction));
     --lamp-power:var(--neo-frosted-light-intensity,var(--neo-light-intensity));
@@ -116,7 +116,7 @@
     --accent-tint:var(--neo-frosted-accent-tint,var(--neo-accent-tint,88%));
     --glass-tint:var(--base-tint);
 }
-:where(button[data-neo-material=Liquid]) {
+:where(button[data-neo-material=Liquid],[data-neo-selection][data-neo-material=Liquid]) {
     --lamp-on:var(--neo-liquid-lighting);
     --lamp-angle:var(--neo-liquid-light-direction,var(--neo-light-direction));
     --lamp-power:var(--neo-liquid-light-intensity,var(--neo-light-intensity));
@@ -140,12 +140,12 @@
     --neo-fill:var(--destructive);
     --glass-tint:var(--neo-destructive-tint,94%);
 }
-:where(button[data-neo-material=Sculpted]) {
+:where(button[data-neo-material=Sculpted],[data-neo-selection][data-neo-material=Sculpted]) {
     background-color:var(--neo-fill);
     box-shadow:var(--material-shadow);
 }
 :where(button[data-neo-material=Sculpted]:enabled:active) { filter:brightness(var(--neo-sculpted-pressed)); }
-:where(button[data-neo-material=Frosted]) {
+:where(button[data-neo-material=Frosted],[data-neo-selection][data-neo-material=Frosted]) {
     background-color:color-mix(in srgb,var(--neo-fill) var(--glass-tint),transparent);
     backdrop-filter:blur(var(--neo-frosted-frost)) saturate(var(--neo-frosted-saturation));
     -webkit-backdrop-filter:blur(var(--neo-frosted-frost)) saturate(var(--neo-frosted-saturation));
@@ -156,7 +156,7 @@
     :where(button[data-neo-material=Frosted]:enabled:hover) { --glass-tint:var(--neo-frosted-hover-tint); }
 }
 :where(button[data-neo-material=Frosted]:enabled:active) { --glass-tint:var(--neo-frosted-pressed-tint); }
-:where(button[data-neo-material=Liquid]) {
+:where(button[data-neo-material=Liquid],[data-neo-selection][data-neo-material=Liquid]) {
     background-color:transparent;
     touch-action:var(--neo-liquid-touch-action,manipulation);
     -webkit-user-select:none;
@@ -167,7 +167,7 @@
 }
 button[data-neo-material]:focus-visible { outline:2px solid var(--ring,currentColor);outline-offset:3px; }
 :where(button[data-neo-material=Liquid]:active) { transform:none;translate:none;scale:none; }
-:where(button[data-neo-material=Sculpted],button[data-neo-material=Frosted],neo-material-face > .neo-glass-surface)::before {
+:where(button[data-neo-material=Sculpted],button[data-neo-material=Frosted],[data-neo-selection][data-neo-material=Sculpted],[data-neo-selection][data-neo-material=Frosted],neo-material-face > .neo-glass-surface)::before {
     content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
     opacity:var(--lamp-on);
     background-image:linear-gradient(var(--lamp-angle),rgb(61 72 56 / calc(.055 * var(--lamp-power))),transparent 45%,rgb(255 255 255 / calc(.26 * var(--lamp-power))));
@@ -194,7 +194,7 @@ neo-material-face {
 }
 /* Preserve semantic fills and any stronger user tint. The detector only
    marks the face, so selecting a Toggle needs no JS remeasurement. */
-:where(button:not([data-neo-variant=Default],[data-neo-variant=Destructive],[aria-pressed=true])) > neo-material-face[data-contrast-boost] {
+:where([data-neo-selection],button:not([data-neo-variant=Default],[data-neo-variant=Destructive],[aria-pressed=true])) > neo-material-face[data-contrast-boost] {
     --glass-tint:max(var(--base-tint),var(--neo-liquid-contrast-tint));
     --press-intensity:min(var(--neo-liquid-press-intensity),var(--neo-liquid-contrast-highlight));
 }
@@ -244,15 +244,85 @@ neo-material-face::after {
     transition-duration:var(--neo-liquid-highlight-rise);
     transition-timing-function:cubic-bezier(.2,.65,.35,1);
 }
+
+/* One painted bar and one moving selection. Native buttons retain their
+   layout, focus ring and hit targets throughout the gesture. */
+[data-neo-selection] {
+    --bar-pad:5px;
+    --selection-glass-scale:var(--neo-liquid-segment-glass-scale,120%);
+    --selection-content-scale:var(--neo-liquid-segment-content-scale,114.5%);
+    --selection-refined:1;
+    --selection-tint:var(--neo-liquid-selection-tint,2%);
+    --selection-stretch:var(--neo-liquid-selection-stretch,34px);
+    --selection-speed:var(--neo-liquid-selection-speed,100%);
+    --selection-damping:var(--neo-liquid-selection-damping,100%);
+    --selection-edge:var(--neo-liquid-selection-edge,14px);
+    --thumb-flex:var(--neo-liquid-selection-flex,100%);
+    --thumb-bounce:var(--neo-liquid-selection-bounce,38%);
+    --thumb-hold:var(--neo-liquid-selection-hold,220ms);
+    --selected-fill:color-mix(in srgb,var(--neo-liquid-selection-fill,var(--neo-fill)) var(--accent-tint,88%),transparent);
+    border:0; border-radius:999px; padding:var(--bar-pad); gap:0;
+    color:var(--foreground); box-shadow:var(--material-shadow);
+}
+[data-neo-selection=nav] {
+    --selection-glass-scale:var(--neo-liquid-nav-glass-scale,120%);
+    --selection-content-scale:var(--neo-liquid-nav-content-scale,114.5%);
+}
+[data-neo-selection=nav].fixed {
+    position:fixed; inset-inline:12px; bottom:calc(12px + env(safe-area-inset-bottom,0px));
+    max-width:640px; margin-inline:auto;
+}
+[data-neo-selection][data-neo-material=Liquid] {
+    background:transparent; box-shadow:none; user-select:none; -webkit-user-select:none;
+}
+[data-neo-selection][data-neo-material=Sculpted] { background:var(--neo-fill); --selected-fill:var(--accent); }
+[data-neo-selection][data-neo-material=Frosted] {
+    background:color-mix(in srgb,var(--neo-fill) var(--glass-tint),transparent);
+}
+[data-neo-selection] > button {
+    position:relative; z-index:4; border:0; border-radius:999px; color:inherit; background:transparent;
+    transition-property:background-color;
+    min-height:40px; box-shadow:none;
+}
+[data-neo-selection] > button:enabled:hover { background:color-mix(in srgb,currentColor 6%,transparent); }
+[data-neo-selection] > button:focus-visible { outline:2px solid currentColor; outline-offset:-3px; }
+[data-neo-selection]:not([data-selection-ready]) > button:is([aria-checked=true],[aria-current=page]) {
+    background:var(--selected-fill); box-shadow:0 1px 4px #061b2226;
+}
+[data-neo-selection][data-selection-ready] { touch-action:pan-y pinch-zoom; }
+[data-neo-selection] > neo-material-face::after { content:none; }
+[data-neo-selection] .neo-glass-active {
+    position:absolute; left:0; inset-block:var(--bar-pad); border-radius:999px; z-index:2;
+    background:color-mix(in srgb,var(--selected-fill) calc(100% - var(--selection-lift,0) * 100%),transparent);
+    box-shadow:0 1px 5px #08141b26,inset 0 0 0 1px color-mix(in srgb,currentColor 8%,transparent); transform-origin:center;
+}
+[data-neo-selection][data-selection-lifted] .neo-glass-active { box-shadow:0 5px 14px #092b3529; }
+[data-neo-selection] .neo-glass-active > .neo-glass-surface {
+    position:absolute; inset:0; overflow:hidden; border-radius:inherit; opacity:var(--selection-lift,0);
+    background:color-mix(in srgb,var(--neo-fill) var(--glass-tint,2%),transparent);
+    box-shadow:inset 0 1px 1px #ffffffeb,inset 1px 0 1px #ffffff80,inset 0 -1px 1px #ffffff80,
+        inset -1px -1px 3px #05202933,0 0 0 .5px #102b3542;
+}
+[data-neo-selection] .neo-glass-label-overlay,
+[data-neo-selection] .neo-glass-label-zoom { position:absolute; inset:0; z-index:3; }
+[data-neo-selection] .neo-glass-label-copy {
+    position:absolute; inset-block:0; display:flex; align-items:center; justify-content:center;
+    white-space:nowrap; pointer-events:none;
+}
+[data-neo-selection] .neo-glass-label-zoom { --copy-ink:var(--neo-liquid-selection-ink,var(--foreground)); }
+[data-neo-selection][data-label-lensing] > button { opacity:0; }
+[data-neo-selection][data-label-lensing]:has(:focus-visible) .neo-glass-active { outline:2px solid var(--foreground); }
+
 @media (prefers-reduced-motion:reduce) {
     button[data-neo-material] { transition:none; }
     neo-material-face::after,neo-material-face > .neo-glass-surface,.neo-material-label { transform:none;transition:none; }
 }
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
-    button[data-neo-material] {
+    button[data-neo-material], [data-neo-selection][data-neo-material] {
         background:var(--neo-fill);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;
         border:1px solid currentColor;
     }
-    neo-material-face,button[data-neo-material]::before { display:none; }
+    neo-material-face,button[data-neo-material]::before,[data-neo-selection]::before { display:none; }
+    [data-neo-selection] > button:is([aria-current=page],[aria-checked=true]),
     button[data-neo-material][aria-pressed=true] { outline:2px solid Highlight;outline-offset:-4px; }
 }

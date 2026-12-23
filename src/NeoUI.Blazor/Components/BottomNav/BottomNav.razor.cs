@@ -38,6 +38,10 @@ namespace NeoUI.Blazor;
 /// </example>
 public partial class BottomNav : ComponentBase
 {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? Surface => Material == MaterialPreset.Classic
+        ? null : Material.ToString();
+
     /// <summary>
     /// Gets or sets the value of the currently active tab.
     /// </summary>

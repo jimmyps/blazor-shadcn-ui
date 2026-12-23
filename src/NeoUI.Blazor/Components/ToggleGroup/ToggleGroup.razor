@@ -1,7 +1,11 @@
 @namespace NeoUI.Blazor
 
 <BrowserStateHost Enabled="@BrowserInteraction" Kind="togglegroup" IsField Values="@(BrowserInteraction ? BrowserValues : Array.Empty<string>())" AcceptedValues="@AcceptedBrowserValues" Revision="@InteractionRevision" Disabled="@Disabled" Changed="ChangeBrowser" Multiple="@(Type == ToggleGroupType.Multiple)" Collapsible="@(!Required)" FieldOptions="@(new { required = Required })">
-<div role="group" class="@CssClass">
+<div role="group" class="@CssClass" data-neo-material="@Surface" data-neo-selection="@(Surface is null ? null : "segments")">
+    @if (Surface is not null && Material == MaterialPreset.Liquid)
+    {
+        <neo-material-face aria-hidden="true" inert></neo-material-face>
+    }
     <CascadingValue Value="this">
         @ChildContent
     </CascadingValue>

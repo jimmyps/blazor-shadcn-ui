@@ -1,13 +1,14 @@
 # NeoUI Glass Lab
 
-The branch integrates opt-in materials into NeoUI Button and Toggle. The Glass Lab at `/experiments/glass` retains the broader control experiments. Package versions and release configuration are unchanged.
+The branch integrates opt-in materials into NeoUI Button, Toggle, BottomNav and non-scrollable single-select ToggleGroup. The Glass Lab at `/experiments/glass` retains the broader control experiments. Package versions and release configuration are unchanged.
 
 [Roadmap](glass-roadmap.md) · [Live material switching and component architecture](glass-material.md)
 
 ## Entry points
 
 - `/experiments/neoui` opens **Component Lab** for real NeoUI Button and Toggle controls using a scoped material provider.
-- `/components/button` and `/components/toggle` use **Change theme → Styles & Layout → Material**.
+- `/experiments/neoui?demo=selection` opens **Nav & segments** in the same lab.
+- `/components/button`, `/components/toggle`, `/components/bottom-nav` and `/components/toggle-group` use **Change theme → Styles & Layout → Material**.
 
 - `/experiments/glass` opens Field Notes with the original navigation, artwork, compound lens and optical quality selector.
 - `/experiments/glass/material` opens the four-preset live switcher with real NeoUI buttons.
@@ -24,7 +25,9 @@ Use the slideshow to try Button (previous, play/pause and next) and Toggle (favo
 
 The backdrop strip has three illustrations and five solid colors (White, Ivory, Mist, Slate and Ink). Illustrations include their shading in the SVG so the native backdrop and WebGL sample the same colors. The solid samples omit the illustration shading and use a one-pixel SVG so the same renderer stays active. Under **Press & stretch**, adjust **Highlight fade in** and **Highlight fade out** to tune Liquid feedback.
 
-Try **Ink** in Light and **White** in Dark with Liquid selected. **Contrast boosted** next to the renderer indicates that the Play control detected a difficult background. Toggle **Adaptive contrast** under **Surface** to compare with the base tint. **Contrast limits** sets a minimum tint and maximum press highlight for each palette. Selected favorites keep their accent fill. See [compact control defaults](glass-material.md#adaptive-contrast-for-compact-liquid-controls) for scope and limitations.
+Choose **Nav & segments** to try the trip planner. Drag between Explore, Trails and Stays, then change the day. The title reflects both values. Try the four materials and change backdrops without losing the itinerary. Open **Selection motion** to tune the nav and segment scales independently or change the shared drag and release settings. The [provider contract](glass-material.md#selection-bars-in-the-provider) lists the CSS variables and keyboard behavior.
+
+**Adaptive contrast** is opt-in. Enable it under **Surface**, then try **Ink** in Light and **White** in Dark with Liquid selected. **Contrast boosted** next to the renderer indicates that a control detected a difficult background. Toggle **Adaptive contrast** under **Surface** to compare with the base tint. **Contrast limits** sets a minimum tint and maximum press highlight for each palette. Selected favorites keep their accent fill. See [compact control defaults](glass-material.md#adaptive-contrast-for-compact-liquid-controls) for scope and limitations.
 
 Choose Classic for the unmodified baseline or tune Sculpted, Frosted and Liquid individually. Light supplies the base values. In Dark, the undo icon next to a field removes just its override. **Use light settings** clears every dark override for that material. **Reset** restores only the current material and mode. **Theme CSS** includes the base tokens and any remaining dark overrides. Edits last until you leave or reload the page. The gallery preference and the original Glass Lab settings stay separate.
 

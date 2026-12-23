@@ -23,7 +23,7 @@ function optics(face) {
         control: true, interactive: true, enhanced: true, surfaceOnly: true,
         renderer: ['webgl', 'css'].includes(engine) ? engine : 'auto',
         quality: token('quality') === 'advanced' ? 'advanced' : 'standard',
-        adaptivePalette: number('adaptive-contrast', 1, 0, 1) ? (dark ? 'dark' : 'light') : null,
+        adaptivePalette: number('adaptive-contrast', 0, 0, 1) ? (dark ? 'dark' : 'light') : null,
         rimWidth: number('rim-width', 8, 0, 32),
         edgeContrast: number('edge-contrast', 1, 0, 1) * (dark ? -1 : 1),
         bend: number('bend', 170, -100, 300) / 100 * (depth / 55),
@@ -52,26 +52,42 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
         }
 
         activate() {
-            const button = this.parentElement;
-            if (this.task || !button?.matches('button')) return;
-            this.task = createFrameTask(() => {
+            const owner = this.parentElement;
+            if (this.task || !owner?.matches('button,[data-neo-selection]')) return;
+            const bar = owner.hasAttribute('data-neo-selection');
+            let ready = !bar;
+            const task = this.task = createFrameTask(() => {
+                if (!ready) return;
                 const settings = optics(this);
+                settings.interactive = !bar;
+                settings.surfaceOnly = !this.features;
                 return () => {
-                    this.binding ??= createGlassSurface(this, renderer);
+                    this.binding ??= createGlassSurface(this, this.features ? {
+                        ...renderer, mount:(element, options) => mount(element, options, this.features)
+                    } : renderer);
                     this.binding.update(settings);
                 };
+            });
+            // Mount once, even if a theme changes while the module is loading.
+            // On failure retain ordinary selection and the base material.
+            if (bar) import('./selection-overlay.js').then(({selectionFeatures}) => {
+                if (this.task !== task || !this.isConnected) return;
+                this.features = selectionFeatures(owner, this, host => createGlassSurface(host, renderer));
+            }).catch(() => {}).finally(() => {
+                ready = true;
+                task.wake();
             });
             // Restrict invalidation to this inheritance chain. In particular,
             // pointer animation writes --press-transform on the button itself.
             this.theme = new MutationObserver(records => {
-                if (records.some(r => r.target !== button || r.attributeName !== 'style' ||
-                    (!button.style.getPropertyValue('--press-transform') && !r.oldValue?.includes('--press-transform'))))
+                if (records.some(r => r.target !== owner || r.attributeName !== 'style' ||
+                    (!owner.style.getPropertyValue('--press-transform') && !r.oldValue?.includes('--press-transform'))))
                     this.task.wake();
             });
-            for (let el = button; el; el = el.parentElement) {
-                this.theme.observe(el, {attributeFilter:['style','class','data-palette'], attributeOldValue:el === button});
+            for (let el = owner; el; el = el.parentElement) {
+                this.theme.observe(el, {attributeFilter:['style','class','data-palette'], attributeOldValue:el === owner});
             }
-            this.task.wake();
+            if (ready) task.wake();
         }
 
         disconnectedCallback() {
@@ -79,7 +95,8 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
             this.theme?.disconnect();
             this.task?.destroy();
             this.binding?.destroy();
-            this.theme = this.task = this.binding = null;
+            this.features?.destroy();
+            this.features = this.theme = this.task = this.binding = null;
         }
     });
 }
