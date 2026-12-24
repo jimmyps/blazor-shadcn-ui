@@ -1,16 +1,6 @@
-// Use NeoUI’s preloaded Floating UI hook to keep the playground independent of a CDN.
-import * as floating from "./vendor/floating-dom.js";
+import { acquirePositioning, releasePositioning } from './positioning.js';
 import { createMaterialsScene } from './materials-scene.js';
 import { observePopups, observeNoteMenus } from './popups.js';
-
-let users = 0;
-export function acquirePositioning() {
-    users++;
-    window.FloatingUIDOM ??= floating;
-}
-export function releasePositioning() {
-    if (--users === 0 && window.FloatingUIDOM === floating) delete window.FloatingUIDOM;
-}
 
 // Report the actual paint path, including fallback after a context loss.
 // Watch the renderer attributes only, never continuously changing geometry.

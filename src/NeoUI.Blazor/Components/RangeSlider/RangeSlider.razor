@@ -16,7 +16,7 @@
         </div>
     }
     
-    <div class="@SliderContainerCssClass" data-neo-field-range="@(BrowserInteraction ? string.Empty : null)">
+    <div data-neo-range="@Surface" class="@SliderContainerCssClass" data-neo-field-range="@(BrowserInteraction ? string.Empty : null)">
         @* Track background *@
         <div class="@TrackCssClass"></div>
         
@@ -35,6 +35,10 @@
             </div>
         }
         
+        @if (Material == MaterialPreset.Liquid)
+        {
+            <neo-field-face data-kind="range" aria-hidden="true" inert></neo-field-face>
+        }
         @* Min handle *@
         <div class="@HandleCssClass"
              data-neo-field-thumb="@(BrowserInteraction ? 0 : (int?)null)" style="@(BrowserInteraction ? null : MinHandleStyle)"
@@ -82,3 +86,8 @@
 </div>
 
 </BrowserStateHost>
+
+@code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? Surface => Material == MaterialPreset.Classic ? null : Material.ToString();
+}

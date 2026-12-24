@@ -31,13 +31,18 @@
 }
 else
 {
-    <SelectContentPrimitive TValue="TValue" ForceMount="@ForceMount"
-                            MatchTriggerWidth="@(!(Class?.Contains("w-max") ?? false))"
-                            class="@OuterCssClass"
-                            @attributes="AdditionalAttributes">
+    <SelectContentPrimitive data-neo-chrome="@(Surface is null ? null : "panel")" data-neo-material="@Surface"
+        TValue="TValue" ForceMount="@ForceMount"
+        MatchTriggerWidth="@(!(Class?.Contains("w-max") ?? false))"
+        class="@OuterCssClass"
+        @attributes="AdditionalAttributes">
+        @if (Material == MaterialPreset.Liquid)
+        {
+            <neo-material-face data-panel aria-hidden="true" inert></neo-material-face>
+        }
         <div @ref="_scrollRef" @onscroll="HandleScroll" class="@InnerCssClass">
             <CascadingValue Name="StyleVariant" Value="_styleVariant" IsFixed="false">
-               @ChildContent
+               <CascadingValue Value="Material">@ChildContent</CascadingValue>
             </CascadingValue>
           
             @if (IsLoading)
@@ -57,6 +62,9 @@ else
 }
 
 @code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? Surface => Material == MaterialPreset.Classic ? null : Material.ToString();
+
     /// <summary>Keep closed content mounted in Blazor mode. Browser mode always keeps it mounted.</summary>
     [Parameter] public bool ForceMount { get; set; } = true;
 

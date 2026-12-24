@@ -1,17 +1,25 @@
 @namespace NeoUI.Blazor
 @* Styled DropdownMenuSubContent - wrapper with shadcn Tailwind classes *@
-<DropdownMenuSubContentPrimitive class="@CssClass"
-                                                          CloseOnEscape="@CloseOnEscape"
-                                                          Offset="@Offset"
-                                                          ZIndex="@ZIndex">
+<DropdownMenuSubContentPrimitive data-neo-chrome="@(Surface is null ? null : "panel")" data-neo-material="@Surface"
+    class="@CssClass"
+    CloseOnEscape="@CloseOnEscape"
+    Offset="@Offset"
+    ZIndex="@ZIndex">
+    @if (Material == MaterialPreset.Liquid)
+    {
+        <neo-material-face data-panel aria-hidden="true" inert></neo-material-face>
+    }
     <div class="@InnerCssClass">
         <CascadingValue Name="StyleVariant" Value="_styleVariant" IsFixed="false">
-            @ChildContent
+            <CascadingValue Value="Material">@ChildContent</CascadingValue>
         </CascadingValue>
     </div>
 </DropdownMenuSubContentPrimitive>
 
 @code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? Surface => Material == MaterialPreset.Classic ? null : Material.ToString();
+
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
 

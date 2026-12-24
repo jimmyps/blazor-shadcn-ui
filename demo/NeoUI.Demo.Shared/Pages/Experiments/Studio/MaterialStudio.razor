@@ -17,8 +17,11 @@
                 </svg>NeoUI
             </a>
             <nav class="studio-examples" aria-label="Component lab">
-                <a href="/experiments/neoui" aria-current="@(!Selection ? "page" : null)">Button &amp; Toggle</a>
+                <a href="/experiments/neoui" aria-current="@(!Selection && !Extended ? "page" : null)">Button &amp; Toggle</a>
                 <a href="/experiments/neoui?demo=selection" aria-current="@(Selection ? "page" : null)">Nav &amp; segments</a>
+                <a href="/experiments/neoui?demo=fields" aria-current="@(Demo == "fields" ? "page" : null)">Sliders &amp; switch</a>
+                <a href="/experiments/neoui?demo=choices" aria-current="@(Demo == "choices" ? "page" : null)">Choices</a>
+                <a href="/experiments/neoui?demo=overlays" aria-current="@(Demo == "overlays" ? "page" : null)">Overlays</a>
             </nav>
             <a class="studio-raw" href="/experiments/glass">Raw experiments <LucideIcon Name="arrow-up-right" Size="16" /></a>
             <div role="group" aria-label="Color mode" class="studio-modes">
@@ -36,7 +39,11 @@
             <div class="studio-heading">
                 <h1>@Heading</h1>
                 <span class="studio-engine" aria-label="Active renderer">
-                    @if (Preset == MaterialPreset.Liquid)
+                    @if (Demo == "fields" && Preset == MaterialPreset.Liquid)
+                    {
+                        <span>Track lens · SVG</span>
+                    }
+                    else if (Preset == MaterialPreset.Liquid)
                     {
                         <span class="studio-boost">Contrast boosted</span>
                         <span class="studio-default">CSS frost</span><span class="studio-svg">SVG backdrop</span>
@@ -47,10 +54,13 @@
                 </span>
             </div>
             <AppProvider Material="@Preset">
-                <section class="studio-scene" aria-label="@(Selection ? "Trip planner preview" : "Slideshow preview")" style="@(Settings.Variables(Dark) + Current.BackdropStyle)" data-material="@Preset"
+                <section class="studio-scene" aria-label="@(Extended ? Heading : Selection ? "Trip planner preview" : "Slideshow preview")" style="@(Settings.Variables(Dark) + Current.BackdropStyle)" data-material="@Preset"
                          data-solid="@Flag(Current.Solid)" data-ink="@Current.Ink">
                     <img data-glass-backdrop="local" src="@Current.Image" alt="@Current.Description" />
-                    @if (Selection)
+                    @if (Demo == "fields") { <FieldStudio /> }
+                    else if (Demo == "choices") { <ChoiceStudio /> }
+                    else if (Demo == "overlays") { <OverlayStudio /> }
+                    else if (Selection)
                     {
                         <div class="studio-days" role="radiogroup" aria-label="Itinerary day">
                             <ToggleGroup Type="ToggleGroupType.Single" InteractionMode="InteractionMode.Browser" Required @bind-Value="Day">
@@ -108,7 +118,7 @@
                 }
                 @if (Preset == MaterialPreset.Liquid)
                 {
-                    <span><LucideIcon Name="pointer" Size="16" /> @(Selection ? "Drag either selection" : "Press and drag a control")</span>
+                    <span><LucideIcon Name="pointer" Size="16" /> @(Demo == "overlays" ? "Open a menu" : Selection ? "Drag either selection" : "Press and drag a control")</span>
                 }
             </div>
         </div>
@@ -142,8 +152,8 @@
                 }
                 @foreach (var group in Settings.Groups)
                 {
-                    if ((Selection && group.Name == "Press & stretch") || (!Selection && group.Name == "Selection motion")) continue;
-                    <details @key="group" open="@(group == Settings.Groups[0])" class="studio-section">
+                    if (!ShowGroup(group.Name)) continue;
+                    <details @key="group" open="@(group == Settings.Groups.First(g => ShowGroup(g.Name)))" class="studio-section">
                         <summary><LucideIcon Name="@group.Icon" Size="18" /> @group.Name <LucideIcon Name="chevron-down" Size="16" /></summary>
                         @if (group.Name == "Contrast limits")
                         {
@@ -201,6 +211,8 @@
             }
         </aside>
     </main>
+    @* The context backdrop is attached to body. Keep portals outside the sticky preview's stacking context. *@
+    <div style="@Settings.Variables(Dark)"><OverlayPortalHost /></div>
 </div>
 
 @code {
@@ -267,7 +279,21 @@
         await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/studio/selection-trace.js");
     }
 
-    private string Heading => Selection ? "Nav & segments" : "Button & Toggle";
+    private bool Extended => Demo is "fields" or "choices" or "overlays";
+    private string Heading => Demo switch
+    {
+        "fields" => "Sliders & switch", "choices" => "Choices", "overlays" => "Overlays",
+        "selection" => "Nav & segments", _ => "Button & Toggle"
+    };
+    private bool ShowGroup(string name) => name switch
+    {
+        "Track & thumb" => Demo == "fields",
+        "Tabs & choices" => Demo == "choices",
+        "Panel motion" => Demo == "overlays",
+        "Selection motion" => Selection || Demo == "choices",
+        "Press & stretch" => !Selection && Demo != "fields",
+        _ => Demo != "fields" || Preset != MaterialPreset.Liquid
+    };
     private string? Day = "one", Section = "explore";
     private string Destination => (Section, Day) switch
     {
@@ -277,7 +303,7 @@
     };
     protected override void OnParametersSet()
     {
-        if (Selection) Stop();
+        if (Selection || Extended) Stop();
     }
 
     private int Index;

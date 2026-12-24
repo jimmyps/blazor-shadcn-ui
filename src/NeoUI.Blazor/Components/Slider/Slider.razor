@@ -1,9 +1,10 @@
 @namespace NeoUI.Blazor
 
 <BrowserStateHost Enabled="@BrowserInteraction" Kind="slider" IsField Values="@(BrowserInteraction ? BrowserValues : Array.Empty<string>())" AcceptedValues="@AcceptedBrowserValues" Revision="@InteractionRevision" Disabled="@Disabled" Changed="ChangeBrowser" FieldOptions="@(BrowserInteraction ? BrowserOptions : null)">
-<div class="@ContainerCssClass">
+<div data-neo-slider="@Surface" class="@ContainerCssClass">
     <input 
-        type="range" 
+        type="range" aria-label="@AriaLabel"
+        data-neo-value="@(Material == MaterialPreset.Liquid && !BrowserInteraction ? Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : null)"
         min="@Min" 
         max="@Max" 
         step="@Step" 
@@ -14,6 +15,15 @@
         disabled="@Disabled"
         style="@(BrowserInteraction ? null : TrackStyle)"
         class="@CssClass" />
+    @if (Material == MaterialPreset.Liquid)
+    {
+        <neo-field-face data-kind="slider" aria-hidden="true" inert></neo-field-face>
+    }
 </div>
 
 </BrowserStateHost>
+
+@code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? Surface => Material == MaterialPreset.Classic ? null : Material.ToString();
+}

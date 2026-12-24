@@ -28,11 +28,17 @@ The backdrop strip has three illustrations and five solid colors (White, Ivory, 
 
 Choose **Nav & segments** to try the trip planner. Drag between Explore, Trails and Stays, then change the day. The title reflects both values. Try the four materials and change backdrops without losing the itinerary. Open **Selection motion** to tune the nav and segment scales independently or change the shared drag and release settings. The [provider contract](glass-material.md#selection-bars-in-the-provider) lists the CSS variables and keyboard behavior.
 
+| Lab view | Controls and settings |
+| --- | --- |
+| `/experiments/neoui?demo=fields` | Switch previews the grid state during a drag. Change the exposure or either end of the focus range. Under **Track & thumb** tune tint, stretch, damping, lift, value zoom, tick opacity and the two color transitions. |
+| `/experiments/neoui?demo=choices` | Drag Photo to Burst, change the timer, select a file format and toggle Save location. **Tabs & choices** adjusts the lens and label scale independently, group radius, radio and checkbox size and checkbox corners. |
+| `/experiments/neoui?demo=overlays` | Choose a location with Select or Actions → Jump to. Try Info, or right-click the location for the context menu. **Panel motion** changes radius, panel tint, opening and closing time. |
+
 **Adaptive contrast** is opt-in. Enable it under **Surface**, then try **Ink** in Light and **White** in Dark with Liquid selected. **Contrast boosted** next to the renderer indicates that a control detected a difficult background. Toggle **Adaptive contrast** under **Surface** to compare with the base tint. **Contrast limits** sets a minimum tint and maximum press highlight for each palette. Selected favorites keep their accent fill. See [compact control defaults](glass-material.md#adaptive-contrast-for-compact-liquid-controls) for scope and limitations.
 
 Choose Classic for the unmodified baseline or tune Sculpted, Frosted and Liquid individually. Light supplies the base values. In Dark, the undo icon next to a field removes just its override. **Use light settings** clears every dark override for that material. **Reset** restores only the current material and mode. **Theme CSS** includes the base tokens and any remaining dark overrides. Edits last until you leave or reload the page. The gallery preference and the original Glass Lab settings stay separate.
 
-Run `NEOUI_DEMO_URL=http://127.0.0.1:3000 node --test tests/browser/materials-studio.spec.mjs` with the demo running and the browser test dependencies installed. Set `NEOUI_WEBKIT=1` for WebKit.
+Run `NEOUI_DEMO_URL=http://127.0.0.1:3000 node --test tests/browser/materials-{studio,families}.spec.mjs` with the demo running and the browser test dependencies installed. Set `NEOUI_WEBKIT=1` for WebKit.
 
 ## Run and build
 

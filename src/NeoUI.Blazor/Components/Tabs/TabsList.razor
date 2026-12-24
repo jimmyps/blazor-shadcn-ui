@@ -4,7 +4,11 @@
     Wraps the TabsList primitive with shadcn/ui styling.
 *@
 
-<TabsListPrimitive class="@CssClass">
+<TabsListPrimitive class="@CssClass" data-neo-material="@HorizontalSurface" data-neo-selection="@(HorizontalSurface is null ? null : "tabs")">
+    @if (HorizontalSurface is not null && Material == MaterialPreset.Liquid)
+    {
+        <neo-material-face aria-hidden="true" inert></neo-material-face>
+    }
     @ChildContent
 </TabsListPrimitive>
 
@@ -29,4 +33,9 @@
         "inline-flex h-10 items-center justify-center rounded-md bg-muted p-1 text-muted-foreground",
         _styleVariant.GetClasses("Tabs.List"),
         Class);
+
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? Surface => Material == MaterialPreset.Classic ? null : Material.ToString();
+    [CascadingParameter] private TabsContext Context { get; set; } = null!;
+    private string? HorizontalSurface => Context.Orientation == TabsOrientation.Horizontal ? Surface : null;
 }

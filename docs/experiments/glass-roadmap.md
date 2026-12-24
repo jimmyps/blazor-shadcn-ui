@@ -6,7 +6,39 @@ The [Materials](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/gla
 
 **Renderer status.** P0 and P1 are implemented in the demo. P2 has partial coverage for nested overlays. Notes uses the shared transition for the toolbar menu and both submenus. Chromium checks exercise left and right placement, interruption, keyboard focus, touch and reduced motion. WebKit covers the shared paper texture. The optional edge contrast experiment still needs a device cost comparison. The measured P0 figures below predate both changes.
 
-**Order of work.** Qualify scrolling, menu motion and power on physical devices first. In parallel, finish the shared material contract and validate List / Map on devices. The experimental release decision follows those three milestones. The Notes experiment brings part of wave 7 forward for validation. The first rollout wave remains common actions and navigation.
+## Component Lab rollout
+
+The accepted foundation at `1241607` covers Button, Toggle, BottomNav and single-select non-scrollable ToggleGroup. The first three waves below are integrated in the provider-backed [Component Lab](glass.md#component-lab). Keep the raw experiments as visual references. Tune light and dark defaults independently of the rollout. Next, start wave 4 with Input and Textarea.
+
+| Wave | Component order | What to verify |
+| --- | --- | --- |
+| 1 · Moving controls | Switch → Slider → RangeSlider | Live track preview, release and cancellation, numeric steps, nearby thumbs and keyboard adjustments |
+| 2 · Choices | Tabs → ButtonGroup → RadioGroup → Checkbox | One moving selection or shared group surface, visible focus, mixed and disabled states |
+| 3 · Floating surfaces | Popover → DropdownMenu → ContextMenu → Select | Trigger handoff, placement, independent dismissal, scoped theme and keyboard focus across portals |
+| 4 · Fields | Input, Textarea, Combobox and pickers | Caret, selection, validation, IME and mobile keyboards |
+| 5 · Larger surfaces | AppBar, Sidebar, Dialog, Sheet and Drawer | Contrast and frame pacing with text moving underneath |
+| 6 · Composite controls | Pagination, Calendar, grids and editors | Reuse action, field and panel treatments. Adding data rows should add no lenses. |
+
+Keep the public Razor API, bindings and Classic rendering stable. Add each family to the provider-backed Component Lab with live presets, inheritable dark overrides and CSS export. Reuse browser primitives for movement and keep per-frame work out of Blazor. Compare held and resting frames, drag intervals, map fits, uploads and cleanup in Chromium and WebKit. Physical Safari scrolling, high-refresh displays, screen readers and power measurements remain parallel release checks.
+
+### Rollout checks
+
+Compare the release WebAssembly demo with `1241607` using `materials-lens-captures.mjs`. The 16 held-control PNGs matched byte for byte across the two builds. These cover the raw Switch, Slider, segmented control and nav pill in both palettes, in Chromium and Playwright WebKit. They do not assess every intermediate frame or every new panel.
+
+The existing selection benchmark measured median / p95 frame gaps of 16.7 / 16.7 ms before and 16.7 / 16.8 ms after in Chromium. WebKit measured 16 / 30 ms in both builds. Bounding-box reads and SVG writes per frame held steady in both engines.
+
+Use `NEOUI_DEMO_URL=http://127.0.0.1:3000 node tests/browser/materials-fields-bench.mjs` to compare the raw and provider scenes. Set `NEOUI_WEBKIT=1` for WebKit. Each moving track reuses its initial displacement map for all 90 samples. The test checks filter identity and SVG image source changes. The two scenes have different layouts and artwork. Frame gaps include the browser and application handling synthetic input, including normal value callbacks. They cannot predict hardware FPS or power consumption.
+
+Observed median / p95 intervals in milliseconds on the cloud browser with software rendering. The WebKit column gives ranges across two runs. All eight raw and provider combinations reused their filters with zero image source rewrites during motion.
+
+| Scene | Chromium | Playwright WebKit |
+| --- | --- | --- |
+| Raw Switch | 16.7 / 16.7 | 17 / 33–44 |
+| Provider Switch | 16.7 / 16.7 | 18–19 / 26–34 |
+| Raw Slider | 16.7 / 33.4 | 112–137 / 177–289 |
+| Provider Slider | 16.7 / 16.8 | 25 / 50–56 |
+
+The provider Slider improved over the raw scene in this test. WebKit still misses the 16.7 ms budget. The Switch median was 1–2 ms longer in WebKit with overlapping tail timings. Validate both on physical iOS with a real drag before setting a refresh-rate target.
 
 ## Shared primitives and library integration
 
@@ -17,7 +49,7 @@ The [consumer contract](glass-material.md#consumer-contract) keeps existing Razo
 | Extract browser primitives inside the demo | Implemented | Share surface bindings, moving filters, pointer handling and motion settings across the existing controls. Preserve the switch map, native backdrop path, label alignment and the public demo entry points. |
 | Qualify rendering and cost | In progress | Compare held controls in both palettes across builds using identical viewports. Track map identity, frame intervals, DOM reads, SVG writes, texture uploads and teardown. Repeat on a physical iPhone before drawing device or energy conclusions. |
 | [Share the Blazor adapter](glass-material.md#internal-blazor-adapter) | Implemented in the lab | Check both Server and WebAssembly across preset changes, focused text, a live portal, cancelled drags, delayed imports and failed optics. |
-| Integrate the application provider | Button, Toggle, BottomNav and single-select non-scrollable ToggleGroup implemented | Live selection and persistence through ThemeService, unchanged gallery examples, CSS overrides and browser-owned cleanup. Circuit reconnect remains open. |
+| Integrate the application provider | Foundation and waves 1–3 integrated in Component Lab | Live selection and persistence through ThemeService, unchanged gallery examples, CSS overrides and browser-owned cleanup. Circuit reconnect remains open. |
 | Package the shared assets | Library source integrated | The Razor class library serves the renderer, motion, surface and style assets with notices. Release qualification and package publication are separate. |
 
 ### Selection bars in the Component Lab
@@ -199,7 +231,7 @@ Start with Safari on a physical iPhone and Chrome on Android. Run the same seque
 
 Start with the real Button live-switch proof and its app-wide material cascade. Exercise Classic → Sculpted → Frosted → Liquid → Classic, including a switch during module loading. Then make the pill and inspector consume the same small Blazor-facing API for material, appearance and an optional marked backdrop. Keep activation, selected value and keyboard behavior in their NeoUI controls. Keep renderer selection, motion, source caching and disposal in the browser module. Retain CSS frost as the baseline and the existing accessibility preferences.
 
-Button, Toggle, BottomNav and eligible ToggleGroup controls receive the material default from ThemeService through AppProvider. Local overrides are optional. [Architecture and working proof](glass-material.md)
+The foundation and the first three control families receive the material default from ThemeService through AppProvider. Local overrides are optional. [Architecture and working proof](glass-material.md)
 
 **Done when** focus and button identity survive live switching, both existing lens examples use the contract in the Server and WebAssembly hosts, navigating away releases resources, and moving the lens produces no per-frame .NET calls. The advanced optics controls can stay in the lab while ordinary callers get usable defaults.
 
@@ -217,20 +249,7 @@ Use the device results and both component integrations to decide whether to offe
 
 ## After milestone 4 — component rollout
 
-If milestone 4 supports a preview, make glass an opt-in material across NeoUI. Start with the controls that can reuse a proven surface. Give each family one reference implementation, then apply it to its siblings. The order below is a product recommendation. The names refer to the [NeoUI component catalog](../../src/NeoUI.Blazor/Components).
-
-| Priority | Suggested order within the wave | What earns the next wave |
-| --- | --- | --- |
-| **5. Common actions and navigation** | Button → Toggle → ButtonGroup → BottomNav → Tabs. Start with a standalone icon button, then reuse the pill and segmented indicator from milestones 1–3. | A real app header and bottom bar work together over scrolling text. Groups share one glass surface. Focus, disabled, pressed and selected states stay distinct, including when the backdrop changes color. |
-| **6. Small moving controls** | Switch → Slider → RangeSlider → QuantityStepper. Follow with Checkbox, RadioGroup and Rating where a material treatment improves the selected state. | On touch, the lens stays under the finger and the value matches its position. Keyboard and programmatic changes produce the same state. Check both range thumbs at their closest allowed positions. |
-| **7. Floating menus and feedback** | Popover → DropdownMenu → ContextMenu → Menubar. Follow with SplitButton, Tooltip, HoverCard and Toast. Prove one anchored panel before introducing nested panels. | Open a submenu over a scrolling card, flip it at a viewport edge and dismiss it. The glass follows its positioned panel, focus returns correctly, and dismissing a child leaves the parent lens intact. |
-| **8. Forms and pickers** | Input and InputGroup → Select → Combobox → MultiSelect and TagInput → date, time and color pickers. Carry the field treatment into numeric, currency, masked and multiline inputs. | The field and popup reuse the earlier button and panel treatments. The caret, selection, placeholder, validation and option highlight remain readable. Test typing with an IME and opening the mobile keyboard. |
-| **9. App chrome and larger surfaces** | AppBar → NavigationMenu and ResponsiveNav → Sidebar → Dialog and AlertDialog → Sheet and Drawer. Start with a measured header or action strip, then evaluate increasing the glass area. | Record frame pacing at the largest intended size with content scrolling underneath. Verify text contrast, modal focus, dismissal and reduced transparency. Choose the measured glass area or CSS frost for each surface. |
-| **10. Composites and the rest of the catalog** | Apply the proven treatments to Card actions, Pagination, Carousel controls and Calendar navigation. Then integrate them into DataTable, Grid, TreeView, Chart, editors and DynamicForm through their toolbars, filters, navigation and overlays. | A dense page remains readable and its renderer count tracks visible controls and overlays. Adding rows, paragraphs or chart points should add zero glass instances. |
-
-**First delivery after approval.** Put a glass Button, a Toggle and the real BottomNav on one scrolling demo page. This tests the common case of several controls sharing a backdrop and gives adopters a concrete example to copy. Use the milestone 1 device checks on that page before expanding the catalog.
-
-**Catalog coverage.** Components such as Label, Typography, Separator and layout helpers can inherit the enclosing material’s foreground, contrast and spacing. They need no independent renderer. At the end of each wave, record which components expose a glass surface, which inherit one, and which use frost on the tested devices.
+Follow the [Component Lab waves](#component-lab-rollout) above. Follow-on candidates include QuantityStepper and Rating for small controls, Menubar, SplitButton, Tooltip, HoverCard and Toast for overlays, InputGroup, MultiSelect and TagInput for fields and NavigationMenu, ResponsiveNav and AlertDialog for app surfaces. Let labels, separators and layout helpers inherit foreground and spacing without creating more renderers. Release decisions remain separate from opt-in feature-branch integration. Record whether each family owns a surface, shares a parent or uses CSS. Label, Typography, Separator and layout helpers inherit the surrounding material. Evaluate a scrolling application with a header, actions and bottom bar together before broad release.
 
 ## Accepted experiment — directional lighting on larger surfaces
 

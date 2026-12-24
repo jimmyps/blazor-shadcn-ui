@@ -6,13 +6,22 @@
                  aria-label="@AriaLabel"
                  aria-required="@(Required || CheckedExpression != null ? "true" : null)"
                  aria-invalid="@(IsInvalid ? "true" : null)"
-                 class="@CssClass">
+                 data-neo-switch="@Surface" data-neo-size="@(Surface is null ? null : Size.ToString())" class="@CssClass">
     <span data-neo-field-state data-state="@(BrowserInteraction ? null : Checked ? "checked" : "unchecked")" class="@ThumbCssClass">
     </span>
+    @if (Material == MaterialPreset.Liquid)
+    {
+        <neo-field-face data-kind="switch" aria-hidden="true" inert></neo-field-face>
+    }
 </SwitchPrimitive>
 
 @* Hidden input for form submission *@
 @if (!BrowserInteraction && !string.IsNullOrEmpty(EffectiveName))
 {
     <input type="hidden" name="@EffectiveName" value="@(Checked ? "true" : "false")" />
+}
+
+@code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? Surface => Material == MaterialPreset.Classic ? null : Material.ToString();
 }

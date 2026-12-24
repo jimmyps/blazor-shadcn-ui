@@ -1,14 +1,24 @@
 # Live material switching
 
-The feature branch integrates the material provider into **Button, Toggle, BottomNav and non-scrollable single-select ToggleGroup**. Try the unmodified examples at `/components/button`, `/components/toggle`, `/components/bottom-nav` and `/components/toggle-group`. Open **Change theme → Styles & Layout → Material**. The remaining controls still use lab adapters.
+The feature branch integrates the material provider into **Button, Toggle, BottomNav, non-scrollable single-select ToggleGroup** and the [next three component families](#component-lab-families). Try the unmodified examples at `/components/button`, `/components/toggle`, `/components/bottom-nav` and `/components/toggle-group`. Open **Change theme → Styles & Layout → Material**.
 
 ## Consumer contract
 
 Keep existing Razor, bindings and events. Apps using `AppProvider` can select a material through `ThemeSwitcher ShowStyles`, call `await ThemeService.SetMaterialAsync(MaterialPreset.Liquid)`, or use `ThemePreset.Default with { Material = MaterialPreset.Liquid }` as their startup theme. The existing constructor and deconstruction still work. The service restores a valid `neoMaterial` preference from local storage. Style, radius and palette remain independent. Without a provider the controls retain Classic behavior.
 
-`AppProvider` cascades the resolved `MaterialPreset`. An optional `Material` parameter pins a subtree, as in the lab. Place portal hosts inside the intended provider. Detached portals inherit CSS from their physical ancestors. A local CSS scope around a trigger cannot automatically reach a panel elsewhere in the DOM.
+`AppProvider` cascades the resolved `MaterialPreset`. An optional `Material` parameter pins a subtree, as in the lab. Place portal hosts inside the intended provider. Detached portals inherit CSS from their physical ancestors. Liquid panels also copy the trigger’s scoped material variables when a trigger can be resolved by ID. Keep overlay hosts outside sticky or transformed containers so a body-level dismissal layer cannot cover the panel.
 
 Classic renders the original native elements and requests no material assets. The other three treatments share a stylesheet. Liquid imports the browser adapter on first use. A selection bar loads its motion and label overlay on demand. The browser registers the decorative face once and upgrades instances as they approach the viewport. Disconnecting cancels work, destroys the binding and drops observers. No script tag, consumer npm install, React runtime or per-frame Blazor call is required. Arbitrary HTML can refract on the native SVG path. WebGL needs a sampleable source such as a local `img[data-glass-backdrop="local"]` in the same scene. CSS supplies the fallback.
+
+## Component Lab families
+
+The [three lab views](glass.md#component-lab) exercise the normal controls under the same provider. The raw camera, trip and Notes studies explicitly request Classic for the parts they paint themselves. This keeps each control on one rendering path.
+
+- **Switch, Slider and RangeSlider.** The internal `neo-field-face` upgrades on demand. The switch, native range input and both range handles retain their original bindings, steps and accessibility. The moving lens filters the local track using the same packed displacement map and motion code as the camera study. It needs no WebGL context. Only the active horizontal range handle uses the filter. A vertical pair uses lift without refraction. Reduced motion and reduced transparency suppress the dynamic lens.
+- **Tabs and choices.** Horizontal Tabs use the existing selection overlay, tracking `aria-selected`. Vertical tabs retain the standard presentation. ButtonGroup uses one surface, with independent button press feedback. RadioGroupItem and Checkbox keep their checked, mixed and disabled semantics. The extra decoration is inert.
+- **Floating panels.** Select, Popover, DropdownMenu, ContextMenu and their menu branches retain the existing portal controllers. A force-mounted Liquid panel observes its open state, binds a surface only while open and releases it on dismissal. The trigger's scope supplies palette and material tokens where its ID is available. Opening animates the face and fades content on one timeline. The return uses a temporary inert sheet with no menu IDs or live controls. The mobile Select drawer continues to use Drawer. Custom AsChild triggers keep their own presentation.
+
+Set `--neo-liquid-switch-on`, `--neo-liquid-switch-off` and `--neo-liquid-slider-fill` for track colors. The lab exports the other field, choice and panel tokens under **Theme CSS**. In particular, `--neo-liquid-panel-open` and `--neo-liquid-panel-close` are independent durations. Use `0ms` to disable either animation. New settings can inherit the base light values or override them locally in dark mode.
 
 ## Theme definitions and scoped defaults
 
@@ -66,7 +76,7 @@ Both controls in the toolbar use the same quieter motion and 6 px rim in either 
 
 Pointer gestures suppress selection while a contact is active, including when it moves over nearby text. Releasing or cancelling the contact restores normal selection immediately, even while the highlight fades.
 
-Primary buttons and pressed toggles use the accent fill. Destructive actions retain their own palette and `--neo-destructive-tint`. Slider value zoom remains in the raw playground.
+Primary buttons and pressed toggles use the accent fill. Destructive actions retain their own palette and `--neo-destructive-tint`. Slider value zoom is available in Track & thumb.
 
 ### Adaptive contrast for compact Liquid controls
 
@@ -140,7 +150,7 @@ The names below describe responsibilities inside NeoUI. They introduce no public
 | GlassSurface | `surface.js` and the renderer in `renderer.js` | Bind one host to one renderer handle. Reuse an existing face or create an inert decorative layer. Only its owner removes it. |
 | GlassLens | `glass-lens.js`, `packed.js` and the selection overlay in `selection-overlay.js` | Fit a map to the painted source. Move it with measured geometry. Magnify clipped icons and text independently of surface scale. |
 | GlassMotion | `thumb-motion.js`, `spring.js` and `frames.js` | Normalize response settings, share the spring clock, and batch invalidated surfaces. Sleep at rest. |
-| GlassInteraction | `interaction.js` and the control handlers in `selection.js`, `controls.js` and `press.js` | Track a primary contact, arbitrate horizontal drags, and release capture. Control handlers choose the preview and commit behavior. |
+| GlassInteraction | `interaction.js` and the control handlers in `selection.js`, `field.js` and `press.js` | Track a primary contact, arbitrate horizontal drags, and release capture. Control handlers choose the preview and commit behavior. |
 
 A navigation pill and segmented control share one selection implementation. Native SVG backdrop support lets the raised surface sample the bar directly. Otherwise the moving lens filters the bar already painted by the renderer. The switch and slider use that same filter path over their tracks. The switch supplies its own curved-end map. Dragging changes placement and optical strength without refitting the map or reading geometry back from the transformed face. Each mounted lens owns its SVG nodes. Identical shapes may share immutable packed maps within the bounded cache.
 
@@ -148,7 +158,7 @@ A navigation pill and segmented control share one selection implementation. Nati
 
 [`bindInteraction`](../../src/NeoUI.Blazor/wwwroot/glass/interaction.js) installs global pointer listeners only during an accepted contact. A button or popup trigger keeps its native click target. The slider uses the browser's range input. The switch and selection bars wait for horizontal intent before capture, leaving vertical scrolling available. After a captured drag, the handler consumes the browser's follow-up click even if a preset change cancelled the preview. Keyboard activation and the next pointer gesture remain available.
 
-The switch decides which state to preview. The selection bar resolves its destination. NeoUI commits values, routes and keyboard actions. The popup controller in `popups.js` reads the trigger's pose once when the portal is positioned. It keeps the portal's focus and hit targets stationary while animating the decorative sheet. The free-moving inspection lens retains its own two-axis controls.
+The switch decides which state to preview. The selection bar resolves its destination. NeoUI commits values, routes and keyboard actions. The provider's `panel.js` and the raw study's `popups.js` read the trigger's pose once when the portal is positioned. Both use `popup-motion.js` to keep the portal's focus and hit targets stationary while animating the decorative sheet. The free-moving inspection lens retains its own two-axis controls.
 
 ### Internal Blazor adapter
 

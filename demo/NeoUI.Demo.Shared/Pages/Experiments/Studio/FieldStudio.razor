@@ -1,0 +1,23 @@
+<div class="studio-desk studio-fields">
+    <div class="studio-row">
+        <label for="studio-grid"><LucideIcon Name="grid-3x3" Size="18" /> Grid</label>
+        <Switch Size="SwitchSize.Large" InteractionMode="InteractionMode.Browser" Id="studio-grid" AriaLabel="Grid" @bind-Checked="Grid" />
+    </div>
+    <div>
+        <div class="studio-row"><span>Exposure</span><output>@Exposure%</output></div>
+        <Slider InteractionMode="InteractionMode.Browser" AriaLabel="Exposure" @bind-Value="Exposure" />
+    </div>
+    <div>
+        <div class="studio-row"><span>Focus range</span><output>@Near – @Far</output></div>
+        <RangeSlider InteractionMode="InteractionMode.Browser" ShowTooltips="false" ShowLabels="false" AriaLabel="Focus range"
+                     @bind-MinValue="Near" @bind-MaxValue="Far" />
+    </div>
+</div>
+@if (Grid)
+{
+    <div class="studio-grid" aria-hidden="true"></div>
+}
+@code {
+    private bool Grid = true;
+    private double Exposure = 60, Near = 22, Far = 78;
+}

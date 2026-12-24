@@ -62,6 +62,8 @@
                 <button aria-label="New note" title="New note" @onclick="NewNote"><LucideIcon Name="square-pen" Size="21" /></button>
                 <button aria-label="Pin note" title="Pin note" aria-pressed="@(Current.Pinned ? "true" : "false")" @onclick="Pin"><LucideIcon Name="pin" Size="21" /></button>
                 <button aria-label="Add checklist" title="Add checklist" @onclick="Checklist"><LucideIcon Name="list-checks" Size="23" /></button>
+                @* This study paints its own glass on the underlying NeoUI controls. *@
+                <CascadingValue Value="MaterialPreset.Classic" IsFixed="true">
                 <DropdownMenu InteractionMode="InteractionMode.Browser">
                     <DropdownMenuTrigger Class="note-more" aria-label="Note actions"><LucideIcon Name="ellipsis" Size="24" /></DropdownMenuTrigger>
                     <DropdownMenuContent Class="note-popup" Align="PopoverAlign.End" Offset="6">
@@ -117,6 +119,7 @@
                         </div>
                     </DropdownMenuContent>
                 </DropdownMenu>
+                </CascadingValue>
             </div>
             <button class="app-glass note-search" aria-label="Search notes" title="Search notes" @onclick="Search">@Edge<LucideIcon Name="search" Size="23" /></button>
         </div>

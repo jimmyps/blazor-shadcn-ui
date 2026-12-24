@@ -111,6 +111,7 @@ export function bindInteraction(host, signal, {
     if (horizontal) {
         clickHost.addEventListener('click', event => {
             if (!suppressClick || !event.isTrusted || !event.detail) return;
+            if (clickHost === window && !host.contains(event.target)) return;
             suppressClick = false;
             event.preventDefault();
             event.stopImmediatePropagation();

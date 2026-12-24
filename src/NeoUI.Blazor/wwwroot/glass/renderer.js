@@ -145,7 +145,7 @@ function backdropFor(element, overlap=false, box=element.getBoundingClientRect()
         // need the live page (including text) behind them.
         const local=image.dataset.glassBackdrop==='local';
         if (localOnly && !local) continue;
-        if (local && !image.parentElement.contains(element)) continue;
+        if (local && !image.parentElement.contains(element.neoAnchor ?? element)) continue;
         if (!image.complete || !image.naturalWidth) continue;
         const at=image.getBoundingClientRect();
         const contained=box.left>=at.left && box.right<=at.right && box.top>=at.top && box.bottom<=at.bottom;
@@ -288,7 +288,7 @@ function render(state, geometry) {
         const source=element.parentElement.querySelector(':scope > [data-glass-content]');
         renderCompound(state,solid,source);return;
     }
-    const box=geometry?.box ?? element.getBoundingClientRect();
+    const box=geometry?.box ?? (element.hasAttribute("data-panel") ? element.parentElement : element).getBoundingClientRect();
     const artwork=geometry ? geometry.source : sourceFor(state,box);
     if (state.adaptivePalette && !solid) {
         // Native SVG and CSS skip the picture renderer, but use the same local
@@ -317,7 +317,7 @@ function render(state, geometry) {
         state.radius=state.panel ? Math.min(19,w/2,h/2) : h/2;
         if (state.control) {
             // Respect the actual theme radius, including icon-only and square controls.
-            const corner=getComputedStyle(element).borderTopLeftRadius;
+            const corner=getComputedStyle(element.hasAttribute("data-panel") ? element.parentElement : element).borderTopLeftRadius;
             const px=parseFloat(corner)*(corner.endsWith('%') ? Math.min(w,h)/100 : 1);
             state.radius=Math.min(px || 0,w/2,h/2);
             state.rounding=state.radius+'px';
@@ -466,7 +466,7 @@ export function mount(element, options={}, features) {
             state.layoutDirty=false;
             return () => paint(state);
         }
-        const box=element.getBoundingClientRect();
+        const box=(element.hasAttribute("data-panel") ? element.parentElement : element).getBoundingClientRect();
         const source=sourceFor(state,box);
         return () => render(state,{box,source});
     });

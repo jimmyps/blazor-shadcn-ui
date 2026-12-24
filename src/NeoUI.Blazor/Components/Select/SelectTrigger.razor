@@ -4,9 +4,14 @@
 @using NeoUI.Blazor.Services
 
 @* Styled SelectTrigger wrapper around SelectTrigger primitive *@
-<SelectTriggerPrimitive TValue="TValue"
-                                               class="@CssClass"
-                                               @attributes="AdditionalAttributes">
+<SelectTriggerPrimitive data-neo-popup="@Surface" data-neo-material="@Surface"
+    TValue="TValue"
+    class="@CssClass"
+    @attributes="AdditionalAttributes">
+    @if (Material == MaterialPreset.Liquid)
+    {
+        <neo-material-face aria-hidden="true" inert></neo-material-face>
+    }
     @ChildContent
     <svg class="ms-2 h-4 w-4 opacity-50" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="6 9 12 15 18 9"></polyline>
@@ -14,6 +19,9 @@
 </SelectTriggerPrimitive>
 
 @code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? Surface => Material == MaterialPreset.Classic ? null : Material.ToString();
+
     /// <summary>
     /// Cascading parameter to infer TValue from parent Select context.
     /// </summary>

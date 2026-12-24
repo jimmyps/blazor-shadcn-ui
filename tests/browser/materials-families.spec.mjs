@@ -1,0 +1,120 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium, webkit} from 'playwright';
+
+const host = process.env.NEOUI_DEMO_URL || 'http://127.0.0.1:5179';
+const wk = process.env.NEOUI_WEBKIT === '1';
+
+async function lab(demo, run) {
+    const browser = wk ? await webkit.launch({executablePath:webkit.executablePath()}) :
+        await chromium.launch({executablePath:process.env.CHROMIUM || undefined, args:['--enable-unsafe-swiftshader']});
+    try {
+        const page = await browser.newPage({viewport:{width:1280,height:900}});
+        const errors = [];
+        page.on('pageerror',e=>errors.push(e.message));
+        page.on('console',m=>{if (/Unhandled exception|Failed to compute position/i.test(m.text())) errors.push(m.text());});
+        await page.route('https://**/*', r=>r.abort());
+        await page.goto(host+'/experiments/neoui?demo='+demo);
+        page.setDefaultTimeout(wk ? 30000 : 15000);
+        const scene = page.locator('.studio-scene');
+        const preset = async name=>{
+            await page.getByRole('button',{name,exact:true}).click();
+            await page.locator('.studio-scene[data-material='+name+']').waitFor();
+        };
+        await scene.locator('.studio-desk').waitFor();
+        await run(page,scene,preset);
+        await preset('Classic');
+        await page.waitForFunction(()=>!document.querySelector('neo-field-face,neo-material-face,[data-neo-moving]'));
+        await preset('Liquid');
+        await scene.locator('neo-field-face[data-ready],neo-material-face[data-glass-ready]').first().waitFor();
+        assert.deepEqual(errors,[]);
+    } finally { await browser.close(); }
+}
+
+async function drag(page,control,start,end,check) {
+    const {x,y,width,height} = await control.boundingBox();
+    await page.mouse.move(x+start*width,y+height/2);
+    await page.mouse.down();
+    await page.mouse.move(x+end*width,y+height/2,{steps:6});
+    await check?.();
+    await page.mouse.up();
+}
+
+test('Switch previews before commit, Slider and RangeSlider retain native values and stop painting',()=>
+    lab('fields',async (page,scene)=>{
+        await page.waitForFunction(()=>document.querySelectorAll('neo-field-face[data-ready]').length===3);
+        const toggle = scene.getByRole('switch');
+        await drag(page,toggle,.7,.08,async()=>{
+            await scene.locator('neo-field-face[data-preview=false] .neo-field-track[style*="neo-selection-"]').waitFor();
+            assert.equal(await toggle.getAttribute('aria-checked'),'true');
+        });
+        await scene.locator('[role=switch][aria-checked=false]').waitFor();
+        await toggle.press('Space');
+        await scene.locator('[role=switch][aria-checked=true]').waitFor();
+        const slider = scene.locator('input[type=range]');
+        await page.locator('#studio-show-value').check();
+        await drag(page,slider,.6,.85,()=>scene.locator('[data-kind=slider] .neo-field-track[style*="neo-selection-"]').waitFor());
+        const value = Number(await slider.inputValue());
+        assert.ok(value>80 && value<100);
+        await slider.press('ArrowLeft');
+        await scene.getByText((value-1)+'%',{exact:true}).waitFor();
+        const pair = scene.locator('[data-neo-range]');
+        await drag(page,pair,.22,.39,()=>pair.locator('[data-handle=min][data-neo-moving]').waitFor());
+        assert.ok(Number(await pair.locator('[data-handle=min]').getAttribute('aria-valuenow'))>30);
+        await pair.locator('[data-handle=max]').press('ArrowRight');
+        await pair.locator('[data-handle=max][aria-valuenow="79"]').waitFor();
+        await page.waitForFunction(()=>!document.querySelector('[data-neo-moving],.neo-field-track[style*="neo-selection-"]'));
+        await page.emulateMedia({reducedMotion:'reduce'});
+        await toggle.click();
+        await scene.locator('[role=switch][aria-checked=false]').waitFor();
+        assert.equal(await scene.locator('.neo-field-track[style*="neo-selection-"]').count(),0);
+    }));
+
+test('Tabs share the selection overlay, ButtonGroup shares a single renderer, fields retain their semantics',()=>
+    lab('choices',async (page,scene)=>{
+        const tabs = scene.locator('[role=tablist][data-selection-ready]');
+        await tabs.waitFor();
+        await drag(page,tabs,.15,.85);
+        await scene.getByText('10 frames per second').waitFor();
+        await tabs.getByRole('tab',{name:'Burst'}).press('ArrowLeft');
+        await scene.getByText('4K · 30 fps').waitFor();
+        const group = scene.locator('[data-slot=button-group]');
+        assert.equal(await group.locator('neo-material-face[data-glass-ready]').count(),1);
+        await group.getByText('10s').click();
+        await scene.getByText('Timer · 10s').waitFor();
+        await scene.getByRole('radio',{name:'JPEG'}).click();
+        await scene.locator('[role=radio][aria-label=JPEG][aria-checked=true]').waitFor();
+        await scene.getByRole('checkbox').press('Space');
+        await scene.locator('[role=checkbox][aria-checked=false]').waitFor();
+    }));
+
+test('Portals inherit the trigger theme, support submenus, and release closed surfaces',()=>
+    lab('overlays',async (page,scene)=>{
+        const panel = page.locator('[data-neo-chrome=panel][data-state=open]');
+        const face = panel.locator(':scope > neo-material-face[data-glass-ready]');
+        const closed = ()=>page.waitForFunction(()=>!document.querySelector('[data-panel][data-glass-ready],[data-neo-chrome=panel][data-state=open]'));
+        await page.getByRole('button',{name:'Dark',exact:true}).click();
+        await page.locator('.neo-studio.dark').waitFor();
+        await scene.getByText('Actions').click();
+        await face.waitFor();
+        assert.equal(await face.getAttribute('data-palette'),'dark');
+        assert.equal(await face.evaluate(el=>getComputedStyle(el).getPropertyValue('--glass-tint').trim()),'80%');
+        await panel.getByText('Jump to').hover();
+        await face.nth(1).waitFor();
+        await panel.getByText('Pine Lake').click();
+        await closed();
+        await scene.locator('.studio-context').getByText('Pine Lake').waitFor();
+        await scene.getByText('Info').click();
+        await face.waitFor();
+        await page.keyboard.press('Escape');
+        await closed();
+        await scene.locator('.studio-context').click({button:'right'});
+        await panel.getByText('Bookmark',{exact:true}).click();
+        await closed();
+        await scene.getByText(/Saved ·/).waitFor();
+        await scene.locator('[aria-label=Location]').click();
+        await face.waitFor();
+        await panel.getByText('High Point').click();
+        await closed();
+        await scene.locator('.studio-context').getByText('High Point').waitFor();
+    }));

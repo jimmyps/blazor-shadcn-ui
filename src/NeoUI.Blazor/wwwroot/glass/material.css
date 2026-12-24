@@ -46,6 +46,24 @@
         --neo-shadow-intensity:1;
 
         /* Button and Toggle share a gesture profile. Read at contact time. */
+        --neo-liquid-drag-tint:2%;
+        --neo-liquid-switch-on:#1ec76a;
+        --neo-liquid-switch-off:color-mix(in srgb,currentColor 32%,transparent);
+        --neo-liquid-switch-stretch:21px;
+        --neo-liquid-switch-snap:100%;
+        --neo-liquid-switch-damping:85%;
+        --neo-liquid-color-on:380ms;
+        --neo-liquid-color-off:250ms;
+        --neo-liquid-slider-lift:14px;
+        --neo-liquid-slider-stretch:12px;
+        --neo-liquid-slider-fill:var(--primary);
+        --neo-liquid-slider-ticks:46%;
+        --neo-liquid-show-value:0;
+        --neo-liquid-value-zoom:120%;
+        --neo-liquid-thumb-flex:100%;
+        --neo-liquid-thumb-bounce:38%;
+        --neo-liquid-thumb-hold:220ms;
+        --neo-liquid-thumb-optics:100%;
         --neo-liquid-press-profile:auto;
         --neo-liquid-press-track:1;
         --neo-liquid-press-stretch:1;
@@ -73,6 +91,7 @@
         --neo-liquid-pressed:1;
     }
     :where(:root.dark) {
+        --neo-liquid-switch-on:#31d66d;
         --neo-liquid-lighting:0;
         --neo-liquid-edge-contrast:1;
         --neo-liquid-tint:58%;
@@ -85,7 +104,7 @@
 }
 
 /* Resolve aliases on the actual control so scoped tokens win. */
-:where(button[data-neo-material],[data-neo-selection][data-neo-material]) {
+:where(button[data-neo-material],:is([data-neo-selection],[data-neo-chrome])[data-neo-material]) {
     position:relative;
     isolation:isolate;
     --dx:calc(-1 * sin(var(--lamp-angle)));
@@ -94,7 +113,7 @@
     --by:calc(var(--dy) * var(--lamp-bevel));
     --material-shadow:calc(var(--dx) * var(--cast-offset)) calc(var(--dy) * var(--cast-offset)) calc(var(--cast-depth) * 2.8) rgb(39 46 34 / calc(.16 * var(--cast-intensity) * var(--lamp-on)));
 }
-:where(button[data-neo-material=Sculpted],[data-neo-selection][data-neo-material=Sculpted]) {
+:where(button[data-neo-material=Sculpted],:is([data-neo-selection],[data-neo-chrome])[data-neo-material=Sculpted]) {
     --lamp-on:var(--neo-sculpted-lighting);
     --lamp-angle:var(--neo-sculpted-light-direction,var(--neo-light-direction));
     --lamp-power:var(--neo-sculpted-light-intensity,var(--neo-light-intensity));
@@ -104,7 +123,7 @@
     --cast-intensity:var(--neo-sculpted-shadow-intensity,var(--neo-shadow-intensity));
     --neo-fill:var(--neo-sculpted-color,var(--background,#fff));
 }
-:where(button[data-neo-material=Frosted],[data-neo-selection][data-neo-material=Frosted]) {
+:where(button[data-neo-material=Frosted],:is([data-neo-selection],[data-neo-chrome])[data-neo-material=Frosted]) {
     --lamp-on:var(--neo-frosted-lighting);
     --lamp-angle:var(--neo-frosted-light-direction,var(--neo-light-direction));
     --lamp-power:var(--neo-frosted-light-intensity,var(--neo-light-intensity));
@@ -117,7 +136,7 @@
     --accent-tint:var(--neo-frosted-accent-tint,var(--neo-accent-tint,88%));
     --glass-tint:var(--base-tint);
 }
-:where(button[data-neo-material=Liquid],[data-neo-selection][data-neo-material=Liquid]) {
+:where(button[data-neo-material=Liquid],:is([data-neo-selection],[data-neo-chrome])[data-neo-material=Liquid]) {
     --lamp-on:var(--neo-liquid-lighting);
     --lamp-angle:var(--neo-liquid-light-direction,var(--neo-light-direction));
     --lamp-power:var(--neo-liquid-light-intensity,var(--neo-light-intensity));
@@ -141,12 +160,12 @@
     --neo-fill:var(--destructive);
     --glass-tint:var(--neo-destructive-tint,94%);
 }
-:where(button[data-neo-material=Sculpted],[data-neo-selection][data-neo-material=Sculpted]) {
+:where(button[data-neo-material=Sculpted],:is([data-neo-selection],[data-neo-chrome])[data-neo-material=Sculpted]) {
     background-color:var(--neo-fill);
     box-shadow:var(--material-shadow);
 }
 :where(button[data-neo-material=Sculpted]:enabled:active) { filter:brightness(var(--neo-sculpted-pressed)); }
-:where(button[data-neo-material=Frosted],[data-neo-selection][data-neo-material=Frosted]) {
+:where(button[data-neo-material=Frosted],:is([data-neo-selection],[data-neo-chrome])[data-neo-material=Frosted]) {
     background-color:color-mix(in srgb,var(--neo-fill) var(--glass-tint),transparent);
     backdrop-filter:blur(var(--neo-frosted-frost)) saturate(var(--neo-frosted-saturation));
     -webkit-backdrop-filter:blur(var(--neo-frosted-frost)) saturate(var(--neo-frosted-saturation));
@@ -157,7 +176,7 @@
     :where(button[data-neo-material=Frosted]:enabled:hover) { --glass-tint:var(--neo-frosted-hover-tint); }
 }
 :where(button[data-neo-material=Frosted]:enabled:active) { --glass-tint:var(--neo-frosted-pressed-tint); }
-:where(button[data-neo-material=Liquid],[data-neo-selection][data-neo-material=Liquid]) {
+:where(button[data-neo-material=Liquid],:is([data-neo-selection],[data-neo-chrome])[data-neo-material=Liquid]) {
     background-color:transparent;
     touch-action:var(--neo-liquid-touch-action,manipulation);
     -webkit-user-select:none;
@@ -168,7 +187,7 @@
 }
 button[data-neo-material]:focus-visible { outline:2px solid var(--ring,currentColor);outline-offset:3px; }
 :where(button[data-neo-material=Liquid]:active) { transform:none;translate:none;scale:none; }
-:where(button[data-neo-material=Sculpted],button[data-neo-material=Frosted],[data-neo-selection][data-neo-material=Sculpted],[data-neo-selection][data-neo-material=Frosted],neo-material-face > .neo-glass-surface)::before {
+:where(button[data-neo-material=Sculpted],button[data-neo-material=Frosted],:is([data-neo-selection],[data-neo-chrome])[data-neo-material=Sculpted],:is([data-neo-selection],[data-neo-chrome])[data-neo-material=Frosted],neo-material-face > .neo-glass-surface)::before {
     content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
     opacity:var(--lamp-on);
     background-image:linear-gradient(var(--lamp-angle),rgb(61 72 56 / calc(.055 * var(--lamp-power))),transparent 45%,rgb(255 255 255 / calc(.26 * var(--lamp-power))));
@@ -274,11 +293,11 @@ neo-material-face::after {
     position:fixed; inset-inline:12px; bottom:calc(12px + env(safe-area-inset-bottom,0px));
     max-width:640px; margin-inline:auto;
 }
-[data-neo-selection][data-neo-material=Liquid] {
+:is([data-neo-selection],[data-neo-chrome])[data-neo-material=Liquid] {
     background:transparent; box-shadow:none; user-select:none; -webkit-user-select:none;
 }
-[data-neo-selection][data-neo-material=Sculpted] { background:var(--neo-fill); --selected-fill:var(--accent); }
-[data-neo-selection][data-neo-material=Frosted] {
+:is([data-neo-selection],[data-neo-chrome])[data-neo-material=Sculpted] { background:var(--neo-fill); --selected-fill:var(--accent); }
+:is([data-neo-selection],[data-neo-chrome])[data-neo-material=Frosted] {
     background:color-mix(in srgb,var(--neo-fill) var(--glass-tint),transparent);
 }
 [data-neo-selection] > button {
@@ -288,15 +307,15 @@ neo-material-face::after {
 }
 [data-neo-selection]:where(:not([data-selection-ready])) > button:enabled:hover { background:var(--selection-hover); }
 @media (hover:hover) {
-    [data-neo-selection][data-selection-ready]:not([data-label-lensing]) > button:enabled:hover:not([aria-checked=true],[aria-current=page]),
-    [data-neo-selection][data-selection-ready]:has(> button:enabled:hover:is([aria-checked=true],[aria-current=page])) .neo-glass-active::after {
+    [data-neo-selection][data-selection-ready]:not([data-label-lensing]) > button:enabled:hover:not([aria-checked=true],[aria-current=page],[aria-selected=true]),
+    [data-neo-selection][data-selection-ready]:has(> button:enabled:hover:is([aria-checked=true],[aria-current=page],[aria-selected=true])) .neo-glass-active::after {
         background:var(--selection-hover);
     }
 }
 [data-neo-selection] > button:focus-visible { outline:2px solid currentColor; outline-offset:-3px; }
 /* Liquid owns selection. In other materials an opted-in indicator owns it. */
-[data-neo-selection][data-neo-material=Liquid] > [data-selection-indicator] { display:none; }
-[data-neo-selection]:not([data-selection-ready]):is([data-neo-material=Liquid],:not(:has(> [data-selection-indicator]))) > button:is([aria-checked=true],[aria-current=page]) {
+:is([data-neo-selection],[data-neo-chrome])[data-neo-material=Liquid] > [data-selection-indicator] { display:none; }
+[data-neo-selection]:not([data-selection-ready]):is([data-neo-material=Liquid],:not(:has(> [data-selection-indicator]))) > button:is([aria-checked=true],[aria-current=page],[aria-selected=true]) {
     background:var(--selected-fill); box-shadow:0 1px 4px #061b2226;
 }
 [data-neo-selection][data-selection-ready] { touch-action:pan-y pinch-zoom; }
@@ -341,11 +360,135 @@ neo-material-face::after {
     neo-material-face::after,neo-material-face > .neo-glass-surface,.neo-material-label { transform:none;transition:none; }
 }
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
-    button[data-neo-material], [data-neo-selection][data-neo-material] {
+    button[data-neo-material], :is([data-neo-selection],[data-neo-chrome])[data-neo-material] {
         background:var(--neo-fill);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;
         border:1px solid currentColor;
     }
     neo-material-face,button[data-neo-material]::before,[data-neo-selection]::before { display:none; }
     [data-neo-selection] > button:is([aria-current=page],[aria-checked=true]),
     button[data-neo-material][aria-pressed=true] { outline:2px solid Highlight;outline-offset:-4px; }
+}
+
+/* Field controls preserve their native hit targets and form state. */
+neo-field-face {
+    display:none; pointer-events:none; position:absolute; inset:0;
+    --thumb-flex:var(--neo-liquid-thumb-flex);
+    --thumb-bounce:var(--neo-liquid-thumb-bounce);
+    --thumb-hold:var(--neo-liquid-thumb-hold);
+    --thumb-optics:var(--neo-liquid-thumb-optics);
+}
+[data-neo-switch]:focus-visible,[data-neo-slider]:has(:focus-visible),[data-neo-range] [role=slider]:focus-visible {
+    outline:2px solid var(--ring,currentColor); outline-offset:4px; border-radius:99px;
+}
+[data-neo-switch=Liquid] { position:relative; touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none; }
+[data-neo-switch=Liquid]:has(neo-field-face[data-ready]) {
+    width:60px; height:30px; --switch-scale:.833333; background:transparent; border:0; color:var(--foreground);
+}
+[data-neo-switch=Liquid][data-neo-size=Small]:has(neo-field-face[data-ready]) { width:48px;height:24px;--switch-scale:.666667; }
+[data-neo-switch=Liquid][data-neo-size=Large]:has(neo-field-face[data-ready]) { width:72px;height:34px;--switch-scale:1; }
+[data-neo-switch=Liquid]:has(neo-field-face[data-ready]) > [data-neo-field-state] { display:none; }
+neo-field-face[data-ready] { display:block; }
+neo-field-face[data-kind=switch] {
+    width:72px; height:48px; left:50%; top:50%; transform:translate(-50%,-50%) scale(var(--switch-scale));
+}
+.neo-field-track { position:absolute;inset:0; }
+.neo-field-track::before,.neo-field-track::after,.neo-field-track > span { content:"";position:absolute; border-radius:99px; }
+[data-kind=switch] .neo-field-track::before {
+    inset:7px 0; background:var(--neo-liquid-switch-off); box-shadow:inset 0 1px 3px #0923312b;
+    transition:background-color var(--neo-liquid-color-off) cubic-bezier(.25,.04,.24,1);
+}
+[aria-checked=true] > [data-kind=switch]:not([data-preview]) .neo-field-track::before,
+[data-kind=switch][data-preview=true] .neo-field-track::before {
+    background:var(--neo-liquid-switch-on); transition-duration:var(--neo-liquid-color-on);
+}
+.neo-field-thumb {
+    position:absolute; display:grid; place-items:center; top:10px; left:4px; width:34px;height:28px;
+    border-radius:99px; background:rgb(255 255 255 / var(--knob-tint,.92));
+    box-shadow:inset 0 1px 1px #fffffff0,inset 1px 0 1px #ffffff80,inset 0 -1px 1px #ffffff91,
+        inset -1px -1px 3px #05202933,0 0 0 .5px #102b3542,0 2px 4px #06262924,0 6px 12px #09233123;
+}
+[data-neo-slider=Liquid]:has(neo-field-face[data-ready]) input[type=range] { height:48px; opacity:0; cursor:ew-resize; margin:0; }
+[data-neo-slider=Liquid]:has(neo-field-face[data-ready]) input[type=range]::-webkit-slider-thumb { width:36px; height:44px; }
+[data-neo-slider=Liquid]:has(neo-field-face[data-ready]) input[type=range]::-moz-range-thumb { width:36px; height:44px; border:0; }
+[data-neo-slider] input:disabled + neo-field-face,[data-neo-range]:has([aria-disabled=true]) neo-field-face {opacity:.5}
+[data-kind=slider] .neo-field-thumb {
+    left:calc((100% - 36px) * var(--exposure)); width:36px; color:#102e32;
+    font:700 11px/1 system-ui; font-variant-numeric:tabular-nums; text-shadow:0 0 3px white,0 0 5px white;
+}
+[data-kind=slider]:dir(rtl) .neo-field-thumb { left:auto;right:calc((100% - 36px) * var(--exposure)); }
+[data-kind=slider] .neo-field-track::before,[data-kind=range] .neo-field-track::before {
+    inset:21px 18px; background:color-mix(in srgb,currentColor 18%,transparent);
+}
+[data-kind=slider] .neo-field-track > span {
+    inset-inline-start:18px; top:21px;height:6px;width:calc((100% - 36px) * var(--exposure)); background:var(--neo-liquid-slider-fill);
+}
+[data-kind=slider] .neo-field-track::after {
+    inset:11px 18px; border-radius:0;
+    background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 5%) 0 0/100% 6px no-repeat,
+        repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 5%) 0 100%/100% 6px no-repeat;
+    opacity:var(--neo-liquid-slider-ticks);
+}
+[data-kind=range] .neo-field-track::before { inset:calc(50% - 3px) 0; }
+[data-kind=range] .neo-field-track > span {
+    inset-block:calc(50% - 3px); left:var(--low); right:calc(100% - var(--high)); background:var(--neo-liquid-slider-fill);
+}
+[data-neo-range]:has([aria-orientation=vertical]) .neo-field-track::before { inset:0 calc(50% - 3px); }
+[data-neo-range]:has([aria-orientation=vertical]) .neo-field-track > span { inset:calc(100% - var(--high)) calc(50% - 3px) var(--low); }
+[data-kind=range] .neo-field-thumb { width:20px;height:20px;translate:-50% -50%;display:none; }
+[data-neo-range]:has([data-neo-moving]) .neo-field-thumb { display:block; }
+[data-neo-range]:has(neo-field-face[data-ready]) > div:nth-child(-n+2) { visibility:hidden; }
+[data-neo-range] [data-neo-moving] { background:transparent; border-color:transparent; box-shadow:none; transition:none; }
+[data-neo-switch=Frosted],[data-neo-slider=Frosted] input,[data-neo-range=Frosted] [role=slider] {
+    backdrop-filter:blur(var(--neo-frosted-frost)); box-shadow:inset 0 1px 2px rgb(255 255 255 / var(--neo-frosted-rim)),0 2px 6px #102b3526;
+}
+[data-neo-switch=Sculpted],[data-neo-slider=Sculpted] input,[data-neo-range=Sculpted] [role=slider] {
+    box-shadow:inset 0 2px 3px #102b3540,0 1px 1px #fff9;
+}
+@media (prefers-reduced-motion:reduce) {
+    [data-kind=switch] .neo-field-track::before { transition:none; }
+}
+@media (forced-colors:active),(prefers-reduced-transparency:reduce),(prefers-contrast:more) {
+    neo-field-face .neo-field-thumb { background:Canvas; border:1px solid CanvasText; box-shadow:none; }
+    .neo-field-track::before { border:1px solid currentColor; }
+    .neo-field-track > span { background:Highlight; }
+}
+
+/* Tabs keep the tablist's roving focus and activation policy. */
+[data-neo-selection=tabs] { height:auto; --selection-glass-scale:var(--neo-liquid-tab-glass-scale,120%); --selection-content-scale:var(--neo-liquid-tab-content-scale,114.5%); }
+[data-neo-selection=tabs] > button[role=tab] { height:40px; }
+[data-neo-chrome] { border-radius:var(--neo-liquid-group-radius,16px); }
+[data-slot=button-group][data-neo-chrome] > button[data-neo-material=Liquid] { box-shadow:none; border-radius:inherit; }
+[data-slot=button-group][data-neo-chrome] > button > neo-material-face { background:transparent; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
+[data-slot=button-group][data-neo-chrome] > button[data-neo-variant=Default] { color:var(--foreground); }
+[data-neo-choice] { width:var(--neo-liquid-choice-size,22px); height:var(--neo-liquid-choice-size,22px); color:var(--foreground); }
+[data-neo-choice][role=checkbox] { border-radius:var(--neo-liquid-check-radius,7px); }
+[data-neo-choice] > [data-neo-field-indicator] { position:relative; transform:var(--press-transform,none); pointer-events:none; }
+[data-neo-choice] > [data-neo-field-indicator][hidden] { display:none; }
+[data-neo-choice][aria-checked=false] > [data-neo-field-indicator] { visibility:hidden; }
+[data-neo-choice]:is([aria-checked=true],[aria-checked=mixed]) {
+    --neo-fill:var(--primary); --glass-tint:var(--accent-tint,90%); color:var(--primary-foreground);
+}
+[data-neo-choice]:not([aria-checked=false]) > neo-material-face > .neo-glass-surface::after {
+    background:color-mix(in srgb,var(--primary) var(--glass-tint),transparent);
+}
+
+/* The floating primitive owns position, focus, scroll and dismissal. */
+button[data-neo-popup] { border-radius:var(--neo-liquid-trigger-radius,999px); }
+button[data-neo-popup] > neo-material-face { z-index:-1; }
+[data-neo-chrome=panel] {
+    border-radius:var(--neo-liquid-panel-radius,19px);
+    color:var(--popover-foreground,var(--foreground));
+}
+[data-neo-chrome=panel][data-neo-material=Liquid] {
+    animation:none; transition:none;
+    --glass-tint:var(--neo-liquid-panel-tint,70%);
+    --neo-fill:var(--popover,var(--background,#fff));
+    border:0; overflow:visible; user-select:auto; -webkit-user-select:auto;
+}
+neo-material-face[data-panel] {
+    z-index:-1; transform-origin:0 0;
+    --neo-cast-shadow:var(--material-shadow),0 7px 26px rgb(15 23 42 / .14);
+}
+@media (forced-colors:active),(prefers-reduced-transparency:reduce),(prefers-contrast:more) {
+    [data-neo-chrome=panel][data-neo-material=Liquid] { background:Canvas; color:CanvasText; border:1px solid CanvasText; }
 }

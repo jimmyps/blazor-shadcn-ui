@@ -1,0 +1,33 @@
+<div class="studio-desk studio-choices">
+    <Tabs InteractionMode="InteractionMode.Browser" DefaultValue="photo">
+        <TabsList>
+            <TabsTrigger Value="photo">Photo</TabsTrigger>
+            <TabsTrigger Value="video">Video</TabsTrigger>
+            <TabsTrigger Value="burst">Burst</TabsTrigger>
+        </TabsList>
+        <TabsContent Value="photo">Single frame</TabsContent>
+        <TabsContent Value="video">4K · 30 fps</TabsContent>
+        <TabsContent Value="burst">10 frames per second</TabsContent>
+    </Tabs>
+    <div class="studio-row">
+        <span>Timer · @(Timer == 0 ? "Off" : $"{Timer}s")</span>
+        <ButtonGroup AriaLabel="Timer">
+            @foreach (var seconds in new[] { 0, 3, 10 })
+            {
+                <Button Variant="ButtonVariant.Secondary" OnClick="@(() => Timer = seconds)" aria-pressed="@(Timer == seconds ? "true" : "false")">@(seconds == 0 ? "Off" : $"{seconds}s")</Button>
+            }
+        </ButtonGroup>
+    </div>
+    <RadioGroup TValue="string" AriaLabel="File format" Class="studio-formats" InteractionMode="InteractionMode.Browser" @bind-Value="Format">
+        @foreach (var format in new[] { "HEIF", "JPEG", "RAW" })
+        {
+            <label><RadioGroupItem TValue="string" Value="@format" AriaLabel="@format" /> @format</label>
+        }
+    </RadioGroup>
+    <label><Checkbox AriaLabel="Save location" InteractionMode="InteractionMode.Browser" @bind-Checked="Location" /> Save location</label>
+</div>
+@code {
+    private string Format = "HEIF";
+    private int Timer = 3;
+    private bool Location = true;
+}

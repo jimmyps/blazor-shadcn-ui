@@ -3,7 +3,7 @@ import { createSpring } from './spring.js';
 import { thumbMotion, motionSettings, motionModeChanged } from './thumb-motion.js';
 // Plain-browser adaptation of Glisse segments.tsx's slide/lift choreography.
 // MIT, Copyright (c) 2026 Kelvin Zhang. Full notice: ./GLISSE-LICENSE.txt.
-const itemSelector = 'a[href],button[role=radio],[data-neo-selection=nav] > button';
+const itemSelector = 'a[href],button[role=radio],[data-neo-selection=tabs] > button[role=tab],[data-neo-selection=nav] > button';
 export const selectionItems = bar => [...bar.querySelectorAll(
     bar.hasAttribute('data-neo-selection') ? ':scope > button' : itemSelector
 )];
@@ -121,7 +121,7 @@ export function createSelection(bar, paintLens) {
         }).sort((a,b)=>a.center-b.center);
         slots = items.filter(s=>!s.el.matches(':disabled,[aria-disabled=true]'));
         if (gesture && !slots.length) cancel();
-        const next = items.find(s=>s.el.matches('[aria-current=location],[aria-current=page],[aria-checked=true]'));
+        const next = items.find(s=>s.el.matches('[aria-current=location],[aria-current=page],[aria-checked=true],[aria-selected=true]'));
         if (provider && face.hidden !== !next) face.hidden = !next;
         height = face.offsetHeight || 44;
         if (!next) {
@@ -242,7 +242,7 @@ export function createSelection(bar, paintLens) {
     const observer = new MutationObserver(records => {
         if (records.some(r=>r.type === 'attributes' || r.target === bar || r.target.closest?.('button'))) refresh();
     });
-    observer.observe(bar,{subtree:true,childList:provider,attributes:true,attributeFilter:['aria-checked','aria-current','disabled','aria-disabled']});
+    observer.observe(bar,{subtree:true,childList:provider,attributes:true,attributeFilter:['aria-checked','aria-current','aria-selected','disabled','aria-disabled']});
     bar.dataset.selectionReady='true';
     return {
         update(next){settings=next;refresh();},

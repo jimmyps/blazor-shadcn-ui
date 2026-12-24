@@ -1,14 +1,22 @@
 @namespace NeoUI.Blazor
 @* Styled PopoverTrigger wrapper - just passes through to primitive *@
 
-<PopoverTriggerPrimitive AsChild="@AsChild"
-                                                   OnClick="@OnClick"
-                                                   CustomClickHandling="@CustomClickHandling"
-                                                   @attributes="AdditionalAttributes">
+<PopoverTriggerPrimitive data-neo-popup="@Surface" data-neo-material="@Surface"
+    AsChild="@AsChild"
+    OnClick="@OnClick"
+    CustomClickHandling="@CustomClickHandling"
+    @attributes="AdditionalAttributes">
+    @if (Material == MaterialPreset.Liquid && !AsChild)
+    {
+        <neo-material-face aria-hidden="true" inert></neo-material-face>
+    }
     @ChildContent
 </PopoverTriggerPrimitive>
 
 @code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? Surface => AsChild || Material == MaterialPreset.Classic ? null : Material.ToString();
+
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
 

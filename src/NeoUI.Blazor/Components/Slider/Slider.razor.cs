@@ -27,6 +27,9 @@ namespace NeoUI.Blazor;
 /// </example>
 public partial class Slider : ComponentBase
 {
+    /// <summary>Accessible name for the native range input.</summary>
+    [Parameter] public string? AriaLabel { get; set; }
+
     /// <summary>
     /// Gets or sets the current value of the slider.
     /// </summary>

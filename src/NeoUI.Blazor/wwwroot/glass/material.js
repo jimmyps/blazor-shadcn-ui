@@ -2,6 +2,7 @@
 // native button, accessible content, state and all activation events.
 import { createGlassSurface } from './surface.js';
 import { mount, update, refresh, cleanup } from './renderer.js';
+import { mountButtonPress } from './press.js';
 import { createFrameTask } from './frames.js';
 
 const renderer = { mount, update, refresh, cleanup };
@@ -47,19 +48,31 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
     }, {rootMargin:'160px'});
     customElements.define('neo-material-face', class extends HTMLElement {
         connectedCallback() {
+            if (this.hasAttribute('data-panel')) {
+                const ticket = this.ticket = {};
+                import('./panel.js').then(({mountPanel}) => {
+                    if (this.isConnected && ticket === this.ticket)
+                        this.releasePanel = mountPanel(this, renderer, optics);
+                }).catch(() => { /* retain CSS frost and native floating behavior */ });
+                return;
+            }
             if (near) near.observe(this);
             else this.activate();
         }
 
         activate() {
             const owner = this.parentElement;
-            if (this.task || !owner?.matches('button,[data-neo-selection]')) return;
+            if (this.task || !owner?.matches('button,[data-neo-selection],[data-neo-chrome]')) return;
+            if (owner.matches('[data-slot=button-group] > button')) {
+                this.releasePress = mountButtonPress(owner,this);
+                return;
+            }
             const bar = owner.hasAttribute('data-neo-selection');
             let ready = !bar;
             const task = this.task = createFrameTask(() => {
                 if (!ready) return;
                 const settings = optics(this);
-                settings.interactive = !bar;
+                settings.interactive = owner.matches('button');
                 settings.surfaceOnly = !this.features;
                 return () => {
                     this.binding ??= createGlassSurface(this, this.features ? {
@@ -92,11 +105,48 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
 
         disconnectedCallback() {
             near?.unobserve(this);
+            this.ticket = null;
+            this.releasePanel?.();
+            this.releasePanel = null;
+            this.releasePress?.();
+            this.releasePress = null;
             this.theme?.disconnect();
             this.task?.destroy();
             this.binding?.destroy();
             this.features?.destroy();
             this.features = this.theme = this.task = this.binding = null;
+        }
+    });
+}
+
+// The field remains usable during loading, or when optics are unavailable.
+if (globalThis.customElements && !customElements.get('neo-field-face')) {
+    customElements.define('neo-field-face', class extends HTMLElement {
+        connectedCallback() {
+            const owner = this.parentElement;
+            const ticket = this.ticket = {};
+            import('./field.js').then(({mountField, mountRangePair}) => {
+                if (!this.isConnected || this.ticket !== ticket) return;
+                const track = document.createElement('span');
+                track.className = 'neo-field-track';
+                track.append(document.createElement('span'));
+                const thumb = document.createElement('span');
+                thumb.className = 'neo-field-thumb';
+                thumb.append(document.createElement('span'));
+                this.replaceChildren(track,thumb);
+                const kind = this.dataset.kind;
+                this.stop = kind === 'range' ? mountRangePair(this,owner,track,thumb) :
+                    mountField(this, {owner:this,track,thumb,button:kind==='switch' ? owner : null,
+                        range:owner.querySelector('input[type=range]')});
+                this.dataset.ready = '';
+            }).catch(() => { if (this.ticket === ticket) this.disconnectedCallback(); });
+        }
+        disconnectedCallback() {
+            this.ticket = null;
+            this.stop?.();
+            this.stop = null;
+            delete this.dataset.ready;
+            this.replaceChildren();
         }
     });
 }

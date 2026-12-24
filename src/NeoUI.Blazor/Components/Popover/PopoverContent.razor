@@ -1,27 +1,35 @@
 @namespace NeoUI.Blazor
 @* Styled PopoverContent with shadcn/ui classes *@
 
-<PopoverContentPrimitive CloseOnEscape="@CloseOnEscape"
-                                                   CloseOnClickOutside="@CloseOnClickOutside"
-                                                   ForceMount="@ForceMount"
-                                                   Side="@Side"
-                                                   Align="@Align"
-                                                   Offset="@Offset"
-                                                   MatchTriggerWidth="@MatchTriggerWidth"
-                                                   Strategy="@Strategy"
-                                                   ZIndex="@ZIndex"
-                                                   PortalId="@PortalId"
-                                                   OnEscapeKeyDown="@OnEscapeKeyDown"
-                                                   OnClickOutside="@OnClickOutside"
-                                                   OnContentReady="@OnContentReady"
-                                                   class="@CssClass"
-                                                   @attributes="AdditionalAttributes">
+<PopoverContentPrimitive data-neo-chrome="@(Surface is null ? null : "panel")" data-neo-material="@Surface"
+    CloseOnEscape="@CloseOnEscape"
+    CloseOnClickOutside="@CloseOnClickOutside"
+    ForceMount="@ForceMount"
+    Side="@Side"
+    Align="@Align"
+    Offset="@Offset"
+    MatchTriggerWidth="@MatchTriggerWidth"
+    Strategy="@Strategy"
+    ZIndex="@ZIndex"
+    PortalId="@PortalId"
+    OnEscapeKeyDown="@OnEscapeKeyDown"
+    OnClickOutside="@OnClickOutside"
+    OnContentReady="@OnContentReady"
+    class="@CssClass"
+    @attributes="AdditionalAttributes">
+    @if (Material == MaterialPreset.Liquid)
+    {
+        <neo-material-face data-panel aria-hidden="true" inert></neo-material-face>
+    }
     <CascadingValue Name="StyleVariant" Value="_styleVariant" IsFixed="false">
-        @ChildContent
+        <CascadingValue Value="Material">@ChildContent</CascadingValue>
     </CascadingValue>
 </PopoverContentPrimitive>
 
 @code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? Surface => Material == MaterialPreset.Classic ? null : Material.ToString();
+
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
 

@@ -1,10 +1,19 @@
 @namespace NeoUI.Blazor
 
 <div
-    data-slot="button-group"
+    data-slot="button-group" data-neo-chrome="@Surface" data-neo-material="@Surface"
     role="group"
     aria-label="@AriaLabel"
     class="@CssClass"
     @attributes="AdditionalAttributes">
+    @if (Material == MaterialPreset.Liquid)
+    {
+        <neo-material-face aria-hidden="true" inert></neo-material-face>
+    }
     @ChildContent
 </div>
+
+@code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? Surface => Material == MaterialPreset.Classic ? null : Material.ToString();
+}

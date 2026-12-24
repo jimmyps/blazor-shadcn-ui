@@ -1,28 +1,36 @@
 @namespace NeoUI.Blazor
 @* Styled DropdownMenuContent - wrapper with shadcn Tailwind classes *@
-<DropdownMenuContentPrimitive class="@CssClass"
-                                                            style="@Style"
-                                                            CloseOnEscape="@CloseOnEscape"
-                                                            CloseOnClickOutside="@CloseOnClickOutside"
-                                                            ForceMount="@ForceMount"
-                                                            Side="@Side"
-                                                            Align="@Align"
-                                                            Offset="@Offset"
-                                                            OnEscapeKeyDown="@OnEscapeKeyDown"
-                                                            OnClickOutside="@OnClickOutside"
-                                                            Loop="@Loop"
-                                                            Strategy="@Strategy"
-                                                            MatchTriggerWidth="@MatchTriggerWidth"
-                                                            ParentPortalId="@ParentPortalId"
-                                                            ZIndex="@ZIndex">
+<DropdownMenuContentPrimitive data-neo-chrome="@(Surface is null ? null : "panel")" data-neo-material="@Surface"
+    class="@CssClass"
+    style="@Style"
+    CloseOnEscape="@CloseOnEscape"
+    CloseOnClickOutside="@CloseOnClickOutside"
+    ForceMount="@ForceMount"
+    Side="@Side"
+    Align="@Align"
+    Offset="@Offset"
+    OnEscapeKeyDown="@OnEscapeKeyDown"
+    OnClickOutside="@OnClickOutside"
+    Loop="@Loop"
+    Strategy="@Strategy"
+    MatchTriggerWidth="@MatchTriggerWidth"
+    ParentPortalId="@ParentPortalId"
+    ZIndex="@ZIndex">
+    @if (Material == MaterialPreset.Liquid)
+    {
+        <neo-material-face data-panel aria-hidden="true" inert></neo-material-face>
+    }
     <div class="@InnerCssClass">
         <CascadingValue Name="StyleVariant" Value="_styleVariant" IsFixed="false">
-            @ChildContent
+            <CascadingValue Value="Material">@ChildContent</CascadingValue>
         </CascadingValue>
     </div>
 </DropdownMenuContentPrimitive>
 
 @code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? Surface => Material == MaterialPreset.Classic ? null : Material.ToString();
+
     /// <summary>
     /// The content to render inside the dropdown menu.
     /// </summary>

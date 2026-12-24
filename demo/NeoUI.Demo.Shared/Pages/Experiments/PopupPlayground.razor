@@ -1,4 +1,6 @@
 <div class="material-tools" aria-label="Trip controls" role="group">
+    @* This study paints its own glass on the underlying NeoUI controls. *@
+    <CascadingValue Value="MaterialPreset.Classic" IsFixed="true">
     <Select TValue="string" @bind-Value="Destination" InteractionMode="InteractionMode.Browser">
         <SelectTrigger Class="material-trigger" data-popup="trip-select" aria-label="Destination">
             @Face
@@ -33,6 +35,7 @@
             <label><input type="checkbox" @bind="Bookmarked" /> Bookmark this stop</label>
         </PopoverContent>
     </Popover>
+    </CascadingValue>
 </div>
 <output class="trip-output" aria-live="polite">@(Bookmarked ? "Saved · " : "")@Destination · @Guide[Destination]</output>
 

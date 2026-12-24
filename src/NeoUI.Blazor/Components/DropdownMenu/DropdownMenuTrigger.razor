@@ -1,15 +1,23 @@
 @namespace NeoUI.Blazor
 @* Styled DropdownMenuTrigger - passthrough wrapper without layout interference *@
-<DropdownMenuTriggerPrimitive class="@MergedClass"
-                                                            AsChild="@AsChild"
-                                                            Disabled="@Disabled"
-                                                            OnClick="@OnClick"
-                                                            CustomClickHandling="@CustomClickHandling"
-                                                            @attributes="AdditionalAttributes">
+<DropdownMenuTriggerPrimitive data-neo-popup="@Surface" data-neo-material="@Surface"
+    class="@MergedClass"
+    AsChild="@AsChild"
+    Disabled="@Disabled"
+    OnClick="@OnClick"
+    CustomClickHandling="@CustomClickHandling"
+    @attributes="AdditionalAttributes">
+    @if (Material == MaterialPreset.Liquid && !AsChild)
+    {
+        <neo-material-face aria-hidden="true" inert></neo-material-face>
+    }
     @ChildContent
 </DropdownMenuTriggerPrimitive>
 
 @code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? Surface => AsChild || Material == MaterialPreset.Classic ? null : Material.ToString();
+
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
 

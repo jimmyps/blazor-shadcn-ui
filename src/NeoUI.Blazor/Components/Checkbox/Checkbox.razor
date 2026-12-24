@@ -7,9 +7,13 @@
     IndeterminateChanged="HandleIndeterminateChanged"
     Disabled="@Disabled"
     AriaLabel="@AriaLabel"
-    class="@CssClass"
+    data-neo-choice="@Surface" data-neo-material="@Surface" class="@CssClass"
     aria-required="@(Required || CheckedExpression != null ? "true" : null)"
     aria-invalid="@(IsInvalid ? "true" : null)">
+    @if (Material == MaterialPreset.Liquid)
+    {
+        <neo-material-face aria-hidden="true" inert></neo-material-face>
+    }
     @if (BrowserInteraction || Checked)
     {
         <svg xmlns="http://www.w3.org/2000/svg"
@@ -46,4 +50,9 @@
 @if (!BrowserInteraction && !string.IsNullOrEmpty(EffectiveName))
 {
     <input type="hidden" name="@EffectiveName" value="@(Checked ? "true" : "false")" />
+}
+
+@code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? Surface => Material == MaterialPreset.Classic ? null : Material.ToString();
 }

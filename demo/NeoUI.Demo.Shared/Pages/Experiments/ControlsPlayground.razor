@@ -19,6 +19,8 @@
                 <h1>Cove Beach</h1>
             </div>
             <div class="camera-dock lit-surface">
+                @* This study paints its own glass on the underlying NeoUI controls. *@
+                <CascadingValue Value="MaterialPreset.Classic" IsFixed="true">
                 <div class="camera-grid-control">
                     <label for="camera-grid-switch"><LucideIcon Name="grid-3x3" Size="16" /> Grid</label>
                     <div class="grid-switch">
@@ -41,6 +43,7 @@
                         </label>
                     </div>
                 </div>
+                </CascadingValue>
             </div>
         </section>
         <div class="press-tools">
