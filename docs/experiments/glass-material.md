@@ -10,6 +10,12 @@ Keep existing Razor, bindings and events. Apps using `AppProvider` can select a 
 
 Classic renders the original native elements and requests no material assets. The other three treatments share a stylesheet. Liquid imports the browser adapter on first use. A selection bar loads its motion and label overlay on demand. The browser registers the decorative face once and upgrades instances as they approach the viewport. Disconnecting cancels work, destroys the binding and drops observers. No script tag, consumer npm install, React runtime or per-frame Blazor call is required. Arbitrary HTML can refract on the native SVG path. WebGL needs a sampleable source such as a local `img[data-glass-backdrop="local"]` in the same scene. CSS supplies the fallback.
 
+### Local pictures behind panels
+
+A local image marks the bottom of a scene. In the Choices lab the visible backdrop also includes the rounded panel between the illustration and the controls. Native SVG filters the browser backdrop directly. For WebGL, NeoUI supplies up to four intervening ancestor fills in paint order and approximates their CSS blur using the existing texture mip levels. The panel and lens have independent tints. Changes to panel paint update draw parameters without uploading another picture. A portaled menu uses the trigger’s ancestry and its own screen coordinates.
+
+This path supports solid sRGB fills with a uniform radius and optional blur. It falls back to browser frost for detected gradients, unsupported filters or excess layers. It does not capture arbitrary DOM text, overlapping siblings or every CSS stacking effect. The regression check in `materials-families.spec.mjs` samples the glass before its own tint and checks that an opaque parent hides the artwork.
+
 ## Component Lab families
 
 The [three lab views](glass.md#component-lab) exercise the normal controls under the same provider. The raw camera, trip and Notes studies explicitly request Classic for the parts they paint themselves. This keeps each control on one rendering path.

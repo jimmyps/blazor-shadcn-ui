@@ -24,7 +24,7 @@ function thumbnail(image, filter) {
     }
 }
 
-function pictureTone({image, at, box}, dark) {
+function pictureTone({image, at, box, layers}, dark) {
     const style = getComputedStyle(image);
     const pixels = thumbnail(image, style.filter);
     if (!pixels) return;
@@ -40,7 +40,15 @@ function pictureTone({image, at, box}, dark) {
         for (const v of [.4, .6]) {
             const i = 4 * (cell((x + box.width*u)/width) + side*cell((y + box.height*v)/height));
             if (pixels[i+3] !== 255) continue;
-            const t = luma(pixels[i], pixels[i+1], pixels[i+2]);
+            let t = luma(pixels[i], pixels[i+1], pixels[i+2]);
+            // Match the panel fills sampled by the lens. Keep the same nine
+            // probes and shared thumbnail, including on native SVG.
+            if (layers) for (const {bounds:[cx,cy,w,h],paint:[r,g,b,a],radius} of layers) {
+                const dx = Math.max(0, Math.abs(box.width*u-cx)-w+radius);
+                const dy = Math.max(0, Math.abs(box.height*v-cy)-h+radius);
+                if (dx*dx+dy*dy <= radius*radius)
+                    t = t*(1-a) + a*(.2126*r + .7152*g + .0722*b);
+            }
             tone = tone == null ? t : dark ? Math.max(tone,t) : Math.min(tone,t);
         }
     }

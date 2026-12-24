@@ -60,7 +60,7 @@ uniform float backed;
 uniform int count;
 uniform vec4 boxes[4];
 uniform float rounds[4];
-uniform float curves[4];
+uniform float blurs[4];
 uniform vec4 paints[4];
 in vec2 st;
 out vec4 colour;
@@ -113,15 +113,26 @@ float outside(vec2 corner, float r, float e) {
 // What's under the glass at a point: the media, if there is any, then each
 // layer over it, a rounded box of one colour, softened as far as the frost.
 vec4 seen(vec2 point, float level) {
-  vec4 shown = backed > 0.5 ? vec4(media(point, level), 1.0) : vec4(0.0);
+  if (count == 0) return backed > 0.5 ? vec4(media(point, level), 1.0) : vec4(0.0);
+  // Composite the intermediate panel fills before the lens samples them.
+  // Fold their frost into the source mip level to reuse the single texture.
+  vec4 paint = vec4(0.0);
+  float variance = 0.0;
   float feather = max(1.0, exp2(soft) * 0.5);
   for (int i = 0; i < 4; i++) {
     if (i >= count) break;
-    float away = outside(abs(point - boxes[i].xy) - boxes[i].zw + rounds[i], rounds[i], curves[i]);
-    float cover = clamp(0.5 - away / feather, 0.0, 1.0) * paints[i].a;
-    shown = shown * (1.0 - cover) + vec4(paints[i].rgb * cover, cover);
+    float away = outside(abs(point - boxes[i].xy) - boxes[i].zw + rounds[i], rounds[i], 2.0);
+    float area = clamp(0.5 - away / feather, 0.0, 1.0);
+    float cover = area * paints[i].a;
+    variance += area * blurs[i] * blurs[i];
+    paint = paint * (1.0 - cover) + vec4(paints[i].rgb * cover, cover);
   }
-  return shown;
+  if (paint.a >= 1.0) return paint;
+  if (variance > 0.0) {
+    float base = exp2(level - finest);
+    level = finest + 0.5 * log2(base * base + 6.25 * variance);
+  }
+  return paint + vec4(media(point, level), 1.0) * (1.0 - paint.a);
 }
 
 void main() {
@@ -236,7 +247,7 @@ function createStage() {
         gl.useProgram(program);gl.uniform1i(gl.getUniformLocation(program,'under'),0);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
         const uniform=name=>gl.getUniformLocation(program,name);
-        const at=Object.fromEntries(['size','radius','curve','turn','depth','bend','split','zoom','soft','finest','origin','span','saturation','gain','edgeContrast','light','tint','backed','count'].map(n=>[n,uniform(n)]));
+        const at=Object.fromEntries(['size','radius','curve','turn','depth','bend','split','zoom','soft','finest','origin','span','saturation','gain','edgeContrast','light','tint','backed','count','boxes[0]','paints[0]','rounds[0]','blurs[0]'].map(n=>[n,uniform(n)]));
 
         stage.addEventListener('webglcontextlost',lost);
         const maximum=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),8192);
@@ -321,7 +332,7 @@ export function createPictureLens(surface,image,changed) {
         },
         draw(options,source) {
             if(!clients.has(client)||gl.isContextLost())return false;
-            const {box,at:scene,rasterKey}=source;
+            const {box,at:scene,rasterKey,layers=[]}=source;
             const css=rasterKey ? null : getComputedStyle(image);
             const own=rasterKey ? [image.width,image.height] : [image.naturalWidth,image.naturalHeight];
             if ((!rasterKey && !image.complete)||!own[0]||!own[1])return false;
@@ -332,7 +343,7 @@ export function createPictureLens(surface,image,changed) {
             const position=rasterKey ? [0,0] : css.objectPosition.split(' ').map(v=>parseFloat(v)/100);
             const x=scene.left+(scene.width-iw)*(position[0]??.5),y=scene.top+(scene.height-ih)*(position[1]??.5);
             const rim=rasterKey ? 0 : rimLight(surface.parentElement);
-            const key=[textureKey,width,height,(box.left-x).toFixed(3),(box.top-y).toFixed(3),iw,ih,options.depth,options.bend,options.dispersion,options.zoom,options.lensBlur,options.squircle,options.saturation,rim,options.radius,options.edgeContrast].join('|');
+            const key=[textureKey,layers.length && JSON.stringify(layers),width,height,(box.left-x).toFixed(3),(box.top-y).toFixed(3),iw,ih,options.depth,options.bend,options.dispersion,options.zoom,options.lensBlur,options.squircle,options.saturation,rim,options.radius,options.edgeContrast].join('|');
             if(last===key)return true;
 
             try {
@@ -361,7 +372,13 @@ export function createPictureLens(surface,image,changed) {
                 gl.uniform1f(at.edgeContrast,options.edgeContrast || 0);
                 gl.uniform3f(at.light,1.5*density,rim,Math.max(1.5*density,.07*short));
                 // NeoUI's independent CSS tint plate sits above this canvas.
-                gl.uniform4f(at.tint,0,0,0,0);gl.uniform1f(at.backed,1);gl.uniform1i(at.count,0);
+                gl.uniform4f(at.tint,0,0,0,0);gl.uniform1f(at.backed,1);gl.uniform1i(at.count,layers.length);
+                if (layers.length) {
+                    gl.uniform4fv(at['boxes[0]'],layers.flatMap(l=>l.bounds.map(v=>v*density)));
+                    gl.uniform4fv(at['paints[0]'],layers.flatMap(l=>l.paint));
+                    gl.uniform1fv(at['rounds[0]'],layers.map(l=>l.radius*density));
+                    gl.uniform1fv(at['blurs[0]'],layers.map(l=>l.blur*density));
+                }
 
                 gl.drawArrays(gl.TRIANGLES,0,3);
                 output.globalCompositeOperation='copy';

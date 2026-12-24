@@ -139,6 +139,39 @@ function removeOptics(state) {
     state.surface.style.removeProperty('clip-path');
     state.surface.style.removeProperty('border-radius');
 }
+// A registered picture is the bottom of a local scene. Reconstruct the
+// rounded fills between it and the control, in paint order. The trigger is
+// the scope anchor for a portal, but the panel has its own screen coordinates.
+function panelLayers(element, scene, box) {
+    const layers=[];
+    const owner=element.neoAnchor ?? element.parentElement;
+    for (let node=owner?.parentElement; node && node!==scene; node=node.parentElement) {
+        const css=getComputedStyle(node);
+        const filter=css.backdropFilter || css.webkitBackdropFilter || 'none';
+        const color=css.backgroundColor;
+        if (css.backgroundImage==='none' && filter==='none' && color==='rgba(0, 0, 0, 0)') continue;
+        const r=node.getBoundingClientRect();
+        if (r.right<=box.left || r.bottom<=box.top || r.left>=box.right || r.top>=box.bottom) continue;
+
+        // Unknown CSS paint must use the live browser backdrop, never reveal
+        // the unfiltered scene through an opaque or unsupported intermediate.
+        const blur=filter==='none' ? 0 : Number(/^blur\(([\d.]+)px\)$/.exec(filter)?.[1]);
+        const srgb=color.startsWith('color(srgb ');
+        if (css.backgroundImage!=='none' || !Number.isFinite(blur) ||
+            (!srgb && !color.startsWith('rgb')) || layers.length===4) return null;
+        const [red,green,blue,alpha=1]=color.match(/-?[\d.]+(?:e[+-]?\d+)?/gi).map(Number);
+        const unit=srgb ? 1 : 255;
+        const corner=css.borderTopLeftRadius;
+        const half=Math.min(r.width,r.height)/2;
+        const radius=Math.min(half,parseFloat(corner)*(corner.endsWith('%') ? half/50 : 1));
+        layers.unshift({
+            bounds:[r.left-box.left+r.width/2,r.top-box.top+r.height/2,r.width/2,r.height/2],
+            paint:[red/unit,green/unit,blue/unit,alpha], radius, blur
+        });
+    }
+    return layers;
+}
+
 function backdropFor(element, overlap=false, box=element.getBoundingClientRect(), localOnly=false) {
     for (const image of document.querySelectorAll('img[data-glass-backdrop]')) {
         // A local illustration moves with its controls. Fixed overlays still
@@ -149,7 +182,11 @@ function backdropFor(element, overlap=false, box=element.getBoundingClientRect()
         if (!image.complete || !image.naturalWidth) continue;
         const at=image.getBoundingClientRect();
         const contained=box.left>=at.left && box.right<=at.right && box.top>=at.top && box.bottom<=at.bottom;
-        if(contained || (overlap && box.right>at.left && box.left<at.right && box.bottom>at.top && box.top<at.bottom))return {image,at,box,contained,local};
+        if(contained || (overlap && box.right>at.left && box.left<at.right && box.bottom>at.top && box.top<at.bottom)) {
+            const layers=local && element.localName==='neo-material-face'
+                ? panelLayers(element,image.parentElement,box) : [];
+            return layers && {image,at,box,contained,local,layers};
+        }
     }
     return null;
 }
@@ -358,6 +395,10 @@ function render(state, geometry) {
             status(state,'enhanced',source.contained?'WebGL picture lens · Glisse optics':'WebGL artwork + CSS frost outside the picture');return;
         }
         state.webglFailed=true;removePicture(state);
+    }
+    // The artwork-only SVG fallback cannot composite the intervening layers.
+    if(source?.layers?.length && !state.useNative) {
+        removeOptics(state);status(state,'frost','CSS frost · layered backdrop');return;
     }
     if(source && (source.rasterKey || !source.contained) && !state.useNative) {
         removeOptics(state);status(state,'frost','CSS frost · outside the artwork');return;

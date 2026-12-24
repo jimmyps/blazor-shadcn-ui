@@ -118,3 +118,45 @@ test('Portals inherit the trigger theme, support submenus, and release closed su
         await closed();
         await scene.locator('.studio-context').getByText('High Point').waitFor();
     }));
+
+test('WebGL lenses sample the panel above the registered picture and reuse the texture',()=>
+    lab('choices',async (page,scene)=>{
+        await page.getByRole('button',{name:'Quiet coast',exact:true}).click();
+        await scene.locator('img[src$="/coast.svg"]').evaluate(img=>img.decode());
+        // Auto already chooses WebGL on WebKit. Switching engines while the
+        // first frame is being read would reset per-canvas upload counters.
+        if (!wk) await page.locator('#studio-renderer').evaluate(el=>{
+            el.value='1';
+            el.dispatchEvent(new Event('change',{bubbles:true}));
+        });
+        const desk = scene.locator('.studio-choices');
+        const canvases = desk.locator('neo-material-face[data-glass-renderer=webgl-picture] canvas');
+        await canvases.nth(5).waitFor({state:'attached'});
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        // Sample the WebGL output before the control's own CSS tint. The coast
+        // is vivid but the panel above it is nearly white, across all six faces.
+        const pixels = async () => canvases.evaluateAll(nodes=>nodes.map(canvas=>{
+            const rgb=canvas.getContext('2d').getImageData(canvas.width/2,canvas.height/2,1,1).data;
+            return {rgb:[...rgb].slice(0,3), uploads:canvas.dataset.textureUploads};
+        }));
+        const light = await pixels();
+        assert.equal(light.length,6);
+        assert.ok(light.every(p=>Math.min(...p.rgb)>190),JSON.stringify(light));
+
+        // Change just the intervening paint, with the source and crops fixed.
+        await desk.evaluate(el=>el.style.backgroundColor='rgb(32, 32, 32)');
+        await page.waitForFunction(()=>{
+            const nodes = [...document.querySelectorAll('.studio-choices canvas')];
+            return nodes.length===6 && nodes.every(c=>
+                Math.abs(c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[0]-32)<3);
+        });
+        const dark = await pixels();
+        assert.deepEqual(dark.map(p=>p.uploads),light.map(p=>p.uploads));
+        assert.ok(dark.every(p=>p.rgb.every(v=>Math.abs(v-32)<3)));
+
+        // A gradient cannot be represented by the shader's solid panel layers.
+        await desk.evaluate(el=>el.style.backgroundImage='linear-gradient(red, blue)');
+        await page.waitForFunction(()=>!document.querySelector('.studio-choices [data-glass-renderer]'));
+        await desk.evaluate(el=>el.removeAttribute('style'));
+        await canvases.nth(5).waitFor({state:'attached'});
+    }));
