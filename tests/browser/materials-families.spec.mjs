@@ -80,8 +80,26 @@ test('Tabs share the selection overlay, ButtonGroup shares a single renderer, fi
         await scene.getByText('4K · 30 fps').waitFor();
         const group = scene.locator('[data-slot=button-group]');
         assert.equal(await group.locator('neo-material-face[data-glass-ready]').count(),1);
-        await group.getByText('10s').click();
+        const checkInset = async name=>{
+            const button = group.getByRole('button',{name,pressed:true});
+            await button.waitFor();
+            await page.waitForFunction(el=>{
+                const face = el.querySelector('neo-material-face');
+                const transparent = getComputedStyle(el.parentElement).backgroundColor;
+                return getComputedStyle(el).backgroundColor===transparent &&
+                    getComputedStyle(face).backgroundColor!==transparent;
+            },await button.elementHandle());
+            const target = await button.boundingBox();
+            const highlight = await button.locator('neo-material-face').boundingBox();
+            assert.equal(target.height,(await group.boundingBox()).height);
+            assert.equal(highlight.y-target.y,4);
+            assert.equal(target.height-highlight.height,8);
+        };
+        await checkInset('3s');
+        // The transparent strip above the inset is still part of the hit area.
+        await group.getByRole('button',{name:'10s'}).click({position:{x:12,y:2}});
         await scene.getByText('Timer · 10s').waitFor();
+        await checkInset('10s');
         await scene.getByRole('radio',{name:'JPEG'}).click();
         await scene.locator('[role=radio][aria-label=JPEG][aria-checked=true]').waitFor();
         await scene.getByRole('checkbox').press('Space');

@@ -279,7 +279,7 @@ neo-selection-trace {
 .studio-choices [role=tab] { flex:1; }
 .studio-choices [role=tabpanel] { text-align:center; color:var(--muted-ink); font-size:13px; }
 .studio-choices [data-slot=button-group] button { padding:8px 13px; }
-.studio-choices [data-slot=button-group] button[aria-pressed=true] { background:var(--primary); color:var(--primary-foreground); }
+.studio-choices [data-slot=button-group]:not([data-neo-material=Liquid]) button[aria-pressed=true] { background:var(--primary); color:var(--primary-foreground); }
 .studio-scene .studio-overlays { width:min(454px,calc(100% - 24px)); }
 .studio-overlays .studio-row button { padding:10px 16px; border-radius:22px; min-height:44px; white-space:nowrap; font-weight:600; }
 .studio-overlays .studio-row > * { min-width:0; }
@@ -294,6 +294,7 @@ neo-selection-trace {
     .studio-overlays .studio-row button { font-size:13px; padding:8px 11px; }
     .studio-desk .studio-row { font-size:13px; }
     .studio-choices [data-slot=button-group] button { padding:6px 10px; }
+    .studio-choices [data-slot=button-group][data-neo-material=Liquid] button { min-width:40px; }
     .studio-scene:has(.studio-desk) { min-height:278px; }
 }
 @media(max-width:570px) {
