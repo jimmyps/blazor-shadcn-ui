@@ -275,6 +275,11 @@ neo-selection-trace {
     linear-gradient(90deg,transparent calc(100% - 1px),#fff8 0) 0 0 / 33.3333% 100%,
     linear-gradient(transparent calc(100% - 1px),#fff8 0) 0 0 / 100% 33.3333%; }
 .studio-fields [role=group] { margin:14px 10px 0; width:calc(100% - 20px); }
+/* A contrasting label makes the two sides of the moving lens easy to compare. */
+.studio-scene[data-accent-label=true] [data-neo-selection][data-neo-material=Liquid] > button:is([aria-selected=true],[aria-checked=true],[aria-current=page]) {
+    color:var(--studio-active-ink,#733d00);
+}
+.neo-studio.dark { --studio-active-ink:#ffda32; }
 .studio-choices [role=tablist] { display:flex; }
 .studio-choices [role=tab] { flex:1; }
 .studio-choices [role=tabpanel] { text-align:center; color:var(--muted-ink); font-size:13px; }

@@ -514,7 +514,7 @@ export function mount(element, options={}, features) {
     if(features && !state.inspector && !state.selection && !options.surfaceOnly) {
         const {createSelectionOverlay, createSelection, bindSurface} = features;
         state.overlay=createSelectionOverlay(element,state.surface,bindSurface);
-        state.selectionController=createSelection(element,state.overlay.paint);
+        state.selectionController=createSelection(element,state.overlay.paint,state.overlay.refreshLayout);
     }
     state.visibility=()=>paint(state);document.addEventListener('visibilitychange',state.visibility);
     // A changed label can move its siblings without changing their sizes.

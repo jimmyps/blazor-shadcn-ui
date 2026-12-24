@@ -137,6 +137,66 @@ test('Portals inherit the trigger theme, support submenus, and release closed su
         await scene.locator('.studio-context').getByText('High Point').waitFor();
     }));
 
+test('WebGL Choices bends the tab glyphs at both shoulders independently of zoom',()=>
+    lab('choices',async (page,scene)=>{
+        await page.setViewportSize({width:390,height:844});
+        await page.getByRole('button',{name:'Afterglow',exact:true}).click();
+        await page.getByRole('button',{name:'Dark',exact:true}).click();
+        await page.getByLabel('Accent selected label').check();
+        if (!wk) await page.locator('#studio-renderer').evaluate(el=>{
+            el.value='1';
+            el.dispatchEvent(new Event('change',{bubbles:true}));
+        });
+        const tabs = scene.locator('[role=tablist][data-selection-ready]');
+        await tabs.locator('neo-material-face[data-glass-renderer=webgl-picture]').waitFor();
+        await tabs.scrollIntoViewIfNeeded();
+        await drag(page,tabs,1/6,1/3,async ()=>{
+            const labels = tabs.locator('.neo-glass-label-zoom');
+            await labels.waitFor();
+            await page.waitForFunction(()=>{
+                const face = document.querySelector('[role=tablist] .neo-glass-active');
+                return +face.style.getPropertyValue('--selection-lift') > .999;
+            });
+            // Hold the pose and the content scale fixed. Only bypass the ink
+            // filter, so a uniform magnifier cannot pass this comparison.
+            const shot = async () => (await tabs.screenshot({scale:'css'})).toString('base64');
+            const bent = await shot();
+            const bypass = await page.addStyleTag({content:'.neo-glass-label-zoom{filter:none!important}'});
+            const straight = await shot();
+            await bypass.evaluate(el=>el.remove());
+            const counts = await page.evaluate(async pair=>{
+                const [a,b] = await Promise.all(pair.map(async png=>{
+                    const img = new Image();
+                    img.src = 'data:image/png;base64,' + png;
+                    await img.decode();
+                    const ctx = document.createElement('canvas').getContext('2d');
+                    ctx.drawImage(img,0,0);
+                    return ctx.getImageData(0,0,img.width,img.height);
+                }));
+                const changed = [0,0,0];
+                for (let i=0;i<a.width*a.height;i++) {
+                    const slot = Math.floor(3*(i%a.width)/a.width);
+                    if (Math.abs(a.data[4*i]-b.data[4*i]) < 50) continue;
+                    // Only count newly painted yellow pixels in Photo and
+                    // newly painted white pixels in Video. Burst is outside.
+                    if (slot < 2 && a.data[4*i] < 180) continue;
+                    if (slot === 0 && a.data[4*i+2] > 100) continue;
+                    if (slot === 1 && a.data[4*i+2] < 170) continue;
+                    changed[slot]++;
+                }
+                return changed;
+            },[bent,straight]);
+            assert.ok(counts[0]>5 && counts[1]>5, 'Yellow Photo and white Video should bend ' + counts);
+            assert.equal(counts[2],0,'Burst outside the glass must stay untouched');
+            const box = await tabs.boundingBox();
+            await page.mouse.move(box.x + box.width/2, box.y + box.height/2);
+        });
+        await tabs.locator('.neo-glass-label-zoom').waitFor({state:'detached'});
+        await tabs.getByRole('tab',{name:'Video',selected:true}).waitFor();
+        assert.equal(await tabs.getByRole('tab',{name:'Video'}).evaluate(el=>getComputedStyle(el).color),
+            'rgb(255, 218, 50)');
+    }));
+
 test('WebGL lenses sample the panel above the registered picture and reuse the texture',()=>
     lab('choices',async (page,scene)=>{
         await page.getByRole('button',{name:'Quiet coast',exact:true}).click();

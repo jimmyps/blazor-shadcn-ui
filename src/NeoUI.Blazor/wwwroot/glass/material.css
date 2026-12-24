@@ -412,7 +412,7 @@ button[data-neo-popup=Liquid][role=combobox][aria-expanded=true] > svg:last-chil
     position:absolute; inset-block:0; display:flex; align-items:center; justify-content:center;
     white-space:nowrap; pointer-events:none;
 }
-[data-neo-selection] .neo-glass-label-zoom { --copy-ink:var(--neo-liquid-selection-ink,var(--foreground)); }
+[data-neo-selection] .neo-glass-label-zoom { --copy-ink:var(--neo-liquid-selection-ink); }
 [data-neo-selection][data-label-lensing] > button { opacity:0; }
 [data-neo-selection][data-label-lensing]:has(:focus-visible) .neo-glass-active { outline:2px solid var(--foreground); }
 

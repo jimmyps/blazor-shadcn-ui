@@ -1,5 +1,6 @@
 import {createSelection, selectionItems} from './selection.js';
 import {createGlassLens} from './glass-lens.js';
+import {labelMap} from './packed.js';
 function createLabelRefraction(bar, layer) {
     const overlay=document.createElement('span');overlay.className='neo-glass-label-overlay';overlay.setAttribute('aria-hidden','true');overlay.setAttribute('inert','');
     const plain=overlay.cloneNode(false);
@@ -8,6 +9,7 @@ function createLabelRefraction(bar, layer) {
     const zoomed=document.createElement('span');
     zoomed.className='neo-glass-label-zoom';
     overlay.append(zoomed);
+    const inkLens=createGlassLens(zoomed);
     function clipInk({x,y,w,h,rx,barWidth:width,barHeight:height}) {
         const ry=h/2;
         const pill=`M${x+rx} ${y}H${x+w-rx}a${rx} ${ry} 0 0 1 0 ${h}H${x+rx}a${rx} ${ry} 0 0 1 0 ${-h}Z`;
@@ -53,6 +55,7 @@ function createLabelRefraction(bar, layer) {
     function deactivate() {
         if(!overlay.isConnected && !bar.hasAttribute('data-label-lensing'))return;
         delete bar.dataset.labelLensing;
+        inkLens.hide();
         overlay.remove();plain.remove();
     }
     return {
@@ -65,10 +68,19 @@ function createLabelRefraction(bar, layer) {
             zoomed.style.transformOrigin=`${pose.x+pose.w/2}px 50%`;
             // Label magnification leaves the underlying bar's displacement map intact.
             const contentScale = pose.contentScale || pose.zoom;
-            zoomed.style.transform=`scale(${1+amount*(contentScale-1)})`;
+            const scale=1+amount*(contentScale-1);
+            zoomed.style.transform=`scale(${scale})`;
+            // Filter before magnification. Map the moving rim back into the
+            // strip's local coordinates around the same transform origin.
+            if(settings.bend){
+                const w=pose.w/scale, h=pose.h/scale;
+                inkLens.draw(amount/scale,{
+                    ...pose, w, h, x:pose.x+(pose.w-w)/2, y:pose.y+(pose.h-h)/2
+                },settings,labelMap);
+            } else inkLens.hide();
             if(!bar.hasAttribute('data-label-lensing'))bar.dataset.labelLensing='true';
         },
-        destroy(){if(gone)return;gone=true;deactivate();}
+        destroy(){if(gone)return;gone=true;deactivate();inkLens.clear();}
     };
 }
 
@@ -131,7 +143,7 @@ export function selectionFeatures(bar, layer, bindSurface) {
     active.hidden = true;
     layer.append(active);
     return {
-        createSelection: (_, paint) => createSelection(bar, paint),
+        createSelection: (_, paint, refreshLayout) => createSelection(bar, paint, refreshLayout),
         createSelectionOverlay: (_, surface) => createSelectionOverlay(bar, surface, bindSurface, layer),
         bindSurface,
         destroy: () => active.remove()

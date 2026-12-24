@@ -131,3 +131,27 @@ export function selectionMap(pose,settings,box) {
         return fields;
     },w,h,bend,zoom);
 }
+
+// The inner strip already magnifies the labels. Pull ink inward at each
+// shoulder, returning toward the original glyph at the very edge. Stretch
+// vertically only on the curved ends so the middle of the row stays sharp.
+export function labelMap({width,height,barWidth,barHeight}, {bend}, box) {
+    const resolution = Math.min(3, 768 / width, 192 / height);
+    const w = Math.max(1, Math.round(width * resolution));
+    const h = Math.max(1, Math.round(height * resolution));
+    const ax = box ? barWidth : 1, ay = box ? barHeight : 1;
+    const radius = Math.min(w, h) / 2;
+    const reach = radius / resolution;
+    return packedMap(`labels:${w}:${h}:${reach}:${ax}:${ay}:${bend}`, () => {
+        const fields = Array.from({length:4}, () => new Float32Array(w*h));
+        for (let i = 0; i < w*h; i++) {
+            const x = i%w + .5 - w/2, y = Math.floor(i/w) + .5 - h/2;
+            if (Math.abs(x) <= w/2 - radius) continue;
+            const {distance,nx,ny} = edge(x,y,w,h,2,radius);
+            const t = Math.min(1, Math.max(0, 1 + distance / (.62 * radius)));
+            fields[0][i] = nx * reach * t*t * (.15 - .19*(1-t)) / (w*ax);
+            fields[1][i] = -ny * nx*nx * reach * t*t*(3-2*t) * .435 / (h*ay);
+        }
+        return fields;
+    }, w, h, bend, 1);
+}

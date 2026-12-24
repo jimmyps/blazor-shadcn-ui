@@ -11,7 +11,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 // A link or a required NeoUI ToggleGroup owns the committed value. The
 // moving lens previews a gesture and only activates a destination on release.
-export function createSelection(bar, paintLens) {
+export function createSelection(bar, paintLens, refreshLabels) {
     const face = bar.querySelector('.neo-glass-active');
     const provider = bar.hasAttribute('data-neo-selection');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -240,7 +240,11 @@ export function createSelection(bar, paintLens) {
         slots[(next+slots.length)%slots.length].el.focus({preventScroll:true});
     },options);
     const observer = new MutationObserver(records => {
-        if (records.some(r=>r.type === 'attributes' || r.target === bar || r.target.closest?.('button'))) refresh();
+        if (records.some(r=>r.type === 'attributes' || r.target === bar || r.target.closest?.('button'))) {
+            // A committed item can change color while the lens is still settling.
+            refreshLabels?.();
+            refresh();
+        }
     });
     observer.observe(bar,{subtree:true,childList:provider,attributes:true,attributeFilter:['aria-checked','aria-current','aria-selected','disabled','aria-disabled']});
     bar.dataset.selectionReady='true';

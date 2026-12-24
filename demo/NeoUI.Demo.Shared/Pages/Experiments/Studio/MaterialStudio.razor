@@ -55,7 +55,7 @@
             </div>
             <AppProvider Material="@Preset">
                 <section class="studio-scene" aria-label="@(Extended ? Heading : Selection ? "Trip planner preview" : "Slideshow preview")" style="@(Settings.Variables(Dark) + Current.BackdropStyle)" data-material="@Preset"
-                         data-solid="@Flag(Current.Solid)" data-ink="@Current.Ink">
+                         data-accent-label="@Flag(AccentLabel)" data-solid="@Flag(Current.Solid)" data-ink="@Current.Ink">
                     <img data-glass-backdrop="local" src="@Current.Image" alt="@Current.Description" />
                     @if (Demo == "fields") { <FieldStudio /> }
                     else if (Demo == "choices") { <ChoiceStudio /> }
@@ -147,6 +147,15 @@
                     <input id="studio-card-opacity" type="range" min="0" max="100" step="1"
                            @bind="CardOpacity" @bind:event="oninput" aria-valuetext="@($"{CardOpacity}%")"
                            style="--progress:@CardOpacity%" />
+                </div>
+            }
+            @if ((Selection || Demo == "choices") && Preset == MaterialPreset.Liquid)
+            {
+                <div class="studio-field">
+                    <div class="studio-line">
+                        <label for="studio-accent-label">Accent selected label</label>
+                        <input id="studio-accent-label" type="checkbox" @bind="AccentLabel" />
+                    </div>
                 </div>
             }
             @if (Preset == MaterialPreset.Classic)
@@ -326,6 +335,7 @@
     }
 
     private int CardOpacity = 60;
+    private bool AccentLabel;
     private int Index;
     private Scene Current => Scenes[Index];
     private PeriodicTimer? Timer;
