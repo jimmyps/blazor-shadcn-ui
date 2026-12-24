@@ -516,6 +516,7 @@ test('Liquid selection settles into the hovered item without a second fill or si
                         const lift=+face.style.getPropertyValue('--selection-lift');
                         frames.push({lift,width:r.width/box.width,height:r.height/box.height,left:r.left-box.left,
                             copies:el.hasAttribute('data-label-lensing'),opacity:+hover.opacity,
+                            fill:getComputedStyle(face).backgroundColor,
                             tint:hover.backgroundColor,button:getComputedStyle(button).backgroundColor});
                         if (lift>0) requestAnimationFrame(sample);
                         else resolve(frames);
@@ -526,12 +527,28 @@ test('Liquid selection settles into the hovered item without a second fill or si
             await page.mouse.up();
             await page.waitForFunction(el=>+el.style.getPropertyValue('--selection-lift')===0,
                 await bar.locator('.neo-glass-active').elementHandle());
-            const frames=await page.evaluate(()=>window.landing);
+            const frames=await page.evaluate(async ()=>{
+                const samples=await window.landing;
+                // Measure the actual fill after recording so color conversion
+                // stays out of the animation and works across CSS color formats.
+                const canvas=document.createElement('canvas');
+                canvas.width=samples.length;
+                canvas.height=1;
+                const ctx=canvas.getContext('2d');
+                samples.forEach(({fill},i)=>{
+                    ctx.fillStyle=fill;
+                    ctx.fillRect(i,0,1,1);
+                });
+                const pixels=ctx.getImageData(0,0,canvas.width,1).data;
+                return samples.map((sample,i)=>({...sample,alpha:pixels[4*i+3]/255}));
+            });
             const final=frames.at(-1);
             assert.ok(Math.abs(final.left)<.05 && Math.abs(final.width-1)<.001 && Math.abs(final.height-1)<.001);
             assert.ok(frames.some(f=>f.copies && f.lift<.25 && f.tint===final.tint));
             for (const frame of frames) {
-                assert.ok(Math.abs(frame.opacity+frame.lift-1)<.001);
+                const reveal=(1-frame.lift)**2;
+                assert.ok(Math.abs(frame.opacity-reveal)<.001);
+                assert.ok(Math.abs(frame.alpha-.7*reveal)<.006);
                 assert.ok(Math.abs(frame.height-(1+.2*frame.lift))<.003);
                 assert.ok(Math.abs(frame.width-(1+.2*frame.lift))<.003);
             }

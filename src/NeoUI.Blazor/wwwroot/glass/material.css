@@ -304,17 +304,20 @@ neo-material-face::after {
 [data-neo-selection] .neo-glass-active {
     position:absolute; left:0; inset-block:var(--bar-pad); border-radius:999px; z-index:2;
     --selection-rest:calc(1 - var(--selection-lift,0));
-    background:color-mix(in srgb,var(--selected-fill) calc(var(--selection-rest) * 100%),transparent);
+    /* Ease the selected tint in as the lens lands. Reversing a gesture
+       retraces the same fade without a second animation or a delay. */
+    --selection-reveal:calc(var(--selection-rest) * var(--selection-rest));
+    background:color-mix(in srgb,var(--selected-fill) calc(var(--selection-reveal) * 100%),transparent);
     transform-origin:center;
     box-shadow:0 calc(1px + 4px * var(--selection-lift,0)) calc(5px + 9px * var(--selection-lift,0))
             color-mix(in srgb,#08141b26,#092b3529 calc(100% * var(--selection-lift,0))),
-        inset 0 0 0 1px color-mix(in srgb,currentColor calc(8% * var(--selection-rest)),transparent);
+        inset 0 0 0 1px color-mix(in srgb,currentColor calc(8% * var(--selection-reveal)),transparent);
 }
 /* The selected hover belongs to the moving pill. Returning the real labels
    must not introduce a second fill on the button underneath the pointer. */
 [data-neo-selection] .neo-glass-active::after {
     content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
-    opacity:var(--selection-rest);
+    opacity:var(--selection-reveal);
     transition:background-color 120ms ease-out;
 }
 [data-neo-selection] .neo-glass-active > .neo-glass-surface {
