@@ -223,7 +223,7 @@ export function createSelection(bar, paintLens) {
         lens.release();
     }
     const contact = bindInteraction(bar, events.signal, {
-        begin:down, move, end:up, cancel, horizontal:dx=>dx>6, deferVertical:true, retainMouseDrag:true
+        begin:down, move, end:up, cancel, horizontal:dx=>dx>6, deferVertical:true, retainDrag:true
     });
     bar.addEventListener('dragstart',e=>{if(animated()) e.preventDefault();},options);
     reduced.addEventListener('change',refresh,options);

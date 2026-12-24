@@ -559,3 +559,80 @@ test('Liquid selection settles into the hovered item without a second fill or si
         }
     } finally { await browser.close(); }
 });
+
+test('touch selection tracks outside the bar, survives capture loss and respects cancellation', {skip:wk}, async () => {
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM || undefined,args:['--enable-unsafe-swiftshader']});
+    try {
+        const page=await browser.newPage({viewport:{width:820,height:1024},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+        const errors=[];
+        page.on('pageerror',error=>errors.push(error.message));
+        await page.route('https://**/*',r=>r.abort());
+        await page.goto(url.href+'?demo=selection');
+        await page.waitForFunction(()=>document.querySelectorAll('[data-selection-ready]').length===2);
+        await page.evaluate(()=>{
+            document.body.style.minHeight='220vh';
+            document.querySelector('.studio-scene').style.setProperty('--neo-liquid-renderer','webgl');
+        });
+        await page.waitForFunction(()=>document.querySelectorAll('[data-neo-selection] > neo-material-face[data-glass-renderer=webgl-picture]').length===2);
+        const session=await page.context().newCDPSession(page);
+        const touch=(type,x,y)=>session.send('Input.dispatchTouchEvent',{
+            type:'touch'+type,touchPoints:x==null?[]:[{x,y,id:1}]
+        });
+        for(const kind of ['segments','nav']) {
+            const bar=page.locator('[data-neo-selection='+kind+']');
+            const [a,b]=await bar.evaluate(el=>{
+                const canvas=el.querySelector('canvas.neo-glass-webgl');
+                window.probe={clicks:0,canvas,uploads:canvas.dataset.textureUploads};
+                el.addEventListener('pointerdown',e=>probe.id=e.pointerId);
+                window.addEventListener('click',e=>{if(el.contains(e.target) && !e.isTrusted) probe.clicks++;},true);
+                return [...el.querySelectorAll(':scope > button')].map(btn=>{
+                    const r=btn.getBoundingClientRect();
+                    return [r.x+r.width/2,r.y+r.height/2];
+                });
+            });
+            const selected=()=>bar.evaluate(el=>[...el.querySelectorAll(':scope > button')]
+                .findIndex(btn=>btn.matches('[aria-checked=true],[aria-current=page]')));
+            const [x,y]=a, [end]=b;
+            // Cross the selection threshold before the browser's pan threshold.
+            // The next move is outside the bar and predominantly vertical.
+            await touch('Start',x,y);
+            await touch('Move',x+8,y);
+            await touch('Move',x+10,y-68);
+            await touch('Move',end,y-95);
+            // The lens must follow the fingertip before release, while
+            // the accessible value stays on the previous selection.
+            await page.waitForFunction(([el,end])=>{
+                const r=el.querySelector('.neo-glass-active[data-glass-renderer=svg-content]')?.getBoundingClientRect();
+                return r && Math.abs(r.x+r.width/2-end)<2;
+            },[await bar.elementHandle(),end],{timeout:5000});
+            assert.equal(await selected(),0);
+            await touch('End');
+            await page.waitForFunction(el=>el.matches('[aria-current=page],[aria-checked=true]'),
+                await bar.locator(':scope > button').nth(1).elementHandle());
+            assert.equal(await page.evaluate(()=>scrollY),0);
+
+            await touch('Start',end,y);
+            await touch('Move',end-24,y);
+            await touch('Move',end-30,y);
+            assert.ok(await bar.evaluate(el=>el.hasPointerCapture(probe.id)));
+            await bar.evaluate(el=>el.releasePointerCapture(probe.id));
+            await touch('Move',x-18,y-75);
+            await touch('Move',end,y);
+            await touch('Move',x,y-80);
+            await touch('End');
+            await page.waitForFunction(el=>el.matches('[aria-current=page],[aria-checked=true]'),
+                await bar.locator(':scope > button').first().elementHandle());
+
+            await touch('Start',x,y);
+            await touch('Move',end,y);
+            await touch('Move',end,y-80);
+            await touch('Cancel');
+            await page.waitForFunction(el=>!el.hasAttribute('data-selection-lifted'),await bar.elementHandle());
+            assert.equal(await selected(),0);
+            assert.equal(await page.evaluate(()=>probe.clicks),2);
+            assert.ok(await bar.evaluate(el=>probe.canvas===el.querySelector('canvas.neo-glass-webgl') &&
+                probe.canvas.dataset.textureUploads===probe.uploads));
+        }
+        assert.deepEqual(errors,[]);
+    } finally { await browser.close(); }
+});

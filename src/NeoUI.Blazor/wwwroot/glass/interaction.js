@@ -1,7 +1,7 @@
 // Own one primary contact. Only horizontal drags capture the pointer.
 // Buttons keep native click targeting and range inputs keep their own capture.
 export function bindInteraction(host, signal, {
-    begin, move, end, cancel, horizontal, deferVertical = false, retainMouseDrag = false, clickHost = host
+    begin, move, end, cancel, horizontal, deferVertical = false, retainDrag = false, clickHost = host
 }) {
     let active, suppressClick = false;
 
@@ -20,17 +20,18 @@ export function bindInteraction(host, signal, {
         reset();
         cancel();
     }
+    function horizontalIntent(point) {
+        const dx = Math.abs(point.clientX - active.x);
+        const dy = Math.abs(point.clientY - active.y);
+        return horizontal(dx) && (dy <= 6 || dx >= dy);
+    }
     function recognizeDrag(event, releasing) {
         if (horizontal && !active.dragged) {
-            const dx = Math.abs(event.clientX - active.x);
-            const dy = Math.abs(event.clientY - active.y);
-            if (dy > 6 && dy > dx) {
+            if (!horizontalIntent(event)) {
                 // A pan-y surface can wait for pointercancel from native scrolling.
-                // Leave the pointer uncaptured until horizontal intent is clear.
-                if (!releasing && !deferVertical) interrupt();
+                if (!releasing && !deferVertical && Math.abs(event.clientY - active.y) > 6) interrupt();
                 return false;
             }
-            if (!horizontal(dx)) return false;
             if (!releasing) host.setPointerCapture(active.id);
             active.dragged = true;
         }
@@ -40,7 +41,7 @@ export function bindInteraction(host, signal, {
         if (event.pointerId !== active?.id) return;
         // Chromium can send lostpointercapture → move with buttons=0 → up.
         // Ignore that move without aborting the pending release or committing early.
-        if (active.uncaptured && !(event.buttons & 1)) return;
+        if (active.uncaptured && event.pointerType === 'mouse' && !(event.buttons & 1)) return;
         if (recognizeDrag(event, false)) move(event);
     }
     function up(event) {
@@ -55,11 +56,23 @@ export function bindInteraction(host, signal, {
     function cancelled(event) {
         if (event.pointerId === active?.id) interrupt();
     }
+    function guardDrag(event) {
+        // Pointer capture alone cannot prevent a pan-y takeover. Keep initial
+        // vertical swipes and pinch zoom native, even on a lifted selection.
+        if (active?.type !== 'touch' || event.touches.length !== 1 || !event.cancelable) return;
+        // The first touchmove can precede the matching pointermove.
+        if (active.dragged || horizontalIntent(event.touches[0])) event.preventDefault();
+    }
     function preventSelection(event) {
         event.preventDefault();
     }
     function hidden() {
         if (document.hidden) interrupt();
+    }
+    // Register on the bar before contact so the browser can route the
+    // first cancelable touchmove here. Never block scrolling page-wide.
+    if (retainDrag && horizontal) {
+        host.addEventListener('touchmove', guardDrag, {signal, capture:true, passive:false});
     }
     host.addEventListener('pointerdown', event => {
         if (active || !event.isPrimary || event.button !== 0) return;
@@ -67,12 +80,12 @@ export function bindInteraction(host, signal, {
         if (host.matches(':disabled,[aria-disabled=true]') || begin(event) === false) return;
         // Only active controls subscribe to pointer events outside the host.
         const listeners = new AbortController();
-        active = {id:event.pointerId, x:event.clientX, y:event.clientY, dragged:false, listeners};
+        active = {id:event.pointerId, type:event.pointerType, x:event.clientX, y:event.clientY, dragged:false, listeners};
         const options = {signal:listeners.signal};
         // A pull can cross selectable labels outside the original hit area.
         // Block only selection initiation, keeping native focus, click and scrolling.
         document.addEventListener('selectstart', preventSelection, {...options, capture:true});
-        if (move) window.addEventListener('pointermove', track, {...options, passive:true});
+        if (move) window.addEventListener('pointermove', track, {...options, capture:retainDrag, passive:true});
         window.addEventListener('pointerup', up, {...options, capture:true});
         window.addEventListener('pointercancel', cancelled, {...options, capture:true});
         window.addEventListener('blur', interrupt, options);
@@ -81,13 +94,16 @@ export function bindInteraction(host, signal, {
     host.addEventListener('lostpointercapture', event => {
         // Implicit touch capture can transfer from a nested tab to the bar.
         if (event.target !== host || event.pointerId !== active?.id) return;
-        // Capture controls routing. Losing it while dragging with the mouse
-        // needn't cancel selection. The window still receives up/cancel.
-        if (retainMouseDrag && active.dragged && event.pointerType === 'mouse') {
+        // A capture transfer isn't a cancellation. Window listeners keep
+        // tracking the same pointer outside the bar until up or cancel.
+        if (retainDrag && active.dragged) {
+            if (active.uncaptured) return;
             active.uncaptured = true;
-            // If the release occurred outside the window, discard the old
-            // contact before the next press, even on another control.
-            window.addEventListener('pointerdown', cancelled, {capture:true, signal:active.listeners.signal});
+            // A release outside the window may never arrive. A new primary
+            // touch can have a different ID, unlike a subsequent mouse press.
+            window.addEventListener('pointerdown', next => {
+                if (next.isPrimary && next.pointerType === event.pointerType) interrupt();
+            }, {capture:true, signal:active.listeners.signal});
             return;
         }
         interrupt();
