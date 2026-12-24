@@ -22,9 +22,23 @@ The [three lab views](glass.md#component-lab) exercise the normal controls under
 
 - **Switch, Slider and RangeSlider.** The internal `neo-field-face` upgrades on demand. The switch, native range input and both range handles retain their original bindings, steps and accessibility. The moving lens filters the local track using the same packed displacement map and motion code as the camera study. It needs no WebGL context. Only the active horizontal range handle uses the filter. A vertical pair uses lift without refraction. Reduced motion and reduced transparency suppress the dynamic lens.
 - **Tabs and choices.** Horizontal Tabs use the existing selection overlay, tracking `aria-selected`. Vertical tabs retain the standard presentation. ButtonGroup uses one surface, with independent button press feedback. RadioGroupItem and Checkbox keep their checked, mixed and disabled semantics. The extra decoration is inert.
-- **Floating panels.** Select, Popover, DropdownMenu, ContextMenu and their menu branches retain the existing portal controllers. A force-mounted Liquid panel observes its open state, binds a surface only while open and releases it on dismissal. The trigger's scope supplies palette and material tokens where its ID is available. Opening animates the face and fades content on one timeline. The return uses a temporary inert sheet with no menu IDs or live controls. The mobile Select drawer continues to use Drawer. Custom AsChild triggers keep their own presentation.
+- **Floating panels.** Select, Popover, DropdownMenu, ContextMenu and their menu branches retain the existing portal controllers. A force-mounted Liquid panel observes its open state and binds a surface on demand. The trigger's scope supplies palette and material tokens where its ID is available. Opening animates the face and fades content on one timeline. Liquid dropdown and context menus fade in place, including submenus. Their portals stop taking input immediately and release the glass after the fade. Select and Popover return to the trigger using a temporary inert sheet with no menu IDs or live controls. The mobile Select drawer continues to use Drawer. Custom AsChild triggers keep their own presentation.
 
 Set `--neo-liquid-switch-on`, `--neo-liquid-switch-off` and `--neo-liquid-slider-fill` for track colors. The lab exports the other field, choice and panel tokens under **Theme CSS**. In particular, `--neo-liquid-panel-open` and `--neo-liquid-panel-close` are independent durations. Use `0ms` to disable either animation. New settings can inherit the base light values or override them locally in dark mode.
+
+### Shared geometry
+
+Classic omits the material hooks. Sculpted, Frosted and Liquid share the following defaults in `material.css`. The five sizing variables in the table have historical Liquid names. Setting one on an ancestor also affects the matching Sculpted and Frosted controls in that scope.
+
+| Control | Shared defaults |
+|---|---|
+| BottomNav, single non-scrollable ToggleGroup and horizontal Tabs | Pill corners, 5px padding, no gap, 40px minimum item height. Horizontal tab triggers use 40px height. |
+| Fixed BottomNav | 12px side and bottom insets plus the bottom safe area, 640px maximum width, centered. |
+| ButtonGroup | 16px outer radius from `--neo-liquid-group-radius`. The 4px inset on pressed choices is Liquid-only. |
+| RadioGroupItem and Checkbox | 22px square from `--neo-liquid-choice-size`. Checkbox uses a 7px radius from `--neo-liquid-check-radius`. |
+| Select, DropdownMenu and Popover triggers | Pill corners from `--neo-liquid-trigger-radius` (999px). Custom AsChild triggers retain their styling. |
+| Floating panels, including context menus and submenus | 19px radius from `--neo-liquid-panel-radius`. Only Liquid derives the highlight radius from the panel inset. |
+| Keyboard focus | 2px outline with 3px offset on material buttons, −3px on bar items and 4px on switch and slider controls. |
 
 ### Liquid press styles
 

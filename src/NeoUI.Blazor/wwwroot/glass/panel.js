@@ -6,7 +6,9 @@ import { takePopupPress } from './press.js';
 // Keep just the visibility observer until its positioning controller opens it.
 export function mountPanel(face, renderer, optics) {
     const panel = face.parentElement;
+    const menu = panel.matches('[role=menu]') ? panel.closest('[data-portal-content]') : null;
     const state = {};
+    let exit;
     const binding = createGlassSurface(face, renderer);
     let trigger, frame, inherited = [], open = false;
 
@@ -27,6 +29,9 @@ export function mountPanel(face, renderer, optics) {
     }
     function update() {
         inherit();
+        // The floating wrapper owns visibility, outside the scoped panel.
+        if (menu) menu.style.setProperty('--neo-menu-close',
+            getComputedStyle(panel).getPropertyValue('--neo-liquid-panel-close').trim() || '180ms');
         binding.update({...optics(face), panel:true, interactive:false});
     }
     const theme = new MutationObserver(update);
@@ -66,6 +71,26 @@ export function mountPanel(face, renderer, optics) {
         const labels = show ? [...panel.children].filter(el=>el!==face) : [];
         animatePopup(state,{open:show,target,box,start,end:show ? box : origin,radius,labels,textOpacity});
     }
+    function fadeMenu() {
+        // The portal is already non-interactive. Keep the actual glass and
+        // rows together for the opacity transition, even across a whole stack.
+        const fade = menu.getAnimations().find(a=>a.transitionProperty === 'opacity');
+        if (!fade) {
+            stop(state);
+            binding.release();
+            return;
+        }
+        exit = fade;
+        state.flight?.pause();
+        for (const a of state.fades ?? []) a.pause();
+        const finish = () => {
+            if (exit !== fade) return;
+            exit = null;
+            stop(state);
+            binding.release();
+        };
+        fade.finished.then(finish,finish);
+    }
     function sync() {
         const visible = panel.dataset.state === 'open';
         if (open === visible) return;
@@ -73,8 +98,11 @@ export function mountPanel(face, renderer, optics) {
         cancelAnimationFrame(frame);
         if (!open) {
             theme.disconnect();
-            transition(false);
-            binding.release();
+            if (menu) fadeMenu();
+            else {
+                transition(false);
+                binding.release();
+            }
             trigger = face.neoAnchor = null;
             return;
         }
@@ -83,7 +111,13 @@ export function mountPanel(face, renderer, optics) {
         for (let el=trigger?.parentElement; el; el=el.parentElement)
             theme.observe(el,{attributeFilter:['style','class','data-palette']});
         update();
-        frame = requestAnimationFrame(()=>transition(true));
+        if (exit) {
+            // Reopening cancels the CSS fade. Keep the live binding and
+            // resume any interrupted opening without jumping to the trigger.
+            exit = null;
+            state.flight?.play();
+            for (const a of state.fades ?? []) a.play();
+        } else frame = requestAnimationFrame(()=>transition(true));
     }
     const visible = new MutationObserver(sync);
     visible.observe(panel,{attributeFilter:['data-state']});
@@ -91,6 +125,8 @@ export function mountPanel(face, renderer, optics) {
     return () => {
         cancelAnimationFrame(frame);
         visible.disconnect();
+        exit = null;
+        menu?.style.removeProperty('--neo-menu-close');
         theme.disconnect();
         stop(state);
         binding.destroy();

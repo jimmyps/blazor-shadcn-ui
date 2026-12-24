@@ -331,3 +331,61 @@ test('Recess controls preserve their defaults, tune independently and follow the
         await page.keyboard.press('Escape');
         await panel.waitFor({state:'hidden'});
     }));
+
+test('Liquid menu branches fade together in place and release their glass after dismissal',()=>
+    lab('overlays',async (page,scene)=>{
+        const actions = scene.getByRole('button',{name:'Actions'});
+        const menus = page.locator('[role=menu][data-state=open]');
+        const closed = ()=>page.waitForFunction(()=>!document.querySelector('[role=menu] [data-glass-ready]'));
+        await page.getByText('Panel motion',{exact:true}).click();
+        await page.locator('#studio-panel-close').fill('420');
+        await actions.click();
+        await menus.getByText('Jump to').hover();
+        await menus.nth(1).locator('[data-glass-ready]').waitFor();
+        // Stop at the midpoint even with a slow software renderer.
+        await menus.evaluateAll(async panels=>{
+            await Promise.all(panels.flatMap(el=>el.getAnimations({subtree:true})).map(a=>a.finished.catch(()=>{})));
+            window.closingMenus = panels.map(panel=>{
+                const portal = panel.closest('[data-portal-content]');
+                const face = panel.querySelector('[data-panel]');
+                const before = face.getBoundingClientRect();
+                const observer = new MutationObserver(()=>{
+                    if (panel.dataset.state!=='closed') return;
+                    observer.disconnect();
+                    for (const a of portal.getAnimations()) {
+                        a.pause();
+                        a.currentTime = 210;
+                    }
+                });
+                observer.observe(panel,{attributeFilter:['data-state']});
+                return {portal,face,before};
+            });
+        });
+        await menus.getByText('Pine Lake').click();
+        await scene.locator('.studio-context').getByText('Pine Lake').waitFor();
+        const samples = await page.evaluate(()=>window.closingMenus.map(({portal,face,before})=>{
+            const css = getComputedStyle(portal);
+            const {x,y,width,height} = face.getBoundingClientRect();
+            return {
+                inert:portal.inert, visible:css.visibility, alpha:Number(css.opacity),
+                delta:Math.max(...Object.entries({x,y,width,height}).map(([k,v])=>Math.abs(v-before[k]))),
+                duration:portal.getAnimations().find(a=>a.transitionProperty==='opacity')?.effect.getTiming().duration,
+                ready:face.hasAttribute('data-glass-ready')
+            };
+        }));
+        assert.equal(samples.length,2);
+        for (const s of samples) {
+            assert.ok(s.inert && s.ready && s.visible==='visible',JSON.stringify(s));
+            assert.ok(s.alpha>0 && s.alpha<1 && s.delta<.1,JSON.stringify(s));
+            assert.equal(s.duration,420);
+        }
+        assert.ok(Math.abs(samples[0].alpha-samples[1].alpha)<.01);
+        await page.evaluate(()=>window.closingMenus.forEach(({portal})=>portal.getAnimations().forEach(a=>a.finish())));
+        await closed();
+        await page.emulateMedia({reducedMotion:'reduce'});
+        await actions.click();
+        await menus.locator('[data-glass-ready]').waitFor();
+        await page.keyboard.press('Escape');
+        await closed();
+        assert.equal(await actions.evaluate(el=>document.activeElement===el),true);
+    }));

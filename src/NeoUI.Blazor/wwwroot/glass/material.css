@@ -568,6 +568,14 @@ button[data-neo-popup] > neo-material-face { z-index:-1; }
     --neo-fill:var(--popover,var(--background,#fff));
     border:0; overflow:visible; user-select:auto; -webkit-user-select:auto;
 }
+/* Fade each menu at its actual portal position. Visibility stays visible
+   until the fade ends. The controller still dismisses input immediately. */
+[data-portal-content]:has(> [role=menu][data-neo-material=Liquid][data-state=closed]) {
+    transition:opacity var(--neo-menu-close,0ms) ease-out, visibility var(--neo-menu-close,0ms) linear;
+}
+@media (prefers-reduced-motion:reduce),(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+    [data-portal-content]:has(> [role=menu][data-neo-material=Liquid][data-state=closed]) { transition:none; }
+}
 /* Concentric highlights for Liquid lists and menus. The inner wrapper uses
    one spacing unit by default and 1.5 units in Luma and Maia. */
 [data-neo-chrome=panel][data-neo-material=Liquid]:is([role=listbox],[role=menu]) > div {
