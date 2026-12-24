@@ -65,6 +65,9 @@
         --neo-liquid-thumb-hold:220ms;
         --neo-liquid-thumb-optics:100%;
         --neo-liquid-press-style:auto;
+        --neo-liquid-press-depth:4px;
+        --neo-liquid-press-shadow-intensity:1;
+        --neo-liquid-press-compression:4%;
         --neo-liquid-press-profile:auto;
         --neo-liquid-press-track:1;
         --neo-liquid-press-stretch:1;
@@ -269,14 +272,17 @@ neo-material-face::after {
 /* Keep the button and popup anchor stationary. Only the painted face and
    label sink. An expanded trigger retains a shallower impression. */
 button[data-neo-material=Liquid]:has(> neo-material-face[data-recessed]) {
-    --press-depth:0;
+    --press-progress:0;
+    --inset-depth:clamp(0px,var(--neo-liquid-press-depth),10px);
+    --inset-shadow:clamp(0,var(--neo-liquid-press-shadow-intensity),2);
+    --compression:clamp(0%,var(--neo-liquid-press-compression),12%);
     --press-time:var(--neo-liquid-highlight-fade);
 }
 button[data-neo-popup=Liquid][aria-expanded=true]:has(> neo-material-face[data-recessed]) {
-    --press-depth:.52;
+    --press-progress:.52;
 }
 button[data-neo-material=Liquid]:has(> neo-material-face[data-recessed][data-pressed]) {
-    --press-depth:1;
+    --press-progress:1;
     --press-time:var(--neo-liquid-highlight-rise);
 }
 neo-material-face[data-recessed] {
@@ -287,32 +293,35 @@ button[aria-expanded=true] > neo-material-face[data-recessed] {
     box-shadow:0 1px 3px rgb(36 21 39 / .05);
 }
 neo-material-face[data-recessed] > .neo-glass-surface::before {
-    opacity:calc(var(--lamp-on) * (1 - var(--press-depth)));
+    opacity:calc(var(--lamp-on) * (1 - var(--press-progress)));
     transition:opacity var(--press-time);
 }
 neo-material-face[data-recessed]::after {
     z-index:2;
-    opacity:var(--press-depth);
+    opacity:var(--press-progress);
     transition:opacity var(--press-time) ease-out;
     background:
         radial-gradient(ellipse var(--neo-liquid-press-radius) 82% at var(--glass-contact-x,50%) 102%,
             rgb(255 255 255 / calc(.39 * var(--press-intensity,var(--neo-liquid-press-intensity)))),transparent),
-        linear-gradient(172deg,rgb(55 20 55 / .13),transparent 78%);
+        linear-gradient(172deg,rgb(55 20 55 / calc(.13 * var(--inset-shadow))),transparent 78%);
     box-shadow:
-        inset 0 1px 1.5px rgb(46 20 42 / .16),
-        inset 1px 4px 8px -2px rgb(44 20 48 / .36),
+        inset 0 1px 1.5px rgb(46 20 42 / calc(.16 * var(--inset-shadow))),
+        inset calc(.25 * var(--inset-depth)) var(--inset-depth) calc(2 * var(--inset-depth)) calc(-.5 * var(--inset-depth))
+            rgb(44 20 48 / calc(.36 * var(--inset-shadow))),
         inset 0 -1px 1px rgb(255 255 255 / .74),
-        inset -1px -4px 6px -3px rgb(255 255 255 / .62);
+        inset calc(-.25 * var(--inset-depth)) calc(-1 * var(--inset-depth)) calc(1.5 * var(--inset-depth)) calc(-.75 * var(--inset-depth))
+            rgb(255 255 255 / .62);
 }
 button[data-neo-popup=Liquid][role=combobox][aria-expanded=true] > svg:last-child { rotate:180deg; }
 @media (prefers-reduced-motion:no-preference) {
     button[data-neo-popup=Liquid][role=combobox] > svg:last-child { transform:var(--press-transform,none); }
     neo-material-face[data-recessed] {
-        scale:calc(1 - var(--press-depth) * .018) calc(1 - var(--press-depth) * .04);
-        translate:0 calc(var(--press-depth) * .6px);
+        --squeeze:calc(var(--press-progress) * var(--compression));
+        scale:calc(100% - .45 * var(--squeeze)) calc(100% - var(--squeeze));
+        translate:0 calc(var(--press-progress) * var(--inset-depth) * .15);
     }
     button[data-neo-material=Liquid]:has(> neo-material-face[data-recessed]) > :is(.neo-material-label,[data-neo-field-indicator],svg:last-child) {
-        translate:0 calc(var(--press-depth) * 1px);
+        translate:0 calc(var(--press-progress) * var(--inset-depth) * .25);
         transition:translate var(--press-time), rotate var(--press-time);
     }
 }
@@ -541,6 +550,18 @@ button[data-neo-popup] > neo-material-face { z-index:-1; }
     --glass-tint:var(--neo-liquid-panel-tint,70%);
     --neo-fill:var(--popover,var(--background,#fff));
     border:0; overflow:visible; user-select:auto; -webkit-user-select:auto;
+}
+/* Concentric highlights for Liquid lists and menus. The inner wrapper uses
+   one spacing unit by default and 1.5 units in Luma and Maia. */
+[data-neo-chrome=panel][data-neo-material=Liquid]:is([role=listbox],[role=menu]) > div {
+    --panel-inset:var(--spacing,.25rem);
+    border-radius:inherit;
+}
+[data-neo-chrome=panel][data-neo-material=Liquid]:is([role=listbox],[role=menu]) > div.p-1\.5 {
+    --panel-inset:calc(1.5 * var(--spacing,.25rem));
+}
+[data-neo-chrome=panel][data-neo-material=Liquid]:is([role=listbox],[role=menu]) :is([role=option],[role^=menuitem]) {
+    border-radius:max(0px,calc(var(--neo-liquid-panel-radius,19px) - var(--panel-inset)));
 }
 neo-material-face[data-panel] {
     z-index:-1; transform-origin:0 0;

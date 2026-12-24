@@ -32,6 +32,16 @@ In the Overlays lab at `/experiments/neoui?demo=overlays`, open **Press & stretc
 
 Set `--neo-liquid-press-style` on the theme, a subtree or an individual control. The default `auto` uses `recessed` on Select and `elastic` on the other Liquid buttons. Elastic uses the pointer profile and stretch settings. Recessed uses an inset shadow, a lower reflection and slight compression. The open trigger keeps a shallower inset until dismissal. Select shows one outline on keyboard focus in either style.
 
+The **Press & stretch** sliders preserve the original recessed appearance at their defaults. With Auto selected, use Overlays to tune Select. Choose Recessed to tune any supported button.
+
+| Setting | CSS variable | Default | Range and effect |
+|---|---|---|---|
+| Recessed depth | `--neo-liquid-press-depth` | `4px` | 0–10px. Controls the inset spread and downward travel of the face and label. |
+| Recessed shadow intensity | `--neo-liquid-press-shadow-intensity` | `1` | 0–200% in the lab. Scales the inner shade independently of the lighting shadow. |
+| Compression ratio | `--neo-liquid-press-compression` | `4%` | 0–12% height reduction in 0.5% steps. Width contracts by 45% of that amount. |
+
+Liquid Select and menu highlights use the panel radius minus the inner padding, with a minimum of zero. For a 19px panel and 4px inset, each item has a 15px radius.
+
 Both styles use the existing contact tracking, highlight and hold settings. The recessed face uses CSS transitions and leaves the popup anchor fixed. Reduced motion removes the compression and transitions. No additional component parameters or scripts are required.
 
 ## Theme definitions and scoped defaults
@@ -85,7 +95,7 @@ Both controls in the toolbar use the same quieter motion and 6 px rim in either 
 | `--neo-frosted-` | `color`, `tint`, `accent-tint`, `frost`, `saturation`, `rim`, `hover-tint`, `pressed-tint`, `fade` |
 | `--neo-sculpted-` | `color` and `pressed` brightness |
 | Each non-Classic material | `lighting` (0 or 1), `light-direction`, `light-intensity`, `light-bevel`, `shadow-offset`, `shadow-depth`, `shadow-intensity`. Shared lamp values use `--neo-light-*` and `--neo-shadow-*`. Overrides such as `--neo-liquid-shadow-offset` take precedence. |
-| `--neo-liquid-press-` | `style` (auto, elastic, recessed), `profile` (auto, touch, mouse), `track`, `stretch`, `elasticity`, `extension`, `travel`, `slow`, `hold`, `key-hold`, `intensity`, `radius` and optional `radius-x`, `radius-y`. Each of `touch-` and `mouse-` takes `grow`, `k`, `d`, `return`, `settle`. |
+| `--neo-liquid-press-` | `style` (auto, elastic, recessed), `depth`, `shadow-intensity`, `compression`, `profile` (auto, touch, mouse), `track`, `stretch`, `elasticity`, `extension`, `travel`, `slow`, `hold`, `key-hold`, `intensity`, `radius` and optional `radius-x`, `radius-y`. Each of `touch-` and `mouse-` takes `grow`, `k`, `d`, `return`, `settle`. |
 | `--neo-liquid-` feedback | `hover` and `pressed` set contact light opacity. `highlight-rise` (110ms) and `highlight-fade` (240ms) control press and release separately. `touch-action` defaults to manipulation. Reduced motion and contrast preferences take precedence. |
 
 Pointer gestures suppress selection while a contact is active, including when it moves over nearby text. Releasing or cancelling the contact restores normal selection immediately, even while the highlight fades.

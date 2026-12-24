@@ -279,6 +279,8 @@
                 Preset == MaterialPreset.Liquid && (Get("renderer") == 2 || Get("rim-width") == 0) => true,
             "contrast-tint" or "contrast-highlight" => Get("adaptive-contrast") == 0,
             "dispersion" => Get("quality") != 2,
+            "press-depth" or "press-shadow-intensity" or "press-compression" =>
+                Get("press-style") == 1 || (Get("press-style") == 0 && Demo != "overlays"),
             "press-profile" or "press-stretch" or "press-mouse-grow" or "press-touch-grow" => Get("press-style") == 2,
             "press-extension" or "press-elasticity" or "press-travel" => Get("press-style") == 2 || Get("press-stretch") == 0,
             _ => false

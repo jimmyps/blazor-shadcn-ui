@@ -47,6 +47,9 @@ internal sealed class StudioSettings
 
     private static readonly StudioGroup Press = new("Press & stretch", "pointer",
         new("press-style", "Press style", 0, Options: ["auto","elastic","recessed"]),
+        new("press-depth", "Recessed depth", 4, 0, 10, "px"),
+        new("press-shadow-intensity", "Recessed shadow intensity", 100, 0, 200, "ratio"),
+        new("press-compression", "Compression ratio", 8, 0, 24, "half-percent"),
         new("press-profile", "Input profile", 0, Options: ["auto","mouse","touch"]),
         new("press-track", "Track pointer", 1, 0, 1, ""),
         new("press-stretch", "Stretch", 1, 0, 1, ""),

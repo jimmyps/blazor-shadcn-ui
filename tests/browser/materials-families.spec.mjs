@@ -262,3 +262,54 @@ test('Liquid press style switches live and Select reserves its outline for keybo
         await page.getByRole('option',{name:'East Pier'}).waitFor();
         await close();
     }));
+
+test('Recess controls preserve their defaults, tune independently and follow the panel radius',()=>
+    lab('overlays',async (page,scene)=>{
+        const trigger = scene.getByRole('combobox',{name:'Location'});
+        const face = trigger.locator('neo-material-face[data-recessed]');
+        await face.waitFor();
+        await page.getByText('Press & stretch',{exact:true}).click();
+        const style = page.getByLabel('Press style',{exact:true});
+        const knobs = ['Recessed depth','Recessed shadow intensity','Compression ratio']
+            .map(name=>page.getByRole('slider',{name,exact:true}));
+        const values = ()=>Promise.all(knobs.map(knob=>knob.inputValue()));
+        assert.deepEqual(await values(),['4','100','4']);
+        await style.selectOption({label:'Elastic'});
+        assert.ok((await Promise.all(knobs.map(k=>k.isDisabled()))).every(Boolean));
+        await style.selectOption({label:'Recessed'});
+        await knobs[0].fill('8');
+        await knobs[1].fill('50');
+        await knobs[2].fill('9.5');
+        const css = await page.getByLabel('Theme CSS').inputValue();
+        assert.match(css,/--neo-liquid-press-depth: 8px;/);
+        assert.match(css,/--neo-liquid-press-shadow-intensity: 0.5;/);
+        assert.match(css,/--neo-liquid-press-compression: 9.5%;/);
+        await page.getByRole('button',{name:'Dark',exact:true}).click();
+        assert.deepEqual(await values(),['8','50','9.5']);
+        await knobs[2].fill('0');
+        await page.getByRole('button',{name:'Light',exact:true}).click();
+        assert.deepEqual(await values(),['8','50','9.5']);
+
+        const box = await trigger.boundingBox();
+        await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+        await page.mouse.down();
+        await page.waitForFunction(el=>Math.abs(el.getBoundingClientRect().height/el.offsetHeight-.905)<.001,await face.elementHandle());
+        const shade = await face.evaluate(el=>getComputedStyle(el,'::after').boxShadow);
+        assert.match(shade,/8px 16px -4px/);
+        assert.match(shade,/0\.18/);
+        await page.mouse.up();
+        const panel = page.locator('[data-neo-chrome=panel][data-state=open]');
+        const radii = (role,radius)=>page.waitForFunction(([role,radius])=>{
+            const items = [...document.querySelectorAll('[data-neo-chrome=panel][data-state=open] [role='+role+']')];
+            return items.length>=3 && items.every(el=>getComputedStyle(el).borderRadius===radius);
+        },[role,radius]);
+        await radii('option','15px');
+        await page.keyboard.press('Escape');
+        await panel.waitFor({state:'hidden'});
+        await page.getByText('Panel motion',{exact:true}).click();
+        await page.getByRole('slider',{name:'Corner radius'}).fill('12');
+        await scene.getByRole('button',{name:'Actions'}).click();
+        await radii('menuitem','8px');
+        await page.keyboard.press('Escape');
+        await panel.waitFor({state:'hidden'});
+    }));
