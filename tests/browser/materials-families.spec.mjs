@@ -191,3 +191,74 @@ test('WebGL lenses sample the panel above the registered picture and reuse the t
         await desk.evaluate(el=>el.removeAttribute('style'));
         await canvases.nth(5).waitFor({state:'attached'});
     }));
+
+test('Liquid press style switches live and Select reserves its outline for keyboard focus',()=>
+    lab('overlays',async (page,scene)=>{
+        const select = scene.getByRole('combobox',{name:'Location'});
+        const face = select.locator('neo-material-face');
+        const style = page.getByLabel('Press style',{exact:true});
+        const trigger = await select.elementHandle();
+        const recessed = n=>page.waitForFunction(n=>
+            document.querySelectorAll('.studio-row button > neo-material-face[data-recessed]').length===n,n);
+        const pointerChrome = async ()=>{
+            const chrome = await select.evaluate(el=>{
+                const s = getComputedStyle(el);
+                return [s.borderWidth,s.boxShadow,s.outlineStyle];
+            });
+            assert.deepEqual(chrome,['0px','none','none']);
+        };
+        const press = async ()=>{
+            const box = await select.boundingBox();
+            await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+            await page.mouse.down();
+            await select.locator('[data-pressed]').waitFor();
+            return box;
+        };
+        const close = async ()=>{
+            await page.keyboard.press('Escape');
+            await page.waitForFunction(el=>el.getAttribute('aria-expanded')==='false',trigger);
+        };
+        await select.locator('[data-recessed][data-glass-ready]').waitFor();
+        await recessed(1);
+        const before = await press();
+        await page.waitForFunction(el=>el.querySelector('neo-material-face').getBoundingClientRect().height < el.offsetHeight-.5,trigger);
+        assert.deepEqual(await select.boundingBox(),before);
+        assert.equal(await select.evaluate(el=>el.style.getPropertyValue('--press-transform')),'');
+        await pointerChrome();
+        await page.mouse.up();
+        await page.getByRole('option',{name:'High Point'}).waitFor();
+        await pointerChrome();
+        await page.waitForFunction(el=>getComputedStyle(el,'::after').opacity==='0.52',await face.elementHandle());
+        await page.getByRole('option',{name:'High Point'}).click();
+        await scene.locator('.studio-context').getByText('High Point').waitFor();
+        await pointerChrome();
+        await scene.getByRole('button',{name:'Actions'}).focus();
+        await page.keyboard.press('Shift+Tab');
+        await page.waitForFunction(el=>el.matches(':focus-visible') && getComputedStyle(el).outlineStyle==='solid',trigger);
+
+        await page.getByText('Press & stretch',{exact:true}).click();
+        await style.selectOption({label:'Elastic'});
+        await recessed(0);
+        await press();
+        await page.waitForFunction(el=>el.style.getPropertyValue('--press-transform').includes('scale('),trigger);
+        await page.mouse.up();
+        await page.getByRole('option',{name:'East Pier'}).waitFor();
+        await close();
+        await style.selectOption({label:'Recessed'});
+        await recessed(3);
+        assert.ok(await page.getByLabel('Stretch',{exact:true}).isDisabled());
+        assert.match(await page.getByLabel('Theme CSS').inputValue(),/--neo-liquid-press-style: recessed;/);
+        await page.getByRole('button',{name:'Dark',exact:true}).click();
+        await recessed(3);
+        await style.selectOption({label:'Elastic'});
+        await recessed(0);
+        await page.getByRole('button',{name:'Use light value for Press style'}).click();
+        await recessed(3);
+        await page.emulateMedia({reducedMotion:'reduce'});
+        const stationary = await face.boundingBox();
+        await press();
+        assert.deepEqual(await face.boundingBox(),stationary);
+        await page.mouse.up();
+        await page.getByRole('option',{name:'East Pier'}).waitFor();
+        await close();
+    }));

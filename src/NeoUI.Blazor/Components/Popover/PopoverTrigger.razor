@@ -9,8 +9,12 @@
     @if (Material == MaterialPreset.Liquid && !AsChild)
     {
         <neo-material-face aria-hidden="true" inert></neo-material-face>
+        <span class="neo-material-label">@ChildContent</span>
     }
-    @ChildContent
+    else
+    {
+        @ChildContent
+    }
 </PopoverTriggerPrimitive>
 
 @code {

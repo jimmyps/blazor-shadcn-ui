@@ -26,6 +26,14 @@ The [three lab views](glass.md#component-lab) exercise the normal controls under
 
 Set `--neo-liquid-switch-on`, `--neo-liquid-switch-off` and `--neo-liquid-slider-fill` for track colors. The lab exports the other field, choice and panel tokens under **Theme CSS**. In particular, `--neo-liquid-panel-open` and `--neo-liquid-panel-close` are independent durations. Use `0ms` to disable either animation. New settings can inherit the base light values or override them locally in dark mode.
 
+### Liquid press styles
+
+In the Overlays lab at `/experiments/neoui?demo=overlays`, open **Press & stretch → Press style**. Hold the location selector, then release it to open the menu. The same setting appears in Button & Toggle and Choices. Theme CSS exports the choice and any dark override.
+
+Set `--neo-liquid-press-style` on the theme, a subtree or an individual control. The default `auto` uses `recessed` on Select and `elastic` on the other Liquid buttons. Elastic uses the pointer profile and stretch settings. Recessed uses an inset shadow, a lower reflection and slight compression. The open trigger keeps a shallower inset until dismissal. Select shows one outline on keyboard focus in either style.
+
+Both styles use the existing contact tracking, highlight and hold settings. The recessed face uses CSS transitions and leaves the popup anchor fixed. Reduced motion removes the compression and transitions. No additional component parameters or scripts are required.
+
 ## Theme definitions and scoped defaults
 
 Use [the demo theme](../../demo/NeoUI.Demo.Shared/wwwroot/styles/theme.css) as a working example. [The material stylesheet](../../src/NeoUI.Blazor/wwwroot/glass/material.css) contains the low-specificity defaults. Write base values once. A sparse dark rule overrides only the properties it defines. Omit blank fields when generating a stylesheet. In a live editor use `style.removeProperty(name)` or `style.setProperty(name, '')` to clear a value. A literal whitespace-only CSS declaration can mask an inherited value.
@@ -77,7 +85,7 @@ Both controls in the toolbar use the same quieter motion and 6 px rim in either 
 | `--neo-frosted-` | `color`, `tint`, `accent-tint`, `frost`, `saturation`, `rim`, `hover-tint`, `pressed-tint`, `fade` |
 | `--neo-sculpted-` | `color` and `pressed` brightness |
 | Each non-Classic material | `lighting` (0 or 1), `light-direction`, `light-intensity`, `light-bevel`, `shadow-offset`, `shadow-depth`, `shadow-intensity`. Shared lamp values use `--neo-light-*` and `--neo-shadow-*`. Overrides such as `--neo-liquid-shadow-offset` take precedence. |
-| `--neo-liquid-press-` | `profile` (auto, touch, mouse), `track`, `stretch`, `elasticity`, `extension`, `travel`, `slow`, `hold`, `key-hold`, `intensity`, `radius` and optional `radius-x`, `radius-y`. Each of `touch-` and `mouse-` takes `grow`, `k`, `d`, `return`, `settle`. |
+| `--neo-liquid-press-` | `style` (auto, elastic, recessed), `profile` (auto, touch, mouse), `track`, `stretch`, `elasticity`, `extension`, `travel`, `slow`, `hold`, `key-hold`, `intensity`, `radius` and optional `radius-x`, `radius-y`. Each of `touch-` and `mouse-` takes `grow`, `k`, `d`, `return`, `settle`. |
 | `--neo-liquid-` feedback | `hover` and `pressed` set contact light opacity. `highlight-rise` (110ms) and `highlight-fade` (240ms) control press and release separately. `touch-action` defaults to manipulation. Reduced motion and contrast preferences take precedence. |
 
 Pointer gestures suppress selection while a contact is active, including when it moves over nearby text. Releasing or cancelling the contact restores normal selection immediately, even while the highlight fades.

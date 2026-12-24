@@ -9,8 +9,7 @@ const renderer = { mount, update, refresh, cleanup };
 
 // Read the same inherited theme as the CSS face, only on mount or theme changes.
 // Empty tokens before stylesheet load retain the CSS fallback.
-function optics(face) {
-    const css = getComputedStyle(face);
+function optics(face, css = getComputedStyle(face)) {
     const token = name => css.getPropertyValue('--neo-liquid-' + name).trim();
     const number = (name, fallback, min, max) => {
         const value = parseFloat(token(name));
@@ -63,18 +62,24 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
         activate() {
             const owner = this.parentElement;
             if (this.task || !owner?.matches('button,[data-neo-selection],[data-neo-chrome]')) return;
-            if (owner.matches('[data-slot=button-group] > button')) {
-                this.releasePress = mountButtonPress(owner,this);
-                return;
-            }
+            const button = owner.matches('button');
+            const grouped = button && owner.matches('[data-slot=button-group] > button');
+            if (grouped) this.releasePress = mountButtonPress(owner,this);
             const bar = owner.hasAttribute('data-neo-selection');
             let ready = !bar;
             const task = this.task = createFrameTask(() => {
                 if (!ready) return;
-                const settings = optics(this);
-                settings.interactive = owner.matches('button');
+                const css = getComputedStyle(this);
+                const style = button && css.getPropertyValue('--neo-liquid-press-style').trim();
+                const recessed = style === 'recessed' ||
+                    (style !== 'elastic' && owner.matches('[data-neo-popup][role=combobox]'));
+                // Grouped buttons share their parent's renderer but keep individual feedback.
+                if (grouped) return () => this.toggleAttribute('data-recessed', recessed);
+                const settings = optics(this, css);
+                settings.interactive = button;
                 settings.surfaceOnly = !this.features;
                 return () => {
+                    if (button) this.toggleAttribute('data-recessed', recessed);
                     this.binding ??= createGlassSurface(this, this.features ? {
                         ...renderer, mount:(element, options) => mount(element, options, this.features)
                     } : renderer);

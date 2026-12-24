@@ -78,7 +78,7 @@ export function mountButtonPress(button, face) {
     function move(point) {
         const { rect, feel, x, y, base } = held;
         illuminate(point, rect, feel.track);
-        if (quiet.matches || !feel.elasticity) return;
+        if (quiet.matches || held.recessed || !feel.elasticity) return;
         const dx = point.clientX - x, dy = point.clientY - y;
         const distance = Math.hypot(dx, dy);
         const nx = dx / (distance || 1), ny = dy / (distance || 1);
@@ -100,10 +100,13 @@ export function mountButtonPress(button, face) {
         if (!rect.width || !rect.height) return false;
         const feel = response(button, point?.pointerType);
         const base = 1 + Math.min(.20, feel.grow / Math.max(rect.width, rect.height));
-        held = { id, rect, feel, base, start: performance.now(), x: point?.clientX, y: point?.clientY };
+        // CSS handles the inset and recovery. Keep contact tracking and the
+        // minimum hold, without scheduling the four elastic springs.
+        const recessed = face.hasAttribute('data-recessed');
+        held = { id, rect, feel, base, recessed, start: performance.now(), x: point?.clientX, y: point?.clientY };
         illuminate(point, rect, feel.track);
         face.toggleAttribute('data-pressed', true);
-        if (!quiet.matches) target([base, base, 0, 0], feel.press);
+        if (!quiet.matches && !recessed) target([base, base, 0, 0], feel.press);
     }
 
     // A tap can finish before the first frame. Hold only the paint, never
@@ -125,9 +128,9 @@ export function mountButtonPress(button, face) {
 
     function release() {
         if (!held) return;
-        const { feel } = held;
+        const { feel, recessed } = held;
         endContact();
-        target(rest, feel.release, quiet.matches);
+        if (!recessed) target(rest, feel.release, quiet.matches);
     }
 
     function handoff(anchor) {

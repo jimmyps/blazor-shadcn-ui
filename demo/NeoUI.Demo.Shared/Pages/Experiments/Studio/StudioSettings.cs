@@ -46,6 +46,7 @@ internal sealed class StudioSettings
         new("squircle", "Squircle", 0));
 
     private static readonly StudioGroup Press = new("Press & stretch", "pointer",
+        new("press-style", "Press style", 0, Options: ["auto","elastic","recessed"]),
         new("press-profile", "Input profile", 0, Options: ["auto","mouse","touch"]),
         new("press-track", "Track pointer", 1, 0, 1, ""),
         new("press-stretch", "Stretch", 1, 0, 1, ""),

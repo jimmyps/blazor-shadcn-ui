@@ -11,8 +11,12 @@
     @if (Material == MaterialPreset.Liquid)
     {
         <neo-material-face aria-hidden="true" inert></neo-material-face>
+        <span class="neo-material-label">@ChildContent</span>
     }
-    @ChildContent
+    else
+    {
+        @ChildContent
+    }
     <svg class="ms-2 h-4 w-4 opacity-50" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="6 9 12 15 18 9"></polyline>
     </svg>
@@ -57,23 +61,23 @@
     [Parameter]
     public bool Borderless { get; set; }
 
-    /// <summary>
-    /// Gets the computed CSS classes for the trigger button.
-    /// </summary>
+    // Liquid paints its own rim and a single :focus-visible outline.
+    private bool InputChrome => !Borderless && Material != MaterialPreset.Liquid;
+
     private string CssClass => ClassNames.cn(
         "flex h-9 w-full items-center justify-between rounded-md",
-        Borderless ? "border-0" : "border border-input",
+        InputChrome ? "border border-input" : "border-0",
         "bg-background pl-3 px-2 py-2 text-sm ring-offset-background",
         "placeholder:text-muted-foreground",
         "transition-[color,box-shadow]",
         "hover:bg-accent hover:text-accent-foreground",
-        Borderless
-            ? "outline-none"
-            : "focus:outline-none focus:ring-2 focus:ring-ring/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+        InputChrome
+            ? "focus:outline-none focus:ring-2 focus:ring-ring/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            : "outline-none",
         "disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-background",
-        Borderless
-            ? ""
-            : "data-[state=open]:ring-2 data-[state=open]:ring-ring/50 [&[aria-expanded=true]]:ring-2 [&[aria-expanded=true]]:ring-ring/50",
+        InputChrome
+            ? "data-[state=open]:ring-2 data-[state=open]:ring-ring/50 [&[aria-expanded=true]]:ring-2 [&[aria-expanded=true]]:ring-ring/50"
+            : "",
         "[&[aria-expanded=true]]:hover:bg-background",
         // StyleVariant class overrides (layer 2 — before user Class so Class always wins)
         _styleVariant.GetClasses("SelectTrigger.Root"),

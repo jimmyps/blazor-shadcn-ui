@@ -171,6 +171,10 @@
                         {
                             <p class="studio-tip">These limits apply to unselected controls when the backdrop makes the label harder to read.</p>
                         }
+                        @if (group.Name == "Press & stretch")
+                        {
+                            <p class="studio-tip">Auto uses recessed feedback for Select and elastic feedback for other buttons. Choose a style to try it across the sample.</p>
+                        }
                         @foreach (var field in group.Fields)
                         {
                             var value = Settings.Read(field, Dark);
@@ -275,7 +279,8 @@
                 Preset == MaterialPreset.Liquid && (Get("renderer") == 2 || Get("rim-width") == 0) => true,
             "contrast-tint" or "contrast-highlight" => Get("adaptive-contrast") == 0,
             "dispersion" => Get("quality") != 2,
-            "press-extension" or "press-elasticity" or "press-travel" => Get("press-stretch") == 0,
+            "press-profile" or "press-stretch" or "press-mouse-grow" or "press-touch-grow" => Get("press-style") == 2,
+            "press-extension" or "press-elasticity" or "press-travel" => Get("press-style") == 2 || Get("press-stretch") == 0,
             _ => false
         };
     }

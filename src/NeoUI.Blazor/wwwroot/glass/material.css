@@ -64,6 +64,7 @@
         --neo-liquid-thumb-bounce:38%;
         --neo-liquid-thumb-hold:220ms;
         --neo-liquid-thumb-optics:100%;
+        --neo-liquid-press-style:auto;
         --neo-liquid-press-profile:auto;
         --neo-liquid-press-track:1;
         --neo-liquid-press-stretch:1;
@@ -265,6 +266,57 @@ neo-material-face::after {
     transition-timing-function:cubic-bezier(.2,.65,.35,1);
 }
 
+/* Keep the button and popup anchor stationary. Only the painted face and
+   label sink. An expanded trigger retains a shallower impression. */
+button[data-neo-material=Liquid]:has(> neo-material-face[data-recessed]) {
+    --press-depth:0;
+    --press-time:var(--neo-liquid-highlight-fade);
+}
+button[data-neo-popup=Liquid][aria-expanded=true]:has(> neo-material-face[data-recessed]) {
+    --press-depth:.52;
+}
+button[data-neo-material=Liquid]:has(> neo-material-face[data-recessed][data-pressed]) {
+    --press-depth:1;
+    --press-time:var(--neo-liquid-highlight-rise);
+}
+neo-material-face[data-recessed] {
+    transition:scale var(--press-time), translate var(--press-time), box-shadow var(--press-time);
+}
+neo-material-face[data-recessed][data-pressed],
+button[aria-expanded=true] > neo-material-face[data-recessed] {
+    box-shadow:0 1px 3px rgb(36 21 39 / .05);
+}
+neo-material-face[data-recessed] > .neo-glass-surface::before {
+    opacity:calc(var(--lamp-on) * (1 - var(--press-depth)));
+    transition:opacity var(--press-time);
+}
+neo-material-face[data-recessed]::after {
+    z-index:2;
+    opacity:var(--press-depth);
+    transition:opacity var(--press-time) ease-out;
+    background:
+        radial-gradient(ellipse var(--neo-liquid-press-radius) 82% at var(--glass-contact-x,50%) 102%,
+            rgb(255 255 255 / calc(.39 * var(--press-intensity,var(--neo-liquid-press-intensity)))),transparent),
+        linear-gradient(172deg,rgb(55 20 55 / .13),transparent 78%);
+    box-shadow:
+        inset 0 1px 1.5px rgb(46 20 42 / .16),
+        inset 1px 4px 8px -2px rgb(44 20 48 / .36),
+        inset 0 -1px 1px rgb(255 255 255 / .74),
+        inset -1px -4px 6px -3px rgb(255 255 255 / .62);
+}
+button[data-neo-popup=Liquid][role=combobox][aria-expanded=true] > svg:last-child { rotate:180deg; }
+@media (prefers-reduced-motion:no-preference) {
+    button[data-neo-popup=Liquid][role=combobox] > svg:last-child { transform:var(--press-transform,none); }
+    neo-material-face[data-recessed] {
+        scale:calc(1 - var(--press-depth) * .018) calc(1 - var(--press-depth) * .04);
+        translate:0 calc(var(--press-depth) * .6px);
+    }
+    button[data-neo-material=Liquid]:has(> neo-material-face[data-recessed]) > :is(.neo-material-label,[data-neo-field-indicator],svg:last-child) {
+        translate:0 calc(var(--press-depth) * 1px);
+        transition:translate var(--press-time), rotate var(--press-time);
+    }
+}
+
 /* One painted bar and one moving selection. Native buttons retain their
    layout, focus ring and hit targets throughout the gesture. */
 [data-neo-selection] {
@@ -356,6 +408,8 @@ neo-material-face::after {
 [data-neo-selection][data-label-lensing]:has(:focus-visible) .neo-glass-active { outline:2px solid var(--foreground); }
 
 @media (prefers-reduced-motion:reduce) {
+    neo-material-face[data-recessed], neo-material-face[data-recessed]::after,
+    neo-material-face[data-recessed] > .neo-glass-surface::before,
     button[data-neo-material], [data-neo-selection] > button, [data-neo-selection] .neo-glass-active::after { transition:none; }
     neo-material-face::after,neo-material-face > .neo-glass-surface,.neo-material-label { transform:none;transition:none; }
 }
@@ -363,6 +417,9 @@ neo-material-face::after {
     button[data-neo-material], :is([data-neo-selection],[data-neo-chrome])[data-neo-material] {
         background:var(--neo-fill);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;
         border:1px solid currentColor;
+    }
+    button[data-neo-material=Liquid]:has(> neo-material-face[data-recessed]) > :is(.neo-material-label,[data-neo-field-indicator],svg:last-child) {
+        translate:none; transition:none;
     }
     neo-material-face,button[data-neo-material]::before,[data-neo-selection]::before { display:none; }
     [data-neo-selection] > button:is([aria-current=page],[aria-checked=true]),
