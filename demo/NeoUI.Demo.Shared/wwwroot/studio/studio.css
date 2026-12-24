@@ -264,7 +264,7 @@ neo-selection-trace {
 .studio-scene .studio-desk {
     left:50%; top:50%; transform:translate(-50%,-50%); width:min(392px,calc(100% - 36px));
     padding:26px; display:grid; gap:24px; border-radius:27px; border:1px solid var(--line);
-    color:var(--foreground); background:color-mix(in srgb,var(--background) 86%,transparent);
+    color:var(--foreground); background:color-mix(in srgb,var(--background) var(--studio-card-opacity),transparent);
     backdrop-filter:blur(16px); box-shadow:0 14px 60px #08232226;
 }
 .studio-desk > * { min-width:0; }
@@ -299,4 +299,8 @@ neo-selection-trace {
 @media(max-width:570px) {
     .studio-examples { flex-wrap:wrap; justify-content:center; gap:0 14px; }
     .studio-examples a { padding-block:7px; }
+}
+
+@media (prefers-reduced-transparency:reduce), (prefers-contrast:more), (forced-colors:active) {
+    .studio-scene .studio-desk { background:var(--background); backdrop-filter:none; }
 }

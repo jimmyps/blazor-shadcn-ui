@@ -133,8 +133,18 @@ test('WebGL lenses sample the panel above the registered picture and reuse the t
         const canvases = desk.locator('neo-material-face[data-glass-renderer=webgl-picture] canvas');
         await canvases.nth(5).waitFor({state:'attached'});
         await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-        // Sample the WebGL output before the control's own CSS tint. The coast
-        // is vivid but the panel above it is nearly white, across all six faces.
+        // Sample the WebGL output before the control's own CSS tint.
+        const opacity = page.getByRole('slider',{name:'Card background opacity'});
+        const exported = page.getByLabel('Theme CSS');
+        const theme = await exported.inputValue();
+        assert.equal(await opacity.inputValue(),'60');
+        await opacity.press('End');
+        await page.locator('output[for=studio-card-opacity]',{hasText:'100%'}).waitFor();
+        await page.waitForFunction(()=>{
+            const nodes = [...document.querySelectorAll('.studio-choices canvas')];
+            return nodes.length===6 && nodes.every(c=>
+                c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[0]>250);
+        });
         const pixels = async () => canvases.evaluateAll(nodes=>nodes.map(canvas=>{
             const rgb=canvas.getContext('2d').getImageData(canvas.width/2,canvas.height/2,1,1).data;
             return {rgb:[...rgb].slice(0,3), uploads:canvas.dataset.textureUploads};
@@ -142,6 +152,27 @@ test('WebGL lenses sample the panel above the registered picture and reuse the t
         const light = await pixels();
         assert.equal(light.length,6);
         assert.ok(light.every(p=>Math.min(...p.rgb)>190),JSON.stringify(light));
+
+        await opacity.press('Home');
+        await page.locator('output[for=studio-card-opacity]',{hasText:/^0%$/}).waitFor();
+        await page.waitForFunction(()=>{
+            const c = document.querySelector('.studio-choices [role=tablist] canvas');
+            return c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[0]<235;
+        });
+        const clear = await pixels();
+        assert.deepEqual(clear.map(p=>p.uploads),light.map(p=>p.uploads));
+        assert.equal(await exported.inputValue(),theme);
+        assert.equal(await desk.evaluate(el=>getComputedStyle(el).opacity),'1');
+
+        await page.getByRole('button',{name:'Dark',exact:true}).click();
+        await page.locator('.neo-studio.dark').waitFor();
+        assert.equal(await opacity.inputValue(),'0');
+        await opacity.press('End');
+        await page.locator('output[for=studio-card-opacity]',{hasText:'100%'}).waitFor();
+        await page.waitForFunction(()=>{
+            const c = document.querySelector('.studio-choices [role=tablist] canvas');
+            return c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[0]<50;
+        });
 
         // Change just the intervening paint, with the source and crops fixed.
         await desk.evaluate(el=>el.style.backgroundColor='rgb(32, 32, 32)');

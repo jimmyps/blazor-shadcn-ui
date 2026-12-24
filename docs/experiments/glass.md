@@ -28,6 +28,8 @@ The backdrop strip has three illustrations and five solid colors (White, Ivory, 
 
 Choose **Nav & segments** to try the trip planner. Drag between Explore, Trails and Stays, then change the day. The title reflects both values. Try the four materials and change backdrops without losing the itinerary. Open **Selection motion** to tune the nav and segment scales independently or change the shared drag and release settings. The [provider contract](glass-material.md#selection-bars-in-the-provider) lists the CSS variables and keyboard behavior.
 
+On the three card samples below, use **Card background opacity** under the material swatches to adjust the sample fill from 0% to 100%. It starts at 60%. The same value stays in place while you compare materials and color modes. The card blur stays fixed, and the exported theme CSS only contains control settings.
+
 | Lab view | Controls and settings |
 | --- | --- |
 | `/experiments/neoui?demo=fields` | Switch previews the grid state during a drag. Change the exposure or either end of the focus range. Under **Track & thumb** tune tint, stretch, damping, lift, value zoom, tick opacity and the two color transitions. |

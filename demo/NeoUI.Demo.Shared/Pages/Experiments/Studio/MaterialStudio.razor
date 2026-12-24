@@ -35,7 +35,7 @@
         </div>
     </header>
     <main class="studio-width studio-main">
-        <div class="studio-preview">
+        <div class="studio-preview" style="@(Extended ? $"--studio-card-opacity:{CardOpacity}%" : null)">
             <div class="studio-heading">
                 <h1>@Heading</h1>
                 <span class="studio-engine" aria-label="Active renderer">
@@ -137,6 +137,18 @@
                     </button>
                 }
             </div>
+            @if (Extended)
+            {
+                <div class="studio-field">
+                    <div class="studio-line">
+                        <label for="studio-card-opacity">Card background opacity</label>
+                        <output for="studio-card-opacity">@CardOpacity%</output>
+                    </div>
+                    <input id="studio-card-opacity" type="range" min="0" max="100" step="1"
+                           @bind="CardOpacity" @bind:event="oninput" aria-valuetext="@($"{CardOpacity}%")"
+                           style="--progress:@CardOpacity%" />
+                </div>
+            }
             @if (Preset == MaterialPreset.Classic)
             {
                 <p class="studio-tip">Classic uses the standard NeoUI styles. Choose Sculpted, Frosted or Liquid to adjust the material.</p>
@@ -306,6 +318,7 @@
         if (Selection || Extended) Stop();
     }
 
+    private int CardOpacity = 60;
     private int Index;
     private Scene Current => Scenes[Index];
     private PeriodicTimer? Timer;
