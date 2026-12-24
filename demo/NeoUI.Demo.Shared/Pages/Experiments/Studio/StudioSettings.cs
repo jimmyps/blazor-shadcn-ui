@@ -78,6 +78,9 @@ internal sealed class StudioSettings
         new("selection-bounce", "Bounce", 38),
         new("selection-hold", "Minimum lift", 220, 0, 500, "ms"));
 
+    private static readonly StudioGroup Editor = new("Field shape", "rectangle-horizontal",
+        new StudioSetting("editor-radius", "Field radius", 14, 0, 30, "px"));
+
     private readonly MaterialPreset _preset;
     public StudioGroup[] Groups { get; }
 
@@ -131,7 +134,7 @@ internal sealed class StudioSettings
                 new("panel-tint", "Panel tint", 70, 0, 100, Night:80),
                 new("panel-open", "Open duration", 240, 0, 500, "ms"),
                 new("panel-close", "Close duration", 180, 0, 500, "ms")),
-            Selection, Lighting(true, liquid: true), Optics, Press],
+            Selection, Editor, Lighting(true, liquid: true), Optics, Press],
         MaterialPreset.Frosted => [
             new("Surface", "layers",
                 new("tint", "Tint", 76, Night: 82),
@@ -142,8 +145,8 @@ internal sealed class StudioSettings
                 new("hover-tint", "Hover tint", 88),
                 new("pressed-tint", "Pressed tint", 96),
                 new("fade", "Fade", 140, 0, 400, "ms")),
-            Lighting(false)],
-        MaterialPreset.Sculpted => [Lighting(true),
+            Editor, Lighting(false)],
+        MaterialPreset.Sculpted => [Lighting(true), Editor,
             new("Press", "pointer", new StudioSetting("pressed", "Brightness", 94, 50, 110, "ratio"))],
         _ => []
     };

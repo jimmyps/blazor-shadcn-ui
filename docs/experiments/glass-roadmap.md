@@ -8,7 +8,7 @@ The [Materials](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/gla
 
 ## Component Lab rollout
 
-The accepted foundation at `1241607` covers Button, Toggle, BottomNav and single-select non-scrollable ToggleGroup. The first three waves below are integrated in the provider-backed [Component Lab](glass.md#component-lab). Keep the raw experiments as visual references. Tune light and dark defaults independently of the rollout. Next, start wave 4 with Input and Textarea.
+The accepted foundation at `1241607` covers Button, Toggle, BottomNav and single-select non-scrollable ToggleGroup. The first three waves below are integrated in the provider-backed [Component Lab](glass.md#component-lab). Keep the raw experiments as visual references. Tune light and dark defaults independently of the rollout. Wave 4 starts with [Input and Textarea](glass-material.md#text-fields). Next, combine field and floating surfaces in Combobox, followed by pickers. Preserve one editing target and one lens per field when composing these controls.
 
 | Wave | Component order | What to verify |
 | --- | --- | --- |

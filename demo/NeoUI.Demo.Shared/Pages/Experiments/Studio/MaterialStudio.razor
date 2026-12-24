@@ -22,6 +22,7 @@
                 <a href="/experiments/neoui?demo=fields" aria-current="@(Demo == "fields" ? "page" : null)">Sliders &amp; switch</a>
                 <a href="/experiments/neoui?demo=choices" aria-current="@(Demo == "choices" ? "page" : null)">Choices</a>
                 <a href="/experiments/neoui?demo=overlays" aria-current="@(Demo == "overlays" ? "page" : null)">Overlays</a>
+                <a href="/experiments/neoui?demo=editors" aria-current="@(Demo == "editors" ? "page" : null)">Text fields</a>
             </nav>
             <a class="studio-raw" href="/experiments/glass">Raw experiments <LucideIcon Name="arrow-up-right" Size="16" /></a>
             <div role="group" aria-label="Color mode" class="studio-modes">
@@ -58,6 +59,7 @@
                          data-accent-label="@Flag(AccentLabel)" data-solid="@Flag(Current.Solid)" data-ink="@Current.Ink">
                     <img data-glass-backdrop="local" src="@Current.Image" alt="@Current.Description" />
                     @if (Demo == "fields") { <FieldStudio /> }
+                    else if (Demo == "editors") { <EditorStudio Readonly="@(EditorMode == "readonly")" Disabled="@(EditorMode == "disabled")" /> }
                     else if (Demo == "choices") { <ChoiceStudio /> }
                     else if (Demo == "overlays") { <OverlayStudio /> }
                     else if (Selection)
@@ -118,7 +120,7 @@
                 }
                 @if (Preset == MaterialPreset.Liquid)
                 {
-                    <span><LucideIcon Name="pointer" Size="16" /> @(Demo == "overlays" ? "Open a menu" : Selection ? "Drag either selection" : "Press and drag a control")</span>
+                    <span><LucideIcon Name="pointer" Size="16" /> @(Demo == "editors" ? "Edit the caption" : Demo == "overlays" ? "Open a menu" : Selection ? "Drag either selection" : "Press and drag a control")</span>
                 }
             </div>
         </div>
@@ -147,6 +149,19 @@
                     <input id="studio-card-opacity" type="range" min="0" max="100" step="1"
                            @bind="CardOpacity" @bind:event="oninput" aria-valuetext="@($"{CardOpacity}%")"
                            style="--progress:@CardOpacity%" />
+                </div>
+            }
+            @if (Demo == "editors")
+            {
+                <div class="studio-field">
+                    <div class="studio-line">
+                        <label for="studio-edit-mode">Field state</label>
+                        <select id="studio-edit-mode" @bind="EditorMode">
+                            <option value="editable">Editable</option>
+                            <option value="readonly">Read-only</option>
+                            <option value="disabled">Disabled</option>
+                        </select>
+                    </div>
                 </div>
             }
             @if ((Selection || Demo == "choices") && Preset == MaterialPreset.Liquid)
@@ -186,6 +201,7 @@
                         }
                         @foreach (var field in group.Fields)
                         {
+                            if (Demo == "editors" && field.Key is "accent-tint" or "hover-tint" or "pressed-tint" or "fade") continue;
                             var value = Settings.Read(field, Dark);
                             var id = $"studio-{field.Key}";
                             var blocked = Inactive(field);
@@ -307,19 +323,21 @@
         await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/studio/selection-trace.js");
     }
 
-    private bool Extended => Demo is "fields" or "choices" or "overlays";
+    private bool Extended => Demo is "fields" or "choices" or "overlays" or "editors";
     private string Heading => Demo switch
     {
-        "fields" => "Sliders & switch", "choices" => "Choices", "overlays" => "Overlays",
+        "editors" => "Text fields", "fields" => "Sliders & switch", "choices" => "Choices", "overlays" => "Overlays",
         "selection" => "Nav & segments", _ => "Button & Toggle"
     };
     private bool ShowGroup(string name) => name switch
     {
+        "Field shape" => Demo == "editors",
         "Track & thumb" => Demo == "fields",
         "Tabs & choices" => Demo == "choices",
         "Panel motion" => Demo == "overlays",
         "Selection motion" => Selection || Demo == "choices",
-        "Press & stretch" => !Selection && Demo != "fields",
+        "Press & stretch" => !Selection && Demo is not ("fields" or "editors"),
+        "Press" => Demo != "editors",
         _ => Demo != "fields" || Preset != MaterialPreset.Liquid
     };
     private string? Day = "one", Section = "explore";
@@ -334,6 +352,7 @@
         if (Selection || Extended) Stop();
     }
 
+    private string EditorMode = "editable";
     private int CardOpacity = 60;
     private bool AccentLabel;
     private int Index;

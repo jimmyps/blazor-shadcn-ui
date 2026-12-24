@@ -9,7 +9,7 @@
         Required="@Required" Rows="@Rows" Cols="@Cols" Wrap="@Wrap" Autocomplete="@Autocomplete"
         MaxLength="@MaxLength" MinLength="@MinLength" InputMode="@InputMode" Autofocus="@Autofocus" Spellcheck="@Spellcheck"
         AriaLabel="@AriaLabel" AriaDescribedBy="@AriaDescribedBy" AriaInvalid="@AriaInvalid" ShowValidationError="@ShowValidationError"
-        data-slot="textarea-control" />
+        data-slot="textarea-control" @attributes="EditorAttributes" />
 }
 else
 {
@@ -34,5 +34,18 @@ else
     aria-label="@AriaLabel"
     aria-describedby="@AriaDescribedBy"
     aria-invalid="@(EffectiveAriaInvalid?.ToString().ToLower())"
-    data-slot="textarea-control"></textarea>
+    data-slot="textarea-control" @attributes="EditorAttributes"></textarea>
+}
+
+@if (Material != MaterialPreset.Classic)
+{
+    <EditorSurface Material="@Material" Anchor="@EditorAnchor" />
+}
+
+@code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? _editorAnchor;
+    private string EditorAnchor => _editorAnchor ??= $"--neo-editor-{Guid.NewGuid():N}";
+    private Dictionary<string, object>? EditorAttributes => Material == MaterialPreset.Classic
+        ? null : EditorSurface.Attributes(Material, EditorAnchor, AdditionalAttributes);
 }

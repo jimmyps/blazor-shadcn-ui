@@ -1,6 +1,6 @@
 # NeoUI Glass Lab
 
-The branch integrates opt-in materials into NeoUI Button, Toggle, BottomNav and non-scrollable single-select ToggleGroup. The Glass Lab at `/experiments/glass` retains the broader control experiments. Package versions and release configuration are unchanged.
+The branch integrates opt-in materials into NeoUI buttons, navigation, choices, floating surfaces and text fields. The Glass Lab at `/experiments/glass` retains the broader control experiments. Package versions and release configuration are unchanged.
 
 [Roadmap](glass-roadmap.md) · [Live material switching and component architecture](glass-material.md)
 
@@ -9,6 +9,7 @@ The branch integrates opt-in materials into NeoUI Button, Toggle, BottomNav and 
 - `/experiments/neoui` opens **Component Lab** for real NeoUI Button and Toggle controls using a scoped material provider.
 - `/experiments/neoui?demo=selection` opens **Nav & segments** in the same lab.
 - Append `&trace=1` to that route to diagnose a missed drag. The readout below the preview shows pickup, last movement and release coordinates in CSS pixels, early capture loss or cancellation, button clicks and the committed selection. It keeps the last three gestures locally until you leave the page.
+- `/experiments/neoui?demo=editors` opens **Text fields** with a standalone Input and Textarea.
 - `/components/button`, `/components/toggle`, `/components/bottom-nav` and `/components/toggle-group` use **Change theme → Styles & Layout → Material**.
 
 - `/experiments/glass` opens Field Notes with the original navigation, artwork, compound lens and optical quality selector.
@@ -28,13 +29,14 @@ The backdrop strip has three illustrations and five solid colors (White, Ivory, 
 
 Choose **Nav & segments** to try the trip planner. Drag between Explore, Trails and Stays, then change the day. The title reflects both values. Try the four materials and change backdrops without losing the itinerary. Open **Selection motion** to tune the nav and segment scales independently or change the shared drag and release settings. The [provider contract](glass-material.md#selection-bars-in-the-provider) lists the CSS variables and keyboard behavior.
 
-On the three card samples below, use **Card background opacity** under the material swatches to adjust the sample fill from 0% to 100%. It starts at 60%. The same value stays in place while you compare materials and color modes. The card blur stays fixed, and the exported theme CSS only contains control settings.
+On the card samples below, use **Card background opacity** under the material swatches to adjust the sample fill from 0% to 100%. It starts at 60%. The same value stays in place while you compare materials and color modes. The card blur stays fixed, and the exported theme CSS only contains control settings.
 
 | Lab view | Controls and settings |
 | --- | --- |
 | `/experiments/neoui?demo=fields` | Switch previews the grid state during a drag. Change the exposure or either end of the focus range. Under **Track & thumb** tune tint, stretch, damping, lift, value zoom, tick opacity and the two color transitions. |
 | `/experiments/neoui?demo=choices` | Drag Photo to Burst, change the timer, select a file format and toggle Save location. **Tabs & choices** adjusts the lens and label scale independently, group radius, radio and checkbox size and checkbox corners. |
 | `/experiments/neoui?demo=overlays` | Choose a location with Select or Actions → Jump to. Try Info, or right-click the location for the context menu. **Panel motion** changes radius, panel tint, opening and closing time. |
+| `/experiments/neoui?demo=editors` | Edit the title and caption, clear the title to see validation or select text while switching materials. **Field state** compares editable, read-only and disabled controls. **Field shape** sets the radius by material and palette. |
 
 **Adaptive contrast** is opt-in. Enable it under **Surface**, then try **Ink** in Light and **White** in Dark with Liquid selected. **Contrast boosted** next to the renderer indicates that a control detected a difficult background. Toggle **Adaptive contrast** under **Surface** to compare with the base tint. **Contrast limits** sets a minimum tint and maximum press highlight for each palette. Selected favorites keep their accent fill. See [compact control defaults](glass-material.md#adaptive-contrast-for-compact-liquid-controls) for scope and limitations.
 

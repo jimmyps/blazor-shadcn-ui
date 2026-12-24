@@ -24,5 +24,21 @@
        aria-label="@AriaLabel"
        aria-describedby="@AriaDescribedBy"
        aria-invalid="@(EffectiveAriaInvalid?.ToString().ToLower())"
-       @attributes="AdditionalAttributes"
+       @attributes="@(EditorAnchor is { } anchor ? EditorSurface.Attributes(Material, anchor, AdditionalAttributes) : AdditionalAttributes)"
        @ref="_elementReference" />
+
+@if (EditorAnchor is { } name)
+{
+    <EditorSurface Material="@Material" Anchor="@name" />
+}
+
+@code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? _editorAnchor;
+
+    // Embedded search boxes, grouped and formatted inputs have their own chrome.
+    private string? EditorAnchor => Material == MaterialPreset.Classic || this is BrowserFormattedInput ||
+        Type == InputType.File || AdditionalAttributes?.GetValueOrDefault("data-slot") is "input-group-control" ||
+        AdditionalAttributes?.GetValueOrDefault("role") is "combobox" || AdditionalAttributes?.ContainsKey("data-neo-autofocus") == true
+        ? null : _editorAnchor ??= $"--neo-editor-{Guid.NewGuid():N}";
+}

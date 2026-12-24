@@ -218,7 +218,7 @@ neo-material-face {
 }
 /* Preserve semantic fills and any stronger user tint. The detector only
    marks the face, so selecting a Toggle needs no JS remeasurement. */
-:where([data-neo-selection],button:not([data-neo-variant=Default],[data-neo-variant=Destructive],[aria-pressed=true])) > neo-material-face[data-contrast-boost] {
+:where([data-neo-selection],[data-neo-chrome=editor],button:not([data-neo-variant=Default],[data-neo-variant=Destructive],[aria-pressed=true])) > neo-material-face[data-contrast-boost] {
     --glass-tint:max(var(--base-tint),var(--neo-liquid-contrast-tint));
     --press-intensity:min(var(--neo-liquid-press-intensity),var(--neo-liquid-contrast-highlight));
 }
@@ -594,4 +594,37 @@ neo-material-face[data-panel] {
 }
 @media (forced-colors:active),(prefers-reduced-transparency:reduce),(prefers-contrast:more) {
     [data-neo-chrome=panel][data-neo-material=Liquid] { background:Canvas; color:CanvasText; border:1px solid CanvasText; }
+}
+
+/* Keep the native control in normal flow. Each decoration has a unique
+   anchor so adjacent fields, including repeated form rows, stay independent. */
+[data-neo-chrome=editor] { display:none; }
+[data-neo-editor=Liquid], [data-neo-chrome=editor][data-neo-material=Liquid] { --editor-radius:var(--neo-liquid-editor-radius,14px); }
+[data-neo-editor=Sculpted], [data-neo-chrome=editor][data-neo-material=Sculpted] { --editor-radius:var(--neo-sculpted-editor-radius,14px); }
+[data-neo-editor=Frosted], [data-neo-chrome=editor][data-neo-material=Frosted] { --editor-radius:var(--neo-frosted-editor-radius,14px); }
+[data-neo-editor] {
+    border-radius:var(--editor-radius);
+    color:var(--foreground);
+    background:var(--background);
+}
+[data-neo-editor]:focus { outline:2px solid var(--ring,currentColor);outline-offset:2px; }
+[data-neo-editor][aria-invalid=true] { outline:2px solid var(--destructive,#c43030);outline-offset:1px; }
+[data-neo-editor][aria-invalid=true]:focus { outline-offset:3px; }
+@supports (position-anchor:--editor) and (width:anchor-size(width)) {
+    [data-neo-editor] {
+        position:relative; z-index:1;
+        border-color:transparent; box-shadow:none; background:transparent;
+        caret-color:currentColor; user-select:text; -webkit-user-select:text;
+    }
+    [data-neo-chrome=editor] {
+        display:block; position:absolute; pointer-events:none; z-index:0;
+        left:anchor(left); top:anchor(top); width:anchor-size(width,0px); height:anchor-size(height,0px);
+        border-radius:var(--editor-radius);
+    }
+    [data-neo-editor]:disabled + [data-neo-chrome=editor] { opacity:.55; }
+}
+@media (forced-colors:active),(prefers-reduced-transparency:reduce),(prefers-contrast:more) {
+    [data-neo-chrome=editor] { display:none; }
+    [data-neo-editor] { background:Canvas; color:CanvasText; border:1px solid CanvasText; }
+    [data-neo-editor]:focus { outline-color:Highlight; }
 }

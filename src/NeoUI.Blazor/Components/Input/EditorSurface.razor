@@ -1,0 +1,29 @@
+@namespace NeoUI.Blazor
+@attribute [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+
+@* An anchored sibling keeps the native editor mounted when a live theme
+   changes. The browser owns caret, composition, selection and resizing. *@
+<span data-neo-chrome="editor" data-neo-material="@Material" style="position-anchor:@Anchor" aria-hidden="true" inert>
+    @if (Material == MaterialPreset.Liquid)
+    {
+        <neo-material-face aria-hidden="true" inert></neo-material-face>
+    }
+</span>
+
+@code {
+    /// <summary>Unique CSS anchor of the native editor.</summary>
+    [Parameter, EditorRequired] public string Anchor { get; set; } = default!;
+    /// <summary>Material inherited by the editor.</summary>
+    [Parameter, EditorRequired] public MaterialPreset Material { get; set; }
+
+    internal static Dictionary<string, object> Attributes(MaterialPreset material, string anchor, Dictionary<string, object>? original)
+    {
+        var attributes = original is null
+            ? new Dictionary<string, object>()
+            : new Dictionary<string, object>(original, StringComparer.OrdinalIgnoreCase);
+        attributes.TryGetValue("style", out var style);
+        attributes["style"] = style is null ? $"anchor-name:{anchor}" : $"{style};anchor-name:{anchor}";
+        attributes["data-neo-editor"] = material.ToString();
+        return attributes;
+    }
+}

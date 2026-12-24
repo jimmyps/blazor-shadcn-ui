@@ -310,3 +310,13 @@ neo-selection-trace {
 @media (prefers-reduced-transparency:reduce), (prefers-contrast:more), (forced-colors:active) {
     .studio-scene .studio-desk { background:var(--background); backdrop-filter:none; }
 }
+
+.studio-editors .studio-row { margin-bottom:7px; font-size:13px; font-weight:550; }
+.studio-editors [role=alert] { color:#8f1828; background:#ffefef; border-radius:6px; padding-inline:6px; }
+.studio-editors input,.studio-editors textarea { width:100%; font-size:16px; padding:10px 14px; }
+.studio-editors input { height:44px; }
+.studio-editors textarea { line-height:1.45; min-height:96px; max-height:180px; resize:vertical; }
+@media(max-width:850px) {
+    .studio-scene:has(.studio-editors) { min-height:320px; }
+    .studio-editors textarea { max-height:152px; }
+}

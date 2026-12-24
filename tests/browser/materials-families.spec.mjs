@@ -449,3 +449,77 @@ test('Liquid menu branches fade together in place and release their glass after 
         await closed();
         assert.equal(await actions.evaluate(el=>document.activeElement===el),true);
     }));
+
+test('Text fields keep native selection, draft and validation while the material changes',()=>
+    lab('editors',async (page,scene,preset)=>{
+        const title = scene.getByLabel('Photo title');
+        const caption = scene.getByLabel('Caption',{exact:true});
+        const faces = scene.locator('[data-neo-chrome=editor] neo-material-face[data-glass-ready]');
+        await faces.nth(1).waitFor();
+        const aligned = () => page.waitForFunction(()=>{
+            const fields = [...document.querySelectorAll('.studio-editors [data-neo-editor]')];
+            return fields.length === 2 && fields.every(field=>{
+                const a = field.getBoundingClientRect(), b = field.nextElementSibling.getBoundingClientRect();
+                return ['x','y','width','height'].every(k=>Math.abs(a[k]-b[k])<1);
+            });
+        });
+        await aligned();
+        await page.locator('#studio-editor-radius').evaluate(el=>{
+            el.value='19';
+            el.dispatchEvent(new Event('input',{bubbles:true}));
+        });
+        await page.waitForFunction(()=>[...document.querySelectorAll('.studio-editors input,.studio-editors neo-material-face')]
+            .every(el=>getComputedStyle(el).borderTopLeftRadius==='19px'));
+        assert.match(await page.getByLabel('Theme CSS').inputValue(), /--neo-liquid-editor-radius:\s*19px/);
+        const mode = page.getByLabel('Field state');
+        await mode.selectOption('readonly');
+        await scene.locator('textarea[readonly]').waitFor();
+        assert.equal(await title.isEditable(),false);
+        await mode.selectOption('disabled');
+        await scene.locator('input:disabled').waitFor();
+        assert.equal(await caption.isEnabled(),false);
+        await mode.selectOption('editable');
+        await scene.locator('textarea:enabled:not([readonly])').waitFor();
+        await title.fill('');
+        await scene.getByRole('alert').waitFor();
+        assert.equal(await title.getAttribute('aria-invalid'),'true');
+        await title.fill('North beach');
+        await scene.getByRole('alert').waitFor({state:'detached'});
+        await title.press('Tab');
+        assert.ok(await caption.evaluate(el=>document.activeElement===el && el.matches(':focus-visible')));
+        await caption.fill('A walk by the water');
+        await scene.locator('output',{hasText:'19 / 160'}).waitFor();
+        const original = await caption.elementHandle();
+        await caption.evaluate(el=>el.setSelectionRange(2,6));
+        for (const material of ['Frosted','Sculpted','Classic','Liquid']) {
+            await preset(material);
+            assert.ok(await caption.evaluate((el,node)=>el===node,original));
+            assert.deepEqual(await caption.evaluate(el=>[el.value,el.selectionStart,el.selectionEnd]),
+                ['A walk by the water',2,6]);
+            if (material === 'Classic') {
+                assert.equal(await scene.locator('[data-neo-editor],[data-neo-chrome=editor]').count(),0);
+            } else await aligned();
+        }
+        await faces.nth(1).waitFor();
+        await page.setViewportSize({width:390,height:844});
+        await caption.evaluate(el=>el.style.height='143px');
+        await aligned();
+        // Composition stays on the same native textarea. Only the committed
+        // value reaches the live counter.
+        await caption.evaluate(el=>{
+            el.focus();
+            el.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));
+            el.value='海';
+            el.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true}));
+        });
+        assert.equal(await scene.locator('output').textContent(),'19 / 160');
+        await caption.evaluate(el=>{
+            el.value='海岸';
+            el.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true}));
+            el.blur();
+        });
+        await scene.locator('output',{hasText:'2 / 160'}).waitFor();
+        await title.fill('');
+        await scene.getByRole('alert').waitFor();
+        assert.equal(await caption.inputValue(),'海岸');
+    }));
