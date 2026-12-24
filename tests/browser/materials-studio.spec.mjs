@@ -209,11 +209,23 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
             await scene(name);
             await page.waitForFunction(()=>document.querySelector('.studio-scene img').naturalWidth === 1);
             await engine('webgl-picture');
+            // A partial repaint must expose the exact color sampled by WebGL,
+            // even when the stretched image isn't painted behind the control.
+            const color=await page.locator('.studio-scene').evaluate(async el=>{
+                const source=el.querySelector('img[data-glass-backdrop]');
+                await source.decode();
+                const ctx=document.createElement('canvas').getContext('2d');
+                ctx.drawImage(source,0,0);
+                const [r,g,b]=ctx.getImageData(0,0,1,1).data;
+                return {paint:getComputedStyle(el).backgroundColor,texture:`rgb(${r}, ${g}, ${b})`};
+            });
+            assert.equal(color.paint,color.texture,name);
         }
         await mode('Dark');
         await scene('Ink');
         await button('Next scene').click();
         await scene('Stillwater');
+        await page.locator('.studio-scene img[data-glass-backdrop]').waitFor({state:'visible'});
         await favorite(true);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
         assert.equal(await stored(),original);

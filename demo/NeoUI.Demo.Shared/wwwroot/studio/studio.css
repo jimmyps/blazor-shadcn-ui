@@ -76,6 +76,9 @@
 .studio-scene > :not(img) { position:absolute; z-index:1; }
 .studio-counter { left:var(--pad); top:var(--pad); height:52px; font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:.075em; gap:12px; text-shadow:0 1px 5px #001c27aa; }
 .studio-counter i { height:1px; width:48px; background:currentColor; opacity:.85; }
+/* The scene paints its own solid color. Keep the 1px image sized for
+   WebGL sampling without repainting a stretched SVG behind the moving lens. */
+.studio-scene[data-solid=true] > img { visibility:hidden; }
 .studio-scene[data-solid=true]::after { background:none; border-radius:inherit; box-shadow:inset 0 0 0 1px #80808038; }
 .studio-scene[data-solid=true] :is(.studio-counter,.studio-caption) { text-shadow:none; }
 .studio-scene[data-ink=dark] { color:#1a2634; }

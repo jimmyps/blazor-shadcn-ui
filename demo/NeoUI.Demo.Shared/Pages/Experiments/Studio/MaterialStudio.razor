@@ -47,7 +47,7 @@
                 </span>
             </div>
             <AppProvider Material="@Preset">
-                <section class="studio-scene" aria-label="@(Selection ? "Trip planner preview" : "Slideshow preview")" style="@Settings.Variables(Dark)" data-material="@Preset"
+                <section class="studio-scene" aria-label="@(Selection ? "Trip planner preview" : "Slideshow preview")" style="@(Settings.Variables(Dark) + Current.BackdropStyle)" data-material="@Preset"
                          data-solid="@Flag(Current.Solid)" data-ink="@Current.Ink">
                     <img data-glass-backdrop="local" src="@Current.Image" alt="@Current.Description" />
                     @if (Selection)
@@ -204,16 +204,17 @@
 </div>
 
 @code {
-    private sealed record Scene(string Title, string Collection, string Image, string Description, string? Ink = null)
+    private sealed record Scene(string Title, string Collection, string Image, string Description, string? Ink = null, string? Fill = null)
     {
         public bool Saved { get; set; }
-        public bool Solid => Ink is not null;
+        public bool Solid => Fill is not null;
+        public string? BackdropStyle => Solid ? $"background-color:{Fill};" : null;
 
         // Give the picture renderer the same flat color as the native backdrop.
         public static Scene Color(string name, string hex, string ink)
         {
             var svg = $"<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'><rect width='1' height='1' fill='{hex}'/></svg>";
-            return new(name, $"Solid · {hex}", "data:image/svg+xml," + Uri.EscapeDataString(svg), "", ink);
+            return new(name, $"Solid · {hex}", "data:image/svg+xml," + Uri.EscapeDataString(svg), "", ink, hex);
         }
     }
 
