@@ -128,7 +128,9 @@ Dense galleries benefit from bounding blur within each opaque preview panel. See
 
 Standalone Input and Textarea keep their native editing element across live material changes. Classic renders the original field alone. For Sculpted, Frosted and Liquid, an inert sibling tracks the control’s border box with a unique CSS anchor. Liquid uses the existing material face behind the editor. It receives no press or drag controller. The browser continues to handle selection, caret movement, composition and resizing. No text or password values are copied into the glass.
 
-Set `--neo-liquid-editor-radius`, `--neo-frosted-editor-radius` or `--neo-sculpted-editor-radius` on the provider scope. Each defaults to 14px. The usual surface, lighting and refraction variables apply. The editor keeps a visible outline for focus and invalid values. Browsers without anchor positioning keep a solid native field. Increased contrast, reduced transparency and forced colors also hide the decoration.
+Set `--neo-liquid-editor-radius`, `--neo-frosted-editor-radius` or `--neo-sculpted-editor-radius` on the provider scope. Each defaults to 14px. The usual surface, lighting and refraction variables apply.
+
+A focused Liquid field lights up along its lower edge and tints the caret for keyboard, mouse and touch input. Set `--neo-liquid-editor-focus` on the provider scope to override the theme’s primary color. The reflection uses the Liquid highlight rise and fade timings and respects reduced motion. Invalid values keep their error outline. The field becomes solid and shows a focus outline when the browser lacks anchor positioning or the user requests increased contrast, reduced transparency or forced colors.
 
 The Component Lab sample at `/experiments/neoui?demo=editors` uses browser interaction mode. Field state and card opacity affect the sample only. File inputs, formatted adapters and the embedded InputGroup and command search fields retain their existing chrome.
 

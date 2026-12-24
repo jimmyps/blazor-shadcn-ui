@@ -622,9 +622,35 @@ neo-material-face[data-panel] {
         border-radius:var(--editor-radius);
     }
     [data-neo-editor]:disabled + [data-neo-chrome=editor] { opacity:.55; }
+
+    /* Focus catches the lower edge of the glass. Reuse the idle press layer
+       and its opacity transition without transforming the native editor. */
+    [data-neo-editor=Liquid], [data-neo-chrome=editor][data-neo-material=Liquid] {
+        --editor-focus:var(--neo-liquid-editor-focus,var(--primary,var(--ring,currentColor)));
+    }
+    [data-neo-editor=Liquid][aria-invalid=true],
+    [data-neo-editor=Liquid][aria-invalid=true] + [data-neo-chrome=editor] {
+        --editor-focus:var(--destructive,#c43030);
+    }
+    [data-neo-editor=Liquid]:focus {
+        caret-color:var(--editor-focus);
+    }
+    [data-neo-editor=Liquid]:focus:not([aria-invalid=true]) { outline:none; }
+    [data-neo-chrome=editor] > neo-material-face::after {
+        background:
+            linear-gradient(to right,transparent,var(--editor-focus) 16% 84%,transparent) bottom / 100% 2px no-repeat,
+            radial-gradient(ellipse 65% 18px at 50% 100%,color-mix(in srgb,var(--editor-focus) 22%,transparent),transparent),
+            color-mix(in srgb,var(--neo-fill) 12%,transparent);
+        box-shadow:inset 0 1px 2px #fff7,0 4px 12px -5px color-mix(in srgb,var(--editor-focus) 36%,transparent);
+    }
+    [data-neo-editor=Liquid]:focus + [data-neo-chrome=editor] > neo-material-face::after {
+        opacity:1;
+        transition-duration:var(--neo-liquid-highlight-rise);
+    }
 }
 @media (forced-colors:active),(prefers-reduced-transparency:reduce),(prefers-contrast:more) {
     [data-neo-chrome=editor] { display:none; }
     [data-neo-editor] { background:Canvas; color:CanvasText; border:1px solid CanvasText; }
     [data-neo-editor]:focus { outline-color:Highlight; }
+    [data-neo-editor=Liquid]:enabled:focus { outline:2px solid Highlight; outline-offset:2px; caret-color:CanvasText; }
 }

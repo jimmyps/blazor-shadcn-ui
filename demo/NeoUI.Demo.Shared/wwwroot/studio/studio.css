@@ -33,7 +33,7 @@
     --page:#101615;
     color-scheme:dark;
 }
-.neo-studio :is(button,summary,select,input):enabled, .studio-section summary { cursor:pointer; }
+.neo-studio :is(button,select,input[type=checkbox],input[type=range]):enabled, .studio-section summary { cursor:pointer; }
 .neo-studio :focus-visible { outline:3px solid var(--primary); outline-offset:3px; }
 .studio-width { width:min(91%,1380px); margin-inline:auto; }
 .studio-bar { background:var(--background); border-bottom:1px solid var(--line); }
@@ -314,6 +314,7 @@ neo-selection-trace {
 .studio-editors .studio-row { margin-bottom:7px; font-size:13px; font-weight:550; }
 .studio-editors [role=alert] { color:#8f1828; background:#ffefef; border-radius:6px; padding-inline:6px; }
 .studio-editors input,.studio-editors textarea { width:100%; font-size:16px; padding:10px 14px; }
+.studio-editors :is(input,textarea):enabled { cursor:text; }
 .studio-editors input { height:44px; }
 .studio-editors textarea { line-height:1.45; min-height:96px; max-height:180px; resize:vertical; }
 @media(max-width:850px) {

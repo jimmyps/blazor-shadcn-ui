@@ -450,6 +450,48 @@ test('Liquid menu branches fade together in place and release their glass after 
         assert.equal(await actions.evaluate(el=>document.activeElement===el),true);
     }));
 
+test('Liquid editor focus follows the caret and preserves validation and contrast cues',()=>
+    lab('editors',async (page,scene,preset)=>{
+        const title = scene.getByLabel('Photo title');
+        const caption = scene.getByLabel('Caption',{exact:true});
+        await scene.locator('[data-neo-chrome=editor] neo-material-face[data-glass-ready]').nth(1).waitFor();
+        const checkFocus = async field=>{
+            await page.waitForFunction(()=>{
+                const fields = [...document.querySelectorAll('.studio-editors [data-neo-editor]')];
+                return fields.every(el=>Number(getComputedStyle(el.nextElementSibling.firstElementChild,'::after').opacity)
+                    === (document.activeElement===el ? 1 : 0));
+            });
+            assert.deepEqual(await field.evaluate(el=>{
+                const style = getComputedStyle(el);
+                return [el===document.activeElement,style.cursor,style.outlineStyle,style.caretColor];
+            }),[true,'text','none','rgb(85, 102, 204)']);
+        };
+        await scene.evaluate(el=>el.style.setProperty('--neo-liquid-editor-focus','#5566cc'));
+        await title.click();
+        await checkFocus(title);
+        await page.keyboard.press('Tab');
+        await checkFocus(caption);
+        const outline = () => title.evaluate(el=>getComputedStyle(el).outlineStyle);
+        await title.fill('');
+        await scene.getByRole('alert').waitFor();
+        assert.equal(await outline(),'solid');
+        await title.fill('East Pier');
+        await scene.getByRole('alert').waitFor({state:'detached'});
+        if (!wk) {
+            await page.emulateMedia({forcedColors:'active'});
+            await title.focus();
+            assert.equal(await outline(),'solid');
+            assert.equal(await title.evaluate(el=>getComputedStyle(el.nextElementSibling).display),'none');
+            await page.emulateMedia({forcedColors:'none'});
+        }
+        for (const name of ['Frosted','Sculpted','Classic']) {
+            await preset(name);
+            await title.focus();
+            assert.equal(await outline(),'solid');
+            assert.equal(await title.evaluate(el=>getComputedStyle(el).cursor),'text');
+        }
+    }));
+
 test('Text fields keep native selection, draft and validation while the material changes',()=>
     lab('editors',async (page,scene,preset)=>{
         const title = scene.getByLabel('Photo title');
