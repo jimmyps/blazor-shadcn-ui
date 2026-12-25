@@ -633,19 +633,35 @@ neo-material-face[data-panel] {
         --editor-focus:var(--destructive,#c43030);
     }
     [data-neo-editor=Liquid]:focus {
-        caret-color:var(--editor-focus);
+        --caret-tint:calc(100% * var(--neo-liquid-editor-focus-enabled,1) * var(--neo-liquid-editor-focus-caret,1));
+        caret-color:color-mix(in srgb,var(--editor-focus) var(--caret-tint),currentColor);
     }
     [data-neo-editor=Liquid]:focus:not([aria-invalid=true]) { outline:none; }
-    [data-neo-chrome=editor] > neo-material-face::after {
-        background:
-            linear-gradient(to right,transparent,var(--editor-focus) 16% 84%,transparent) bottom / 100% 2px no-repeat,
-            radial-gradient(ellipse 65% 18px at 50% 100%,color-mix(in srgb,var(--editor-focus) 22%,transparent),transparent),
-            color-mix(in srgb,var(--neo-fill) 12%,transparent);
-        box-shadow:inset 0 1px 2px #fff7,0 4px 12px -5px color-mix(in srgb,var(--editor-focus) 36%,transparent);
+    [data-neo-editor=Liquid]:focus + [data-neo-chrome=editor] {
+        --editor-focus-active:1;
+        --editor-focus-duration:var(--neo-liquid-editor-focus-rise,var(--neo-liquid-highlight-rise));
     }
-    [data-neo-editor=Liquid]:focus + [data-neo-chrome=editor] > neo-material-face::after {
-        opacity:1;
-        transition-duration:var(--neo-liquid-highlight-rise);
+    [data-neo-chrome=editor] > neo-material-face::after {
+        --line-strength:calc(var(--neo-liquid-editor-focus-line,1) * var(--neo-liquid-editor-focus-strength,100%));
+        --line-color:color-mix(in srgb,var(--editor-focus) var(--line-strength),transparent);
+        --bloom:calc(var(--neo-liquid-editor-focus-line,1) * var(--neo-liquid-editor-focus-bloom,22%));
+        --ring-width:calc(var(--neo-liquid-editor-focus-ring,0) * var(--neo-liquid-editor-focus-width,2px));
+        opacity:calc(var(--editor-focus-active,0) * var(--neo-liquid-editor-focus-enabled,1));
+        outline:var(--ring-width) solid color-mix(in srgb,var(--editor-focus) var(--neo-liquid-editor-focus-opacity,85%),transparent);
+        outline-offset:var(--neo-liquid-editor-focus-offset,2px);
+        background:
+            linear-gradient(to right,transparent,var(--line-color) 16% 84%,transparent)
+                bottom / var(--neo-liquid-editor-focus-length,100%) var(--neo-liquid-editor-focus-thickness,2px) no-repeat,
+            radial-gradient(ellipse 65% 18px at 50% 100%,color-mix(in srgb,var(--editor-focus) var(--bloom),transparent),transparent),
+            color-mix(in srgb,var(--neo-fill) var(--neo-liquid-editor-focus-tint,12%),transparent);
+        box-shadow:
+            inset 0 1px 2px rgb(255 255 255 / var(--neo-liquid-editor-focus-light,47%)),
+            0 4px var(--neo-liquid-editor-focus-blur,12px) -5px color-mix(in srgb,var(--editor-focus) var(--neo-liquid-editor-focus-glow,36%),transparent);
+    }
+    @media (prefers-reduced-motion:no-preference) {
+        [data-neo-chrome=editor] > neo-material-face::after {
+            transition-duration:var(--editor-focus-duration,var(--neo-liquid-editor-focus-fade,var(--neo-liquid-highlight-fade)));
+        }
     }
 }
 @media (forced-colors:active),(prefers-reduced-transparency:reduce),(prefers-contrast:more) {

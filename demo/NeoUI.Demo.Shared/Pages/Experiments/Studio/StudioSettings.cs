@@ -7,12 +7,16 @@ namespace NeoUI.Demo.Shared.Pages.Experiments.Studio;
 internal sealed record StudioSetting(string Key, string Label, int Initial, int Min = 0, int Max = 100,
     string Unit = "%", int? Night = null, string[]? Options = null)
 {
+    public bool Color => Unit == "color";
     public bool Switch => Max == 1 && Options is null;
     public string SliderValue(int n) => (Unit == "half-percent" ? n / 2m : n).ToString(CultureInfo.InvariantCulture);
-    public int Parse(object? value) => Unit == "half-percent"
+    public int Parse(object? value) => Color
+        ? int.Parse(((string)value!)[1..], NumberStyles.HexNumber, CultureInfo.InvariantCulture)
+        : Unit == "half-percent"
         ? (int)(Convert.ToDecimal(value, CultureInfo.InvariantCulture) * 2) : Convert.ToInt32(value);
     public string Value(int n) => Options is not null ? Options[n] : Unit switch
     {
+        "color" => n < 0 ? "initial" : $"#{n:x6}",
         "half-percent" => SliderValue(n) + "%",
         "ratio" => (n / 100m).ToString(CultureInfo.InvariantCulture),
         "°" => $"{n}deg",
@@ -81,6 +85,26 @@ internal sealed class StudioSettings
     private static readonly StudioGroup Editor = new("Field shape", "rectangle-horizontal",
         new StudioSetting("editor-radius", "Field radius", 14, 0, 30, "px"));
 
+    private static readonly StudioGroup Focus = new("Focus style", "scan",
+        new("editor-focus-enabled", "Focus style enabled", 1, 0, 1, ""),
+        new("editor-focus", "Focus color", -1, Unit: "color"),
+        new("editor-focus-caret", "Tint caret", 1, 0, 1, ""),
+        new("editor-focus-line", "Lower reflection", 1, 0, 1, ""),
+        new("editor-focus-length", "Reflection length", 100, 10, 100),
+        new("editor-focus-thickness", "Reflection thickness", 2, 1, 6, "px"),
+        new("editor-focus-strength", "Reflection intensity", 100),
+        new("editor-focus-bloom", "Inner glow", 22),
+        new("editor-focus-ring", "Focus ring", 0, 0, 1, ""),
+        new("editor-focus-width", "Ring width", 2, 1, 6, "px"),
+        new("editor-focus-offset", "Ring offset", 2, -4, 6, "px"),
+        new("editor-focus-opacity", "Ring opacity", 85),
+        new("editor-focus-glow", "Outer glow", 36),
+        new("editor-focus-blur", "Glow blur", 12, 0, 32, "px"),
+        new("editor-focus-tint", "Surface tint", 12),
+        new("editor-focus-light", "Top highlight", 47),
+        new("editor-focus-rise", "Focus fade in", 110, 0, 600, "ms"),
+        new("editor-focus-fade", "Focus fade out", 240, 0, 800, "ms"));
+
     private readonly MaterialPreset _preset;
     public StudioGroup[] Groups { get; }
 
@@ -94,7 +118,7 @@ internal sealed class StudioSettings
     private static StudioGroup[] CreateGroups(MaterialPreset preset) => preset switch
     {
         MaterialPreset.Liquid => [
-            new("Surface", "layers",
+            Focus, new("Surface", "layers",
                 new("tint", "Tint", 35, Night: 58),
                 new("accent-tint", "Selected tint", 70),
                 new("frost", "Frost", 4, 0, 12, "px"),
@@ -175,5 +199,7 @@ internal sealed class StudioSettings
     public string Variables(bool dark, bool overridesOnly = false) =>
         string.Join("", Groups.SelectMany(g => g.Fields)
             .Where(f => !overridesOnly || Overrides(f))
+            // A theme color resolves at the field, including inside a dark subtree.
+            .Where(f => !f.Color || Read(f, dark) >= 0 || (dark && Overrides(f)))
             .Select(f => $"--neo-{_preset.ToString().ToLowerInvariant()}-{f.Key}:{f.Value(Read(f, dark))};"));
 }

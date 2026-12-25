@@ -56,6 +56,7 @@
             </div>
             <AppProvider Material="@Preset">
                 <section class="studio-scene" aria-label="@(Extended ? Heading : Selection ? "Trip planner preview" : "Slideshow preview")" style="@(Settings.Variables(Dark) + Current.BackdropStyle)" data-material="@Preset"
+                         data-preview-focus="@(Demo == "editors" && Preset == MaterialPreset.Liquid && EditorMode != "disabled" ? FocusPreview : null)"
                          data-accent-label="@Flag(AccentLabel)" data-solid="@Flag(Current.Solid)" data-ink="@Current.Ink">
                     <img data-glass-backdrop="local" src="@Current.Image" alt="@Current.Description" />
                     @if (Demo == "fields") { <FieldStudio /> }
@@ -219,6 +220,15 @@
                                         <input id="@id" type="checkbox" checked="@(value != 0)" disabled="@blocked"
                                             @onchange="e => Settings.Set(field, Dark, (bool)e.Value! ? 1 : 0)" />
                                     }
+                                    else if (field.Color)
+                                    {
+                                        var color = value < 0 ? (Dark ? "#73dfbb" : "#08755d") : field.Value(value);
+                                        <div class="studio-color">
+                                            <button class="studio-action" disabled="@(blocked || value < 0)" title="Use theme color"
+                                                    @onclick="() => Settings.Set(field, Dark, -1)">Theme</button>
+                                            <input type="color" id="@id" value="@color" disabled="@blocked" @oninput="e => SetValue(field, e)" />
+                                        </div>
+                                    }
                                     else if (field.Options is not null)
                                     {
                                         <select id="@id" value="@value" @onchange="e => SetValue(field, e)" disabled="@blocked">
@@ -233,13 +243,32 @@
                                         <output for="@id">@field.Display(value)</output>
                                     }
                                 </div>
-                                @if (!field.Switch && field.Options is null)
+                                @if (!field.Switch && !field.Color && field.Options is null)
                                 {
                                     <input type="range" id="@id" min="@field.SliderValue(field.Min)" max="@field.SliderValue(field.Max)"
                                         step="@(field.Unit == "half-percent" ? "0.5" : "1")" value="@field.SliderValue(value)" disabled="@blocked"
                                         style="--progress:@((value-field.Min)*100/(field.Max-field.Min))%" @oninput="e => SetValue(field, e)" />
                                 }
                             </div>
+                            @if (field.Key == "editor-focus-enabled")
+                            {
+                                @if (value == 0)
+                                {
+                                    <p class="studio-tip">Only the text caret indicates focus. Validation and high-contrast outlines stay visible.</p>
+                                    break;
+                                }
+                                <div class="studio-field">
+                                    <div class="studio-line">
+                                        <label for="studio-preview-focus">Preview focus</label>
+                                        <select id="studio-preview-focus" disabled="@(EditorMode == "disabled")" @bind="FocusPreview">
+                                            <option value="live">Live</option>
+                                            <option value="title">Photo title</option>
+                                            <option value="caption">Caption</option>
+                                        </select>
+                                    </div>
+                                    <p class="studio-tip">Pick a field to keep its effect visible while adjusting settings.</p>
+                                </div>
+                            }
                         }
                     </details>
                 }
@@ -298,6 +327,9 @@
         int Get(string key) => Settings.Read(Settings.Groups.SelectMany(g => g.Fields).First(f => f.Key == key), Dark);
         return field.Key switch
         {
+            "editor-focus-length" or "editor-focus-thickness" or "editor-focus-strength" or "editor-focus-bloom" => Get("editor-focus-line") == 0,
+            "editor-focus-width" or "editor-focus-offset" or "editor-focus-opacity" => Get("editor-focus-ring") == 0,
+            "editor-focus-blur" => Get("editor-focus-glow") == 0,
             "light-direction" or "light-intensity" or "light-bevel" or "shadow-offset" or "shadow-depth" or "shadow-intensity" => Get("lighting") == 0,
             "rim-light" or "rim" when Preset == MaterialPreset.Liquid => Get("crystal-rim") == 0,
             "frost" or "bend" or "depth" or "zoom" or "quality" or "dispersion" or "squircle" when
@@ -331,7 +363,7 @@
     };
     private bool ShowGroup(string name) => name switch
     {
-        "Field shape" => Demo == "editors",
+        "Field shape" or "Focus style" => Demo == "editors",
         "Track & thumb" => Demo == "fields",
         "Tabs & choices" => Demo == "choices",
         "Panel motion" => Demo == "overlays",
@@ -352,6 +384,7 @@
         if (Selection || Extended) Stop();
     }
 
+    private string FocusPreview = "live";
     private string EditorMode = "editable";
     private int CardOpacity = 60;
     private bool AccentLabel;

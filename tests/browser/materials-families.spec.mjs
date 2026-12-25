@@ -463,10 +463,17 @@ test('Liquid editor focus follows the caret and preserves validation and contras
             });
             assert.deepEqual(await field.evaluate(el=>{
                 const style = getComputedStyle(el);
-                return [el===document.activeElement,style.cursor,style.outlineStyle,style.caretColor];
-            }),[true,'text','none','rgb(85, 102, 204)']);
+                // color-mix() can serialize as either rgb() or color(srgb ...).
+                const ctx = document.createElement('canvas').getContext('2d');
+                ctx.fillStyle = style.caretColor;
+                ctx.fillRect(0,0,1,1);
+                return [el===document.activeElement,style.cursor,style.outlineStyle,...ctx.getImageData(0,0,1,1).data];
+            }),[true,'text','none',85,102,204,255]);
         };
-        await scene.evaluate(el=>el.style.setProperty('--neo-liquid-editor-focus','#5566cc'));
+        await page.getByLabel('Focus color').evaluate(el=>{
+            el.value='#5566cc';
+            el.dispatchEvent(new Event('input',{bubbles:true}));
+        });
         await title.click();
         await checkFocus(title);
         await page.keyboard.press('Tab');
@@ -490,6 +497,57 @@ test('Liquid editor focus follows the caret and preserves validation and contras
             assert.equal(await outline(),'solid');
             assert.equal(await title.evaluate(el=>getComputedStyle(el).cursor),'text');
         }
+    }));
+
+test('Liquid focus preview, ring and color overrides stay independent of real focus',()=>
+    lab('editors',async (page,scene)=>{
+        const title = scene.getByLabel('Photo title');
+        const caption = scene.getByLabel('Caption',{exact:true});
+        const faces = scene.locator('[data-neo-chrome=editor] neo-material-face[data-glass-ready]');
+        await faces.nth(1).waitFor();
+        const preview = page.getByLabel('Preview focus');
+        const enabled = page.getByLabel('Focus style enabled');
+        const color = page.getByLabel('Focus color');
+        const css = page.getByLabel('Theme CSS');
+        const visible = index => page.waitForFunction(active=>
+            [...document.querySelectorAll('.studio-editors neo-material-face')].every((el,i)=>
+                Number(getComputedStyle(el,'::after').opacity)===(active===i ? 1 : 0)),index);
+        await preview.selectOption('caption');
+        await visible(1);
+        assert.equal(await caption.evaluate(el=>el.matches(':focus')),false);
+        await title.click();
+        await visible(0);
+        await page.getByLabel('Lower reflection').uncheck();
+        assert.ok(await page.getByLabel('Reflection length').isDisabled());
+        await page.getByLabel('Focus ring',{exact:true}).check();
+        await page.getByLabel('Ring width').press('ArrowRight');
+        await visible(1);
+        assert.equal(await faces.nth(1).evaluate(el=>getComputedStyle(el,'::after').outlineWidth),'3px');
+        await color.evaluate(el=>{
+            el.value='#9060ef';
+            el.dispatchEvent(new Event('input',{bubbles:true}));
+        });
+        assert.match(await css.inputValue(),/--neo-liquid-editor-focus: #9060ef;/);
+        assert.doesNotMatch(await css.inputValue(),/preview-focus/);
+        await enabled.uncheck();
+        await title.click();
+        await visible(-1);
+        assert.match(await css.inputValue(),/--neo-liquid-editor-focus-enabled: 0;/);
+        await enabled.check();
+        await page.getByRole('button',{name:'Dark',exact:true}).click();
+        assert.equal(await color.inputValue(),'#9060ef');
+        await page.getByRole('button',{name:'Theme',exact:true}).click();
+        assert.match(await css.inputValue(),/:root.dark[^}]*--neo-liquid-editor-focus: initial;/);
+        await page.getByRole('button',{name:'Use light value for Focus color'}).click();
+        assert.equal(await color.inputValue(),'#9060ef');
+        await page.getByRole('button',{name:'Light',exact:true}).click();
+        await page.getByRole('button',{name:'Reset',exact:true}).click();
+        assert.equal(await page.getByLabel('Focus ring',{exact:true}).isChecked(),false);
+        assert.doesNotMatch(await css.inputValue(),/--neo-liquid-editor-focus:/);
+        await page.emulateMedia({reducedMotion:'reduce'});
+        await title.click();
+        await visible(0);
+        assert.equal(await faces.first().evaluate(el=>getComputedStyle(el,'::after').transitionDuration),'0s');
     }));
 
 test('Text fields keep native selection, draft and validation while the material changes',()=>

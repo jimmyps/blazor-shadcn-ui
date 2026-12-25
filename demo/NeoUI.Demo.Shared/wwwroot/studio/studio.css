@@ -157,6 +157,12 @@
 .studio-field input[type=checkbox]::after { display:block; content:""; width:17px; height:17px; border-radius:50%; background:white; box-shadow:0 1px 3px #10292244; }
 .studio-field input[type=checkbox]:checked { background:var(--primary); }
 .studio-field input[type=checkbox]:checked::after { transform:translateX(15px); }
+.studio-color { display:flex; align-items:center; gap:10px; }
+.studio-color input[type=color] { width:40px; height:28px; padding:2px; border:1px solid var(--line); border-radius:8px; cursor:pointer; }
+.studio-color input::-webkit-color-swatch-wrapper { padding:0; }
+.studio-color input::-webkit-color-swatch { border:none; border-radius:5px; }
+.studio-color input::-moz-color-swatch { border:none; border-radius:5px; }
+.studio-field .studio-tip { margin:6px 0 0; font-size:13px; }
 .studio-code textarea { display:block; background:var(--page); width:100%; padding:10px; margin-bottom:8px; border:1px solid var(--line); border-radius:10px; font:12px/1.6 monospace; }
 .studio-code button { display:inline-flex; margin-right:12px; }
 @media (max-width:1200px) { .studio-film span { display:none; } }
@@ -311,6 +317,12 @@ neo-selection-trace {
     .studio-scene .studio-desk { background:var(--background); backdrop-filter:none; }
 }
 
+/* Pin just the decoration during tuning. Actual editing always takes precedence. */
+.studio-scene[data-preview-focus=title] .studio-editors:not(:focus-within) #studio-title + [data-neo-chrome=editor],
+.studio-scene[data-preview-focus=caption] .studio-editors:not(:focus-within) #studio-caption + [data-neo-chrome=editor] {
+    --editor-focus-active:1;
+    --editor-focus-duration:var(--neo-liquid-editor-focus-rise);
+}
 .studio-editors .studio-row { margin-bottom:7px; font-size:13px; font-weight:550; }
 .studio-editors [role=alert] { color:#8f1828; background:#ffefef; border-radius:6px; padding-inline:6px; }
 .studio-editors input,.studio-editors textarea { width:100%; font-size:16px; padding:10px 14px; }

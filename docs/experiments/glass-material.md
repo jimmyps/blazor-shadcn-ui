@@ -130,7 +130,20 @@ Standalone Input and Textarea keep their native editing element across live mate
 
 Set `--neo-liquid-editor-radius`, `--neo-frosted-editor-radius` or `--neo-sculpted-editor-radius` on the provider scope. Each defaults to 14px. The usual surface, lighting and refraction variables apply.
 
-A focused Liquid field lights up along its lower edge and tints the caret for keyboard, mouse and touch input. Set `--neo-liquid-editor-focus` on the provider scope to override the theme’s primary color. The reflection uses the Liquid highlight rise and fade timings and respects reduced motion. Invalid values keep their error outline. The field becomes solid and shows a focus outline when the browser lacks anchor positioning or the user requests increased contrast, reduced transparency or forced colors.
+Liquid uses a tinted caret and a soft lower reflection by default. In **Text fields → Focus style**, choose **Live** to follow actual focus or pin **Photo title** or **Caption** while tuning. Editing either field takes precedence over the pin. The pin is local to the lab and never moves keyboard focus.
+
+Use the `--neo-liquid-editor-focus` color token to override the primary color. The following suffixes extend that token. For example, set `--neo-liquid-editor-focus-line: 0` and `--neo-liquid-editor-focus-ring: 1` for a ring without the lower reflection.
+
+| Effect | Suffixes and defaults |
+| --- | --- |
+| Custom focus and caret tint | `-enabled: 1`, `-caret: 1` |
+| Lower reflection | `-line: 1`, `-length: 100%`, `-thickness: 2px`, `-strength: 100%`, `-bloom: 22%` |
+| Ring | `-ring: 0`, `-width: 2px`, `-offset: 2px`, `-opacity: 85%` |
+| Outer glow | `-glow: 36%`, `-blur: 12px` |
+| Surface tint and top highlight | `-tint: 12%`, `-light: 47%` |
+| Fade in and out | `-rise` and `-fade` follow the Liquid highlight timings by default (110ms and 240ms). |
+
+Turning off custom focus leaves the native caret. Keep a visible focus indicator for keyboard users when designing an app theme. Invalid fields retain an error outline. Reduced motion skips the fades. The field becomes solid and shows a focus outline when the browser lacks anchor positioning or the user requests increased contrast, reduced transparency or forced colors.
 
 The Component Lab sample at `/experiments/neoui?demo=editors` uses browser interaction mode. Field state and card opacity affect the sample only. File inputs, formatted adapters and the embedded InputGroup and command search fields retain their existing chrome.
 
