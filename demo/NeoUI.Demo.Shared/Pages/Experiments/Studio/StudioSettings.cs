@@ -27,6 +27,8 @@ internal sealed record StudioSetting(string Key, string Label, int Initial, int 
 
 internal sealed record StudioGroup(string Name, string Icon, params StudioSetting[] Fields);
 
+internal enum StudioSurface { Standalone, Card, Full, Subtle, Translucent, Recessed }
+
 internal sealed class StudioSettings
 {
     private static StudioGroup Lighting(bool enabled, bool liquid = false) => new("Lighting", "sun",
@@ -105,13 +107,75 @@ internal sealed class StudioSettings
         new("editor-focus-rise", "Focus fade in", 110, 0, 600, "ms"),
         new("editor-focus-fade", "Focus fade out", 240, 0, 800, "ms"));
 
+    // Each treatment owns a light profile and sparse dark overrides. The two
+    // inexpensive treatments use the ordinary CSS renderer with zero blur.
+    private static StudioGroup[] ContainerGroups(StudioSurface surface)
+    {
+        var card = surface == StudioSurface.Card;
+        var subtle = surface == StudioSurface.Subtle;
+        var flat = surface is StudioSurface.Translucent or StudioSurface.Recessed;
+        var inset = surface == StudioSurface.Recessed;
+        var (day, night) = surface switch
+        {
+            StudioSurface.Card => (60, 68),
+            StudioSurface.Subtle => (27, 36),
+            StudioSurface.Translucent => (32, 42),
+            StudioSurface.Recessed => (18, 32),
+            _ => (35, 58)
+        };
+        var fields = new List<StudioSetting> { new("tint", "Tint", day, Night:night) };
+        if (card) fields.Add(new("radius", "Card radius", 28, 0, 52, "px"));
+        else
+        {
+            fields.Add(new("accent-tint", "Selected tint", 70));
+            fields.Add(new("editor-radius", "Field radius", 14, 0, 26, "px"));
+            fields.Add(new("button-radius", "Button radius", 22, 0, 24, "px"));
+        }
+        if (flat)
+        {
+            fields.Add(new("embedded-depth", "Inset depth", inset ? 4 : 0, 0, 12, "px"));
+            fields.Add(new("embedded-shadow", "Inset shadow", inset ? 24 : 0));
+            fields.Add(new("embedded-highlight", "Lower highlight", inset ? 48 : 0));
+            return [new("Surface", "layers", fields.ToArray()), Press];
+        }
+        fields.AddRange([
+            new("frost", "Frost", card ? 9 : subtle ? 2 : 4, 0, 12, "px"),
+            new("crystal-rim", "Crystal rim", 1, 0, 1, ""),
+            new("rim-width", "Rim width", card ? 12 : subtle ? 4 : 8, 0, card ? 32 : 14, "px"),
+            new("rim", "Rim strength", subtle ? 18 : 35, Night: subtle ? 16 : 32),
+            new("rim-light", "Rim light", subtle ? 75 : 120, 0, 200, "ratio"),
+            new("edge-contrast", "Boost edge contrast", 1, 0, 1, "")
+        ]);
+        var lighting = Lighting(true, liquid:true);
+        var optics = Optics with { Fields = Optics.Fields.Select(f => f.Key switch
+        {
+            "bend" when subtle => f with { Initial = 85 },
+            "zoom" when card || subtle => f with { Initial = card ? 100 : 110 },
+            _ => f
+        }).ToArray() };
+        if (subtle || card)
+            lighting = lighting with { Fields = lighting.Fields.Select(f => f.Key switch
+            {
+                "light-intensity" => f with { Initial = subtle ? 38 : 70 },
+                "light-bevel" => f with { Initial = card ? 8 : 2 },
+                "shadow-depth" => f with { Initial = card ? 12 : 2 },
+                "shadow-offset" => f with { Initial = card ? 8 : 2 },
+                "shadow-intensity" => f with { Initial = card ? 90 : 25 },
+                _ => f
+            }).ToArray() };
+        var surfaceGroup = new StudioGroup("Surface", "layers", fields.ToArray());
+        return card ? [surfaceGroup, lighting, optics] : [surfaceGroup, lighting, optics, Press];
+    }
+
     private readonly MaterialPreset _preset;
+    private readonly StudioSurface _surface;
     public StudioGroup[] Groups { get; }
 
-    public StudioSettings(MaterialPreset preset)
+    public StudioSettings(MaterialPreset preset, StudioSurface surface = StudioSurface.Standalone)
     {
         _preset = preset;
-        Groups = CreateGroups(preset);
+        _surface = surface;
+        Groups = surface == StudioSurface.Standalone ? CreateGroups(preset) : ContainerGroups(surface);
         Reset(true);
     }
 
@@ -196,10 +260,17 @@ internal sealed class StudioSettings
             if (field.Night is int value) _night[field.Key] = value;
     }
 
-    public string Variables(bool dark, bool overridesOnly = false) =>
-        string.Join("", Groups.SelectMany(g => g.Fields)
+    public string Variables(bool dark, bool overridesOnly = false)
+    {
+        var prefix = _surface == StudioSurface.Card ? "liquid-card" : _preset.ToString().ToLowerInvariant();
+        var flat = _surface is StudioSurface.Translucent or StudioSurface.Recessed;
+        var baseline = flat && !overridesOnly
+            ? "--neo-liquid-renderer:css;--neo-liquid-embedded-backdrop:none;--neo-liquid-lighting:0;--neo-liquid-crystal-rim:0;"
+            : "";
+        return baseline + string.Join("", Groups.SelectMany(g => g.Fields)
             .Where(f => !overridesOnly || Overrides(f))
             // A theme color resolves at the field, including inside a dark subtree.
             .Where(f => !f.Color || Read(f, dark) >= 0 || (dark && Overrides(f)))
-            .Select(f => $"--neo-{_preset.ToString().ToLowerInvariant()}-{f.Key}:{f.Value(Read(f, dark))};"));
+            .Select(f => $"--neo-{prefix}-{f.Key}:{f.Value(Read(f, dark))};"));
+    }
 }

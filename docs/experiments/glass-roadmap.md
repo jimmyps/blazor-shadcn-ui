@@ -8,7 +8,7 @@ The [Materials](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/gla
 
 ## Component Lab rollout
 
-The accepted foundation at `1241607` covers Button, Toggle, BottomNav and single-select non-scrollable ToggleGroup. The first three waves below are integrated in the provider-backed [Component Lab](glass.md#component-lab). Keep the raw experiments as visual references. Tune light and dark defaults independently of the rollout. Wave 4 starts with [Input and Textarea](glass-material.md#text-fields). Next, combine field and floating surfaces in Combobox, followed by pickers. Preserve one editing target and one lens per field when composing these controls.
+The accepted foundation at `1241607` covers Button, Toggle, BottomNav and single-select non-scrollable ToggleGroup. The first three waves below are integrated in the provider-backed [Component Lab](glass.md#component-lab). Keep the raw experiments as visual references. Tune light and dark defaults independently of the rollout. Wave 4 starts with [Input and Textarea](glass-material.md#text-fields). The [Liquid Card study](glass-material.md#liquid-card) brings the first Wave 5 container forward to compare embedded treatments before combining field and floating surfaces in Combobox and pickers. Check both palettes, nested sampling and physical Safari scrolling before choosing defaults for other containers. Preserve one editing target and one lens per field when composing these controls.
 
 | Wave | Component order | What to verify |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ The accepted foundation at `1241607` covers Button, Toggle, BottomNav and single
 | 2 · Choices | Tabs → ButtonGroup → RadioGroup → Checkbox | One moving selection or shared group surface, visible focus, mixed and disabled states |
 | 3 · Floating surfaces | Popover → DropdownMenu → ContextMenu → Select | Trigger handoff, placement, independent dismissal, scoped theme and keyboard focus across portals |
 | 4 · Fields | Input, Textarea, Combobox and pickers | Caret, selection, validation, IME and mobile keyboards |
-| 5 · Larger surfaces | AppBar, Sidebar, Dialog, Sheet and Drawer | Contrast and frame pacing with text moving underneath |
+| 5 · Larger surfaces | Card (lab) → AppBar, Sidebar, Dialog, Sheet and Drawer | Contrast and frame pacing with text moving underneath |
 | 6 · Composite controls | Pagination, Calendar, grids and editors | Reuse action, field and panel treatments. Adding data rows should add no lenses. |
 
 Keep the public Razor API, bindings and Classic rendering stable. Add each family to the provider-backed Component Lab with live presets, inheritable dark overrides and CSS export. Reuse browser primitives for movement and keep per-frame work out of Blazor. Compare held and resting frames, drag intervals, map fits, uploads and cleanup in Chromium and WebKit. Physical Safari scrolling, high-refresh displays, screen readers and power measurements remain parallel release checks.

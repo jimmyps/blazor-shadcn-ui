@@ -333,3 +333,58 @@ neo-selection-trace {
     .studio-scene:has(.studio-editors) { min-height:320px; }
     .studio-editors textarea { max-height:152px; }
 }
+
+/* Real Card and its ordinary NeoUI children share one editable sample. */
+.studio-scene:has(.studio-album) {
+    --card:var(--background); --card-foreground:var(--foreground);
+    min-height:420px;
+}
+.studio-scene .studio-album {
+    width:min(406px,calc(100% - 40px)); left:50%; top:50%; transform:translate(-50%,-50%);
+    padding:28px; color:var(--foreground);
+}
+.studio-album:not([data-neo-card]) { background:var(--background); border-radius:24px; }
+.studio-album [data-slot=card-content] { display:grid; gap:21px; padding:0; }
+.album-heading,.album-actions,.album-field [role=group],.album-actions button { display:flex; align-items:center; }
+.album-heading { gap:10px; }
+.album-heading h2 { font-size:21px; font-weight:650; letter-spacing:-.035em; }
+.album-heading span { margin-left:auto; font-size:13px; font-weight:540; }
+.album-field { display:grid; gap:7px; font-weight:560; font-size:13px; }
+.album-field input { font-size:16px; padding:10px 14px; height:44px; width:100%; cursor:text; font-weight:440; }
+.album-field [role=group] { width:100%; }
+.album-field [role=radio] { flex:1; padding:0 4px; min-width:0; font-size:14px; font-weight:580; min-height:38px; }
+.album-actions { gap:14px; padding-top:2px; }
+.album-actions button { justify-content:center; height:44px; flex:1; font-weight:600; font-size:14px; padding:0 10px; gap:7px; }
+.album-actions button:last-child { flex:1.45; }
+.album-actions .neo-material-label { gap:7px; }
+.container-label { margin-bottom:10px; font-size:14px; font-weight:600; }
+.container-choices,.container-target { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.container-choices button,.container-target button { min-height:38px; font-weight:540; font-size:13px; border-radius:10px; }
+.container-choices button { border:1px solid var(--line); }
+.container-choices button[aria-pressed=true] { background:var(--accent); color:var(--accent-foreground); border-color:var(--primary); }
+.container-target { margin:22px 0 10px; background:var(--secondary); padding:4px; border-radius:13px; }
+.container-target button { min-height:33px; color:var(--muted-ink); }
+.container-target button[aria-pressed=true] { color:var(--foreground); background:var(--background); box-shadow:0 1px 4px #0923311f; }
+.container-target + .studio-tip { font-size:13px; margin-bottom:16px; }
+.album-engine b,.embedded-engine b { font-weight:600; }
+.album-engine b::after,.embedded-engine b::after { content:"CSS"; }
+.studio-preview:has([data-neo-chrome=card] [data-glass-renderer=native-svg-backdrop]) .album-engine b::after,
+.studio-preview:has(.album-actions [data-glass-renderer=native-svg-backdrop]) .embedded-engine b::after { content:"SVG"; }
+.studio-preview:has([data-neo-chrome=card] [data-glass-renderer=webgl-picture]) .album-engine b::after,
+.studio-preview:has(.album-actions [data-glass-renderer=webgl-picture]) .embedded-engine b::after { content:"WebGL 2"; }
+.studio-preview:has([data-neo-chrome=card] [data-glass-renderer=svg-artwork]) .album-engine b::after,
+.studio-preview:has(.album-actions [data-glass-renderer=svg-artwork]) .embedded-engine b::after { content:"SVG art"; }
+@media(max-width:850px) {
+    .studio-scene:has(.studio-album) { min-height:354px; }
+    .studio-scene .studio-album { width:min(380px,calc(100% - 28px)); padding:20px; }
+    .studio-album [data-slot=card-content] { gap:15px; }
+    .album-heading h2 { font-size:18px; }
+    .album-heading span { font-size:12px; }
+    .album-actions { gap:9px; }
+    .album-actions button,.album-field [role=radio] { font-size:13px; padding-inline:4px; }
+    .studio-engine:has(.album-engine) { column-gap:6px; row-gap:0; max-width:150px; }
+}
+@media(max-width:370px) {
+    .album-actions svg,.album-heading > svg { display:none; }
+    .studio-scene .studio-album { padding:16px; }
+}

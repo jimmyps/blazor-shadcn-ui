@@ -76,6 +76,8 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
                 // Grouped buttons share their parent's renderer but keep individual feedback.
                 if (grouped) return () => this.toggleAttribute('data-recessed', recessed);
                 const settings = optics(this, css);
+                // Use the panel size budget without portal or morph behavior.
+                settings.panel = owner.dataset.neoChrome === 'card';
                 settings.interactive = button;
                 settings.surfaceOnly = !this.features;
                 return () => {

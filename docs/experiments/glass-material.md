@@ -18,7 +18,7 @@ This path supports solid sRGB fills with a uniform radius and optional blur. It 
 
 ## Component Lab families
 
-The [three lab views](glass.md#component-lab) exercise the normal controls under the same provider. The raw camera, trip and Notes studies explicitly request Classic for the parts they paint themselves. This keeps each control on one rendering path.
+The [lab views](glass.md#component-lab) exercise the normal controls under the same provider. The raw camera, trip and Notes studies explicitly request Classic for the parts they paint themselves. This keeps each control on one rendering path.
 
 - **Switch, Slider and RangeSlider.** The internal `neo-field-face` upgrades on demand. The switch, native range input and both range handles retain their original bindings, steps and accessibility. The moving lens filters the local track using the same packed displacement map and motion code as the camera study. It needs no WebGL context. Only the active horizontal range handle uses the filter. A vertical pair uses lift without refraction. Reduced motion and reduced transparency suppress the dynamic lens.
 - **Tabs and choices.** Horizontal Tabs use the existing selection overlay, tracking `aria-selected`. Vertical tabs retain the standard presentation. ButtonGroup uses one surface, with independent button press feedback. RadioGroupItem and Checkbox keep their checked, mixed and disabled semantics. The extra decoration is inert.
@@ -123,6 +123,37 @@ Primary buttons and pressed toggles use the accent fill. Destructive actions ret
 The browser estimates brightness near the label from a marked local still image with `object-fit: cover` and percentage positioning, or from an opaque RGB or neutral OKLCH ancestor background. Controls share one 48 × 48 thumbnail per image, refreshed when its source or filter changes. No image capture runs on pointer movement. This estimate cannot account for arbitrary overlapping HTML or video. Unreadable image data leaves the base values in place. Check custom foreground colors and busy backgrounds in both palettes.
 
 Dense galleries benefit from bounding blur within each opaque preview panel. See `.demo-preview` in [app-input.css](../../demo/NeoUI.Demo.Shared/wwwroot/css/app-input.css). Only create such a backdrop boundary when all pixels needed by the glass live inside it.
+
+### Liquid Card
+
+Under a Liquid provider, a standard `Card` places one inert surface behind its content. Its existing layout, child components and native editing targets stay in Blazor. No extra scope or consumer script is required. Other materials keep the original Card markup. The Card follows the panel size limits (800 × 640 CSS pixels, at most 180,000 square pixels) and falls back to CSS frost above them. Accessibility preferences can force a solid surface.
+
+Use `--neo-liquid-card-*` for the Card face. To adjust only the controls inside it, scope ordinary Liquid variables to `[data-neo-card=Liquid]`. For example, a more opaque card can contain lightly tinted controls.
+
+```css
+:root {
+    --neo-liquid-card-tint: 72%;
+    --neo-liquid-card-radius: 26px;
+}
+[data-neo-card=Liquid] {
+    --neo-liquid-tint: 24%;
+    --neo-liquid-rim-width: 4px;
+    --neo-liquid-light-bevel: 2px;
+}
+```
+
+In **Containers** the same album, input, segmented control and buttons stay mounted while comparing four sets of CSS variables. The lab opens with Subtle glass. Outside the lab, controls inherit the app’s Liquid theme until a scoped override is supplied.
+
+| Embedded treatment | Rendering |
+| --- | --- |
+| Full Liquid | Standard refraction, lighting and rim settings for each control surface |
+| Subtle glass | Narrower rim, softer lighting and less magnification, still refracting |
+| Translucent | CSS tint with the child backdrop filter disabled |
+| Recessed | CSS tint plus adjustable inset depth, shadow and lower highlight |
+
+Each treatment remembers its edits during the session. The Card keeps its settings across treatments. Reset and dark inheritance operate on the selected layer. Theme CSS exports both layers for the selected treatment. Save changes stores an in-memory snapshot of the album name and visibility. Revert restores that snapshot. Neither action sends data to a service.
+
+The Card and its children reuse the regular renderer. Native SVG uses the browser backdrop. WebGL approximates the Card’s interior using its tint, radius and effective blur over the shared picture. The child does not replay the parent’s edge distortion, lighting, arbitrary HTML or sibling text. Test with a fully opaque Card to detect unwanted image bleed. Switching to either CSS treatment should remove the child picture canvases and keep the Card canvas when using WebGL.
 
 ### Text fields
 

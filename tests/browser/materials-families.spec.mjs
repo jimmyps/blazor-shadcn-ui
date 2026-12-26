@@ -21,7 +21,7 @@ async function lab(demo, run) {
             await page.getByRole('button',{name,exact:true}).click();
             await page.locator('.studio-scene[data-material='+name+']').waitFor();
         };
-        await scene.locator('.studio-desk').waitFor();
+        await scene.locator(demo === 'containers' ? '[data-slot=card]' : '.studio-desk').waitFor();
         await run(page,scene,preset);
         await preset('Classic');
         await page.waitForFunction(()=>!document.querySelector('neo-field-face,neo-material-face,[data-neo-moving]'));
@@ -622,4 +622,102 @@ test('Text fields keep native selection, draft and validation while the material
         await title.fill('');
         await scene.getByRole('alert').waitFor();
         assert.equal(await caption.inputValue(),'海岸');
+    }));
+
+test('Liquid Card isolates parent, treatment and palette edits without replacing its controls',()=>
+    lab('containers',async (page,scene,preset)=>{
+        const button = name=>page.getByRole('button',{name,exact:true});
+        const title = scene.getByLabel('Album name');
+        const face = scene.locator('[data-neo-chrome=card] > neo-material-face[data-glass-ready]');
+        const group = scene.locator('[data-neo-selection=segments][data-selection-ready]');
+        const theme = page.getByLabel('Theme CSS');
+        const tint = async value=>page.locator('#studio-tint').evaluate((el,value)=>{
+            el.value=value;
+            el.dispatchEvent(new Event('input',{bubbles:true}));
+        },value);
+        await face.waitFor();
+        await group.waitFor();
+        await title.fill('After the rain');
+        const original = await title.elementHandle();
+        await tint(84);
+        await button('Controls').click();
+        await tint(17);
+        await button('Dark').click();
+        await tint(44);
+        await button('Light').click();
+        await button('Full Liquid').click();
+        assert.equal(await page.locator('#studio-tint').inputValue(),'35');
+        await button('Subtle glass').click();
+        assert.equal(await page.locator('#studio-tint').inputValue(),'17');
+        assert.match(await theme.inputValue(),/--neo-liquid-card-tint: 84%;/);
+        assert.match(await theme.inputValue(),/:root \[data-neo-card=Liquid\] \{[^}]*--neo-liquid-tint: 17%;/);
+        assert.match(await theme.inputValue(),/:root.dark \[data-neo-card=Liquid\] \{[^}]*--neo-liquid-tint: 44%;/);
+        for (const treatment of ['Translucent','Recessed']) {
+            await button(treatment).click();
+            await page.waitForFunction(()=>document.querySelectorAll('[data-slot=card-content] neo-material-face[data-glass-mode=frost]').length===4);
+            assert.equal(await face.getAttribute('data-glass-mode'),'enhanced');
+            assert.equal(await scene.locator('[data-slot=card-content] .neo-glass-surface').first()
+                .evaluate(el=>getComputedStyle(el).backdropFilter),'none');
+            assert.equal(await original.evaluate(el=>el.isConnected),true);
+        }
+        await drag(page,group,.5,.86);
+        await scene.locator('[role=radio][aria-checked=true]',{hasText:'Anyone'}).waitFor();
+        await button('Save changes').click();
+        await scene.getByText('Saved',{exact:true}).waitFor();
+        await title.fill('A different title');
+        await scene.getByText('12 photos',{exact:true}).waitFor();
+        await button('Revert').click();
+        await page.waitForFunction(()=>document.querySelector('#album-name').value==='After the rain');
+        await button('Reset').click();
+        await button('Card').click();
+        assert.equal(await page.locator('#studio-tint').inputValue(),'84');
+        await page.setViewportSize({width:375,height:812});
+        // The previous frame's SVG map can still have desktop dimensions
+        // until the resize observer has refitted it.
+        await page.waitForFunction(()=>{
+            const scene = document.querySelector('.studio-scene');
+            const bounds = scene.getBoundingClientRect();
+            const card = scene.querySelector('[data-slot=card]').getBoundingClientRect();
+            return card.left>=bounds.left && card.right<=bounds.right && card.top>=bounds.top && card.bottom<=bounds.bottom
+                && document.documentElement.scrollWidth<=innerWidth;
+        });
+        await preset('Classic');
+        assert.equal(await scene.locator('[data-neo-card],[data-neo-chrome=card]').count(),0);
+        assert.equal(await title.inputValue(),'After the rain');
+    }));
+
+test('WebGL child lenses sample the Card fill and release their canvases independently',()=>
+    lab('containers',async (page,scene)=>{
+        const button = name=>page.getByRole('button',{name,exact:true});
+        const forceWebGL = async ()=>{
+            await page.locator('#studio-renderer').evaluate(el=>{
+                el.value='1';
+                el.dispatchEvent(new Event('change',{bubbles:true}));
+            });
+        };
+        await forceWebGL();
+        const parent = scene.locator('[data-neo-chrome=card] canvas.neo-glass-webgl');
+        await parent.waitFor();
+        await button('Controls').click();
+        await forceWebGL();
+        await scene.locator('[data-slot=card-content] canvas.neo-glass-webgl').nth(3).waitFor();
+        const canvas = await parent.elementHandle();
+        await button('Card').click();
+        await page.locator('#studio-tint').evaluate(el=>{
+            el.value='100';
+            el.dispatchEvent(new Event('input',{bubbles:true}));
+        });
+        // The center of the child canvas must be white even above dark artwork.
+        await page.waitForFunction(()=>{
+            const c = document.querySelector('[data-neo-chrome=editor] canvas.neo-glass-webgl');
+            return c && c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data.every(n=>n>=250);
+        });
+        const before = await canvas.evaluate(el=>[el.dataset.textureUploads,el.dataset.draws]);
+        await button('Translucent').click();
+        await page.waitForFunction(()=>document.querySelectorAll('canvas.neo-glass-webgl').length===1);
+        await button('Recessed').click();
+        await button('Subtle glass').click();
+        await scene.locator('[data-slot=card-content] canvas.neo-glass-webgl').nth(3).waitFor();
+        assert.ok(await canvas.evaluate(el=>el.isConnected));
+        assert.deepEqual(await canvas.evaluate(el=>[el.dataset.textureUploads,el.dataset.draws]),before);
     }));

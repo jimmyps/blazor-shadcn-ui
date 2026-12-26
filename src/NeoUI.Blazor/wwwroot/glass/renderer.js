@@ -118,6 +118,15 @@ function rasterMaps(fields,w,h,bend,zoom,dispersion) {
 }
 
 function status(state, mode, reason) {
+    // A fallback/enhanced switch changes the blur seen by a nested lens.
+    // Re-sample after this frame's writes, without watching ordinary gestures.
+    if (state.element.parentElement?.dataset.neoChrome==='card' && state.element.dataset.glassMode!==mode) {
+        const card = state.element.parentElement.parentElement;
+        for (const face of card.querySelectorAll('neo-material-face')) {
+            const child = instances.get(mounted.get(face));
+            if (child && child!==state && child.refract && !child.useNative) child.task.wake();
+        }
+    }
     attribute(state.element,'data-glass-mode',mode);
     attribute(state.element,'data-glass-reason',reason);
     const output=state.statusId && document.getElementById(state.statusId);
@@ -147,15 +156,22 @@ function panelLayers(element, scene, box) {
     const owner=element.neoAnchor ?? element.parentElement;
     for (let node=owner?.parentElement; node && node!==scene; node=node.parentElement) {
         const css=getComputedStyle(node);
+        // A Liquid Card paints through an inert sibling behind the content.
+        // Supply its interior tint and blur to the shared picture shader, just
+        // like a CSS panel. Never sample the card through its own lens.
+        const card=node.dataset.neoCard==='Liquid' && node.querySelector(':scope > [data-neo-chrome=card]');
+        if (card===owner) continue;
+        const paint=card && getComputedStyle(card);
         const filter=css.backdropFilter || css.webkitBackdropFilter || 'none';
-        const color=css.backgroundColor;
-        if (css.backgroundImage==='none' && filter==='none' && color==='rgba(0, 0, 0, 0)') continue;
+        const color=paint ? paint.color : css.backgroundColor;
+        if (!card && css.backgroundImage==='none' && filter==='none' && color==='rgba(0, 0, 0, 0)') continue;
         const r=node.getBoundingClientRect();
         if (r.right<=box.left || r.bottom<=box.top || r.left>=box.right || r.top>=box.bottom) continue;
 
         // Unknown CSS paint must use the live browser backdrop, never reveal
         // the unfiltered scene through an opaque or unsupported intermediate.
-        const blur=filter==='none' ? 0 : Number(/^blur\(([\d.]+)px\)$/.exec(filter)?.[1]);
+        const blur=paint ? parseFloat(paint.getPropertyValue(card.firstElementChild?.dataset.glassMode==='enhanced'
+            ? '--neo-liquid-frost' : '--neo-liquid-fallback-frost')) : filter==='none' ? 0 : Number(/^blur\(([\d.]+)px\)$/.exec(filter)?.[1]);
         const srgb=color.startsWith('color(srgb ');
         if (css.backgroundImage!=='none' || !Number.isFinite(blur) ||
             (!srgb && !color.startsWith('rgb')) || layers.length===4) return null;

@@ -1,0 +1,51 @@
+<Card Class="studio-album">
+    <CardContent>
+        <div class="album-heading">
+            <LucideIcon Name="images" Size="21" />
+            <h2>Album settings</h2>
+            <span role="status">@(Saved ? "Saved" : "12 photos")</span>
+        </div>
+        <div class="album-field">
+            <label for="album-name">Album name</label>
+            <Input Id="album-name" InteractionMode="InteractionMode.Browser" @bind-Value="Name"
+                   ValueRevision="@Revision" UpdateOn="InputUpdateMode.Input" DebounceDelay="0" Placeholder="Name your album" />
+        </div>
+        <div class="album-field" role="radiogroup" aria-label="Who can view">
+            <span>Who can view</span>
+            <ToggleGroup Type="ToggleGroupType.Single" InteractionMode="InteractionMode.Browser" Required InteractionRevision="@Revision" @bind-Value="Access">
+                <ToggleGroupItem Value="private">Only me</ToggleGroupItem>
+                <ToggleGroupItem Value="friends">Friends</ToggleGroupItem>
+                <ToggleGroupItem Value="public">Anyone</ToggleGroupItem>
+            </ToggleGroup>
+        </div>
+        <div class="album-actions">
+            <Button Variant="ButtonVariant.Secondary" OnClick="Restore">
+                <LucideIcon Name="undo-2" Size="16" /> Revert
+            </Button>
+            <Button OnClick="Save" Disabled="@string.IsNullOrWhiteSpace(Name)">
+                <LucideIcon Name="check" Size="16" /> Save changes
+            </Button>
+        </div>
+    </CardContent>
+</Card>
+
+@code {
+    private string? Name = "Weekend at the coast", Access = "friends";
+    private (string? Name, string? Access) Snapshot = ("Weekend at the coast", "friends");
+    private long Revision;
+    private bool HasSaved;
+    private bool Saved => HasSaved && (Name, Access) == Snapshot;
+
+    private void Save()
+    {
+        Snapshot = (Name, Access);
+        HasSaved = true;
+    }
+
+    private void Restore()
+    {
+        (Name, Access) = Snapshot;
+        // Explicitly replace browser-owned drafts only on Revert.
+        Revision++;
+    }
+}

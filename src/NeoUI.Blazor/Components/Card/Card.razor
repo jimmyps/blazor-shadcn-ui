@@ -1,5 +1,15 @@
 @namespace NeoUI.Blazor
 
-<div data-slot="card" class="@CssClass">
+<div data-slot="card" class="@CssClass" data-neo-card="@(Material == MaterialPreset.Liquid ? "Liquid" : null)">
+    @if (Material == MaterialPreset.Liquid)
+    {
+        <div data-neo-chrome="card" data-neo-material="Liquid" inert aria-hidden="true">
+            <neo-material-face aria-hidden="true" inert></neo-material-face>
+        </div>
+    }
     @ChildContent
 </div>
+
+@code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+}

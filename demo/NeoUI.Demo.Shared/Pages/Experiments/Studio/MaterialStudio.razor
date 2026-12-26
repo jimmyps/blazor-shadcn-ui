@@ -22,6 +22,7 @@
                 <a href="/experiments/neoui?demo=fields" aria-current="@(Demo == "fields" ? "page" : null)">Sliders &amp; switch</a>
                 <a href="/experiments/neoui?demo=choices" aria-current="@(Demo == "choices" ? "page" : null)">Choices</a>
                 <a href="/experiments/neoui?demo=overlays" aria-current="@(Demo == "overlays" ? "page" : null)">Overlays</a>
+                <a href="/experiments/neoui?demo=containers" aria-current="@(Containers ? "page" : null)">Containers</a>
                 <a href="/experiments/neoui?demo=editors" aria-current="@(Demo == "editors" ? "page" : null)">Text fields</a>
             </nav>
             <a class="studio-raw" href="/experiments/glass">Raw experiments <LucideIcon Name="arrow-up-right" Size="16" /></a>
@@ -40,7 +41,12 @@
             <div class="studio-heading">
                 <h1>@Heading</h1>
                 <span class="studio-engine" aria-label="Active renderer">
-                    @if (Demo == "fields" && Preset == MaterialPreset.Liquid)
+                    @if (LiquidCard)
+                    {
+                        <span class="album-engine">Card <b></b></span>
+                        <span class="embedded-engine">Controls <b></b></span>
+                    }
+                    else if (Demo == "fields" && Preset == MaterialPreset.Liquid)
                     {
                         <span>Track lens · SVG</span>
                     }
@@ -55,11 +61,12 @@
                 </span>
             </div>
             <AppProvider Material="@Preset">
-                <section class="studio-scene" aria-label="@(Extended ? Heading : Selection ? "Trip planner preview" : "Slideshow preview")" style="@(Settings.Variables(Dark) + Current.BackdropStyle)" data-material="@Preset"
+                <section class="studio-scene" aria-label="@(Extended ? Heading : Selection ? "Trip planner preview" : "Slideshow preview")" style="@(SceneVariables + Current.BackdropStyle)" data-material="@Preset"
                          data-preview-focus="@(Demo == "editors" && Preset == MaterialPreset.Liquid && EditorMode != "disabled" ? FocusPreview : null)"
                          data-accent-label="@Flag(AccentLabel)" data-solid="@Flag(Current.Solid)" data-ink="@Current.Ink">
                     <img data-glass-backdrop="local" src="@Current.Image" alt="@Current.Description" />
-                    @if (Demo == "fields") { <FieldStudio /> }
+                    @if (Containers) { <ContainerStudio /> }
+                    else if (Demo == "fields") { <FieldStudio /> }
                     else if (Demo == "editors") { <EditorStudio Readonly="@(EditorMode == "readonly")" Disabled="@(EditorMode == "disabled")" /> }
                     else if (Demo == "choices") { <ChoiceStudio /> }
                     else if (Demo == "overlays") { <OverlayStudio /> }
@@ -121,14 +128,14 @@
                 }
                 @if (Preset == MaterialPreset.Liquid)
                 {
-                    <span><LucideIcon Name="pointer" Size="16" /> @(Demo == "editors" ? "Edit the caption" : Demo == "overlays" ? "Open a menu" : Selection ? "Drag either selection" : "Press and drag a control")</span>
+                    <span><LucideIcon Name="pointer" Size="16" /> @(Containers ? "Edit the album" : Demo == "editors" ? "Edit the caption" : Demo == "overlays" ? "Open a menu" : Selection ? "Drag either selection" : "Press and drag a control")</span>
                 }
             </div>
         </div>
         <aside class="studio-panel" aria-label="Material settings">
             <div class="studio-line">
                 <h2>Material</h2>
-                <button class="studio-action" title="Reset this material in the current mode" @onclick="() => Settings.Reset(Dark)">
+                <button class="studio-action" title="@(LiquidCard ? "Reset the selected layer in this mode" : "Reset this material in the current mode")" @onclick="() => Settings.Reset(Dark)">
                     <LucideIcon Name="rotate-ccw" Size="15" /> Reset
                 </button>
             </div>
@@ -140,7 +147,24 @@
                     </button>
                 }
             </div>
-            @if (Extended)
+            @if (LiquidCard)
+            {
+                <h3 class="container-label">Embedded controls</h3>
+                <div class="container-choices" role="group" aria-label="Embedded treatment">
+                    @foreach (var treatment in Treatments)
+                    {
+                        <button aria-pressed="@Flag(Treatment == treatment)" @onclick="() => Treatment = treatment">
+                            @TreatmentLabel(treatment)
+                        </button>
+                    }
+                </div>
+                <div class="container-target" role="group" aria-label="Customize">
+                    <button aria-pressed="@Flag(EditCard)" @onclick="() => EditCard = true">Card</button>
+                    <button aria-pressed="@Flag(!EditCard)" @onclick="() => EditCard = false">Controls</button>
+                </div>
+                <p class="studio-tip">@(EditCard ? "Card settings apply across all four treatments." : $"Editing {TreatmentLabel(Treatment)}. Each treatment keeps its own settings.")</p>
+            }
+            else if (Extended && !Containers)
             {
                 <div class="studio-field">
                     <div class="studio-line">
@@ -282,7 +306,7 @@
         </aside>
     </main>
     @* The context backdrop is attached to body. Keep portals outside the sticky preview's stacking context. *@
-    <div style="@Settings.Variables(Dark)"><OverlayPortalHost /></div>
+    <div style="@(LiquidCard ? null : Settings.Variables(Dark))"><OverlayPortalHost /></div>
 </div>
 
 @code {
@@ -313,7 +337,26 @@
     private static readonly MaterialPreset[] Presets = Enum.GetValues<MaterialPreset>();
     private readonly Dictionary<MaterialPreset, StudioSettings> Profiles = Presets.ToDictionary(m => m, m => new StudioSettings(m));
     private MaterialPreset Preset = MaterialPreset.Liquid;
-    private StudioSettings Settings => Profiles[Preset];
+    private static readonly StudioSurface[] Treatments = [StudioSurface.Full, StudioSurface.Subtle, StudioSurface.Translucent, StudioSurface.Recessed];
+    private static string TreatmentLabel(StudioSurface surface) => surface switch
+    {
+        StudioSurface.Full => "Full Liquid", StudioSurface.Subtle => "Subtle glass", _ => surface.ToString()
+    };
+    private readonly Dictionary<StudioSurface, StudioSettings> Layers = new();
+    private StudioSettings Layer(StudioSurface surface)
+    {
+        if (!Layers.TryGetValue(surface, out var settings))
+            Layers[surface] = settings = new StudioSettings(MaterialPreset.Liquid, surface);
+        return settings;
+    }
+    private bool Containers => Demo == "containers";
+    private bool LiquidCard => Containers && Preset == MaterialPreset.Liquid;
+    private StudioSurface Treatment = StudioSurface.Subtle;
+    private bool EditCard = true;
+    private StudioSettings Settings => LiquidCard ? Layer(EditCard ? StudioSurface.Card : Treatment) : Profiles[Preset];
+    private string SceneVariables => LiquidCard
+        ? Layer(StudioSurface.Card).Variables(Dark) + Layer(Treatment).Variables(Dark)
+        : Settings.Variables(Dark);
     private bool Dark;
     private bool HasOverrides => Settings.Groups.SelectMany(g => g.Fields).Any(Settings.Overrides);
     private static string Flag(bool value) => value ? "true" : "false";
@@ -355,15 +398,16 @@
         await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/studio/selection-trace.js");
     }
 
-    private bool Extended => Demo is "fields" or "choices" or "overlays" or "editors";
+    private bool Extended => Containers || Demo is "fields" or "choices" or "overlays" or "editors";
     private string Heading => Demo switch
     {
-        "editors" => "Text fields", "fields" => "Sliders & switch", "choices" => "Choices", "overlays" => "Overlays",
+        "containers" => "Containers", "editors" => "Text fields", "fields" => "Sliders & switch", "choices" => "Choices", "overlays" => "Overlays",
         "selection" => "Nav & segments", _ => "Button & Toggle"
     };
     private bool ShowGroup(string name) => name switch
     {
-        "Field shape" or "Focus style" => Demo == "editors",
+        "Field shape" => Demo == "editors" || Containers,
+        "Focus style" => Demo == "editors",
         "Track & thumb" => Demo == "fields",
         "Tabs & choices" => Demo == "choices",
         "Panel motion" => Demo == "overlays",
@@ -410,8 +454,15 @@
     private ElementReference Code;
     private string? LastCopy;
     private string? CopyMessage;
-    private string ThemeCss => Block(":root", Settings.Variables(false)) +
-        (HasOverrides ? "\n" + Block(":root.dark", Settings.Variables(true, true)) : "");
+    private string ThemeCss => LiquidCard
+        ? Export(Layer(StudioSurface.Card), "") + "\n" + Export(Layer(Treatment), " [data-neo-card=Liquid]")
+        : Export(Settings, "");
+    private static string Export(StudioSettings profile, string scope)
+    {
+        var night = profile.Variables(true, true);
+        return Block(":root" + scope, profile.Variables(false)) +
+            (night.Length > 0 ? "\n" + Block(":root.dark" + scope, night) : "");
+    }
     private static string Block(string selector, string declarations) =>
         selector + " {\n  " + declarations.TrimEnd(';').Replace(";", ";\n  ").Replace(":", ": ") + ";\n}";
     private async Task Copy()
