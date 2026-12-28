@@ -27,6 +27,7 @@
         --neo-liquid-crystal-rim:1;
         --neo-liquid-rim-taper:1;
         --neo-liquid-rim-reach:80deg;
+        --neo-liquid-rim-bottom-reduction:20%;
         --neo-liquid-rim:35%;
         --neo-liquid-rim-light:1.2;
         --neo-liquid-rim-width:8px;
@@ -312,6 +313,12 @@ neo-field-face[data-rim-taper] .neo-field-thumb::before {
     --span:max(0px,calc(100% - var(--r) * 2)) 100% no-repeat;
     --ellipse:ellipse var(--r) max(.01px,calc(var(--r) - var(--w)));
     --arc:transparent 100%,#0004 calc(100% + var(--w) * .31),black calc(100% + var(--w) * .7);
+    /* Scale the lower mask, including both arcs, before the shared opacity.
+       The floor is relative so zero rim strength or light stays fully off. */
+    --bottom-alpha:clamp(25%,calc(100% - var(--neo-liquid-rim-bottom-reduction)),100%);
+    --bottom-peak:rgb(0 0 0 / var(--bottom-alpha));
+    --bottom-soft:rgb(0 0 0 / calc(var(--bottom-alpha) * 4 / 15));
+    --bottom-arc:transparent 100%,var(--bottom-soft) calc(100% + var(--w) * .31),var(--bottom-peak) calc(100% + var(--w) * .7);
     --falloff:transparent 0deg calc(90deg - var(--reach)),#ffffff4d calc(90deg - var(--reach) * .67),
         #ffffffdf calc(90deg - var(--reach) * .3),white 90deg,
         #ffffffdf calc(90deg + var(--reach) * .3),#ffffff4d calc(90deg + var(--reach) * .67),
@@ -320,10 +327,10 @@ neo-field-face[data-rim-taper] .neo-field-thumb::before {
     mask:
         radial-gradient(var(--ellipse) at right bottom,var(--arc)) left top/var(--corner),
         radial-gradient(var(--ellipse) at left bottom,var(--arc)) right top/var(--corner),
-        radial-gradient(var(--ellipse) at right top,var(--arc)) left bottom/var(--corner),
-        radial-gradient(var(--ellipse) at left top,var(--arc)) right bottom/var(--corner),
+        radial-gradient(var(--ellipse) at right top,var(--bottom-arc)) left bottom/var(--corner),
+        radial-gradient(var(--ellipse) at left top,var(--bottom-arc)) right bottom/var(--corner),
         linear-gradient(black calc(var(--w) * .36),#0004 calc(var(--w) * .72),transparent var(--w),
-            transparent calc(100% - var(--w)),#0004 calc(100% - var(--w) * .72),black calc(100% - var(--w) * .36)) center/var(--span);
+            transparent calc(100% - var(--w)),var(--bottom-soft) calc(100% - var(--w) * .72),var(--bottom-peak) calc(100% - var(--w) * .36)) center/var(--span);
     background:
         repeating-conic-gradient(from -90deg at right bottom,var(--falloff)) left top/var(--corner),
         repeating-conic-gradient(from -90deg at left bottom,var(--falloff)) right top/var(--corner),
@@ -790,6 +797,7 @@ neo-material-face[data-panel] {
     --neo-liquid-crystal-rim:var(--neo-liquid-card-crystal-rim,1);
     --neo-liquid-rim-taper:var(--neo-liquid-card-rim-taper,1);
     --neo-liquid-rim-reach:var(--neo-liquid-card-rim-reach,80deg);
+    --neo-liquid-rim-bottom-reduction:var(--neo-liquid-card-rim-bottom-reduction,20%);
     --neo-liquid-rim-width:var(--neo-liquid-card-rim-width,12px);
     --neo-liquid-rim:var(--neo-liquid-card-rim,35%);
     --neo-liquid-rim-light:var(--neo-liquid-card-rim-light,1.2);

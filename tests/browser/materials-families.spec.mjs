@@ -45,6 +45,7 @@ test('Switch previews before commit, Slider and RangeSlider retain native values
         await page.waitForFunction(()=>document.querySelectorAll('neo-field-face[data-ready]').length===3);
         await page.waitForFunction(()=>document.querySelectorAll('neo-field-face[data-rim-taper=light]').length===3);
         assert.equal(await page.locator('#studio-rim-reach').inputValue(),'80');
+        assert.equal(await page.locator('#studio-rim-bottom-reduction').inputValue(),'20');
         const toggle = scene.getByRole('switch');
         await drag(page,toggle,.7,.08,async()=>{
             await scene.locator('neo-field-face[data-preview=false] .neo-field-track[style*="neo-selection-"]').waitFor();
@@ -118,6 +119,7 @@ test('Crystal highlights taper independently of the lamp, theme and refractive l
         const face = scene.locator('.studio-play neo-material-face');
         const taper = page.locator('#studio-rim-taper');
         const reach = page.locator('#studio-rim-reach');
+        const reduction = page.locator('#studio-rim-bottom-reduction');
         const rim = page.locator('#studio-crystal-rim');
         const palette = name=>page.getByRole('button',{name,exact:true}).click();
         await scene.locator('.studio-play [data-rim-taper=light][data-glass-mode=enhanced]').waitFor();
@@ -143,7 +145,13 @@ test('Crystal highlights taper independently of the lamp, theme and refractive l
         await scene.locator('img[data-glass-backdrop]').first().evaluate(img=>img.decode());
         await scene.evaluate(el=>Promise.allSettled(el.getAnimations({subtree:true})
             .filter(a=>a instanceof CSSTransition).map(a=>a.finished)));
-        const capture = async value=>{
+        assert.equal(await reduction.inputValue(),'20');
+        const capture = async (value,drop)=>{
+            if (drop !== undefined) {
+                await reduction.fill(String(drop));
+                await page.waitForFunction(n=>getComputedStyle(document.querySelector('.studio-play'))
+                    .getPropertyValue('--neo-liquid-rim-bottom-reduction').trim()===n+'%',drop);
+            }
             await page.locator('#studio-rim-light').fill(value);
             await page.waitForFunction(v=>parseFloat(getComputedStyle(document.querySelector('.studio-play'))
                 .getPropertyValue('--neo-liquid-rim-light'))===v/100,Number(value));
@@ -152,7 +160,7 @@ test('Crystal highlights taper independently of the lamp, theme and refractive l
             return (await face.screenshot()).toString('base64');
         };
         const pixels = await page.evaluate(async sources=>{
-            const [lit,plain] = await Promise.all(sources.map(async src=>{
+            const [plain,...lit] = await Promise.all(sources.map(async src=>{
                 const img=new Image();
                 img.src='data:image/png;base64,'+src;
                 await img.decode();
@@ -163,23 +171,29 @@ test('Crystal highlights taper independently of the lamp, theme and refractive l
                 ctx.drawImage(img,0,0);
                 return ctx.getImageData(0,0,img.width,img.height);
             }));
-            const {width:w,height:h}=lit;
-            const peak=(x,y,dx,dy)=>Math.max(...[0,1,2,3].map(i=>{
+            const {width:w,height:h}=plain;
+            const peak=(image,x,y,dx,dy)=>Math.max(...[0,1,2,3].map(i=>{
                 const index=((y+dy*i)*w+x+dx*i)*4;
-                return Math.abs(lit.data[index]-plain.data[index]);
+                return Math.abs(image.data[index]-plain.data[index]);
             }));
-            return [peak(w>>1,0,0,1),peak(w>>1,h-1,0,-1),peak(0,h>>1,1,0),peak(w-1,h>>1,-1,0)];
-        },[await capture('180'),await capture('0')]);
-        assert.ok(pixels[0]>10 && pixels[1]>10 && pixels[2]<4 && pixels[3]<4,JSON.stringify(pixels));
+            return lit.map(img=>[peak(img,w>>1,0,0,1),peak(img,w>>1,h-1,0,-1),
+                peak(img,0,h>>1,1,0),peak(img,w-1,h>>1,-1,0)]);
+        },[await capture('0'),await capture('180'),await capture('180',0),await capture('180',75)]);
+        const [[top,bottom],[equalTop,equalBottom],[lowTop,lowBottom]] = pixels;
+        assert.ok(top>10 && bottom>10 && pixels.every(p=>p[2]<4 && p[3]<4),JSON.stringify(pixels));
+        assert.ok(Math.abs(top-equalTop)<3 && Math.abs(top-lowTop)<3,JSON.stringify(pixels));
+        assert.ok(Math.abs(bottom-equalBottom*.8)<3 && Math.abs(lowBottom-equalBottom*.25)<3,JSON.stringify(pixels));
+        assert.match(await page.getByLabel('Theme CSS').inputValue(),/:root.dark \{[^}]*--neo-liquid-rim-bottom-reduction: 75%;/);
         await taper.uncheck();
         await scene.locator('.studio-play [data-rim-taper]').waitFor({state:'detached'});
-        assert.ok(await reach.isDisabled());
+        assert.ok(await reach.isDisabled() && await reduction.isDisabled());
         assert.match(await page.getByLabel('Theme CSS').inputValue(),/:root.dark \{[^}]*--neo-liquid-rim-taper: 0;/);
         await palette('Light');
         await scene.locator('.studio-play [data-rim-taper=light]').waitFor();
+        assert.equal(await reduction.inputValue(),'20');
         await rim.uncheck();
         await page.waitForFunction(()=>getComputedStyle(document.querySelector('.studio-play neo-material-face'),'::before').opacity==='0');
-        assert.ok(await reach.isDisabled() && await taper.isDisabled());
+        assert.ok(await reach.isDisabled() && await taper.isDisabled() && await reduction.isDisabled());
         assert.equal(await face.getAttribute('data-glass-renderer'),engine);
         await palette('Reset');
         assert.equal(await reach.inputValue(),'80');
@@ -746,10 +760,13 @@ test('Liquid Card isolates parent, treatment and palette edits without replacing
         await title.fill('After the rain');
         const original = await title.elementHandle();
         await page.locator('#studio-rim-reach').fill('56');
+        await page.locator('#studio-rim-bottom-reduction').fill('34');
         await tint(84);
         await button('Controls').click();
         assert.equal(await page.locator('#studio-rim-reach').inputValue(),'80');
         assert.match(await theme.inputValue(),/--neo-liquid-card-rim-reach: 56deg;/);
+        assert.equal(await page.locator('#studio-rim-bottom-reduction').inputValue(),'20');
+        assert.match(await theme.inputValue(),/--neo-liquid-card-rim-bottom-reduction: 34%;/);
         await tint(17);
         await button('Dark').click();
         await tint(44);

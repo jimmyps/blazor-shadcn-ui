@@ -73,6 +73,7 @@ Use [the demo theme](../../demo/NeoUI.Demo.Shared/wwwroot/styles/theme.css) as a
     --neo-liquid-frost: 4px;
     --neo-liquid-rim-taper: 1;
     --neo-liquid-rim-reach: 80deg;
+    --neo-liquid-rim-bottom-reduction: 20%;
     --neo-liquid-rim-width: 8px;
     --neo-liquid-nav-rim-width: 6px;
     --neo-liquid-panel-rim-width: 10px;
@@ -113,7 +114,9 @@ Directional lighting is off for Liquid in both palettes. Leave it off while tuni
 
 **Taper highlights** is on by default. The same reflection follows a circle, a capsule or the four corners of a rectangular panel. A thin contour remains at the sides. **Highlight reach** sets the angular extent from the top and bottom of each corner (20°–90°, initially 80°). Smaller angles shorten the arcs. Rim strength and Rim light scale the reflection, which is softer on dark surfaces. Turning off taper restores the previous continuous rim. Turning off Crystal rim removes the reflection while retaining the selected lens width.
 
-Find these controls under **Surface** in the Component Lab, or **Track & thumb** for Sliders & switch. Card and Notification surfaces use `--neo-liquid-card-rim-taper` and `--neo-liquid-card-rim-reach`. The Full Liquid and Subtle glass treatments inside a card use the regular control tokens. Dark overrides inherit the light values until edited. The two flat treatments omit the rim controls.
+**Bottom rim reduction** dims only the lower reflection, including both rounded corners. It defaults to 20%, so the bottom receives 80% of the top highlight. Set it to 0% for matching reflections. The maximum reduction of 75% leaves a quarter of the top intensity. This relative minimum still lets Rim light, Rim strength or Crystal rim turn off the reflection completely. The adjustment leaves the contour, shading and refraction unchanged.
+
+Find these controls under **Surface** in the Component Lab, or **Track & thumb** for Sliders & switch. Card and Notification surfaces use `--neo-liquid-card-rim-taper`, `--neo-liquid-card-rim-reach` and `--neo-liquid-card-rim-bottom-reduction`. The Full Liquid and Subtle glass treatments inside a card use the regular control tokens. Dark overrides inherit the light values until edited. The two flat treatments omit the rim controls.
 
 CSS paints the reflection using an elliptical mask and angular falloff at each corner. The radius comes from the existing renderer fit. No extra image sampling, rendering loop, or consumer markup is required. The effect is also available with CSS frost. See the [renderer comparison](glass-refraction.md#tapered-crystal-rim).
 
@@ -139,7 +142,7 @@ Each width applies to its own face. A panel inherits its setting through the por
 
 | Prefix | Settings |
 | --- | --- |
-| `--neo-liquid-` | `color`, `tint`, `accent-tint`, `pressed-tint`, `frost`, `fallback-frost`, `saturation`, `crystal-rim` (0 or 1), `rim-taper` (0 or 1), `rim-reach` (angle), `rim` (strength), `rim-light` (multiplier), `rim-width`, `edge-contrast` (0 or 1) |
+| `--neo-liquid-` | `color`, `tint`, `accent-tint`, `pressed-tint`, `frost`, `fallback-frost`, `saturation`, `crystal-rim` (0 or 1), `rim-taper` (0 or 1), `rim-reach` (angle), `rim-bottom-reduction` (0–75%), `rim` (strength), `rim-light` (multiplier), `rim-width`, `edge-contrast` (0 or 1) |
 | `--neo-liquid-` optics | `renderer` (auto, webgl, css), `quality` (auto, standard, advanced), `bend`, `depth`, `zoom`, `dispersion`, `squircle` (optical curve). Auto uses the packed map for controls. Advanced adds dispersion. Disabling the glint retains displacement. A zero band width removes bending. |
 | `--neo-frosted-` | `color`, `tint`, `accent-tint`, `frost`, `saturation`, `rim`, `hover-tint`, `pressed-tint`, `fade` |
 | `--neo-sculpted-` | `color` and `pressed` brightness |
