@@ -384,7 +384,7 @@
     private bool Notification => Demo == "notifications";
     private bool Containers => Demo == "containers";
     private bool LiquidCard => Containers && Preset == MaterialPreset.Liquid;
-    private StudioSurface Treatment = StudioSurface.Subtle;
+    private StudioSurface Treatment = StudioSurface.Full;
     private bool EditCard = true;
     private StudioSettings Settings => Notification && Preset == MaterialPreset.Liquid
         ? Layer(StudioSurface.Notification) : LiquidCard ? Layer(EditCard ? StudioSurface.Card : Treatment) : Profiles[Preset];

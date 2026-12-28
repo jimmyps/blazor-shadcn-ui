@@ -803,8 +803,15 @@ test('Liquid editor focus follows the caret and preserves validation and contras
         });
         await title.click();
         await checkFocus(title);
+        const duration = () => title.evaluate(el=>
+            getComputedStyle(el.nextElementSibling.firstElementChild,'::after').transitionDuration);
+        assert.equal(await duration(),'0.211s');
+        const theme = await page.getByLabel('Theme CSS').inputValue();
+        for (const token of ['strength: 60%', 'bloom: 5%', 'tint: 50%', 'rise: 211ms', 'fade: 240ms'])
+            assert.ok(theme.includes('--neo-liquid-editor-focus-'+token+';'), token);
         await page.keyboard.press('Tab');
         await checkFocus(caption);
+        assert.equal(await duration(),'0.24s');
         const outline = () => title.evaluate(el=>getComputedStyle(el).outlineStyle);
         await title.fill('');
         await scene.getByRole('alert').waitFor();
@@ -964,7 +971,22 @@ test('Liquid Card isolates parent, treatment and palette edits without replacing
         },value);
         await face.waitFor();
         await group.waitFor();
+        assert.equal(await button('Full Liquid').getAttribute('aria-pressed'),'true');
+        assert.deepEqual(await bezel(face),['12px','1']);
+        const child = group.locator(':scope > neo-material-face');
+        const contrast = lens => lens.evaluate(el=>getComputedStyle(el).getPropertyValue('--neo-liquid-tint-contrast').trim());
+        assert.deepEqual(await bezel(child),['10px','0']);
+        assert.equal(await contrast(face),'80%');
+        assert.equal(await contrast(child),'15%');
+        assert.equal(await scene.getByRole('button',{name:'Save changes'}).evaluate(el=>getComputedStyle(el).borderRadius),'22px');
+        const initial = await theme.inputValue();
+        for (const token of ['light-intensity: 0.89','light-bevel: 6px','shadow-offset: 22px',
+            'shadow-depth: 12px','shadow-intensity: 0.3'])
+            assert.ok(initial.includes('--neo-liquid-card-'+token+';'), token);
+        await button('Dark').click();
         assert.deepEqual(await bezel(face),['12px','0']);
+        assert.deepEqual(await bezel(child),['10px','0']);
+        await button('Light').click();
         await title.fill('After the rain');
         const original = await title.elementHandle();
         await page.locator('#studio-rim-reach').fill('56');
@@ -974,6 +996,13 @@ test('Liquid Card isolates parent, treatment and palette edits without replacing
         await scene.locator('[data-neo-chrome=card] > neo-material-face[data-chroma]').waitFor();
         await tint(84);
         await button('Controls').click();
+        await page.locator('#studio-tint-contrast').fill('26');
+        assert.equal(await contrast(child),'26%');
+        assert.equal(await contrast(face),'80%');
+        await button('Reset').click();
+        assert.equal(await contrast(child),'15%');
+        await button('Subtle glass').click();
+        assert.equal(await contrast(child),'75%');
         assert.equal(await page.locator('#studio-rim-reach').inputValue(),'80');
         assert.ok(await page.locator('#studio-adaptive-rim').isChecked());
         assert.equal(await page.locator('#studio-rim-chroma').inputValue(),'100');
@@ -987,7 +1016,7 @@ test('Liquid Card isolates parent, treatment and palette edits without replacing
         await button('Light').click();
         await button('Full Liquid').click();
         assert.equal(await page.locator('#studio-tint').inputValue(),'35');
-        assert.equal(await page.locator('#studio-tint-contrast').inputValue(),'90');
+        assert.equal(await page.locator('#studio-tint-contrast').inputValue(),'15');
         assert.equal(await page.locator('#studio-rim-reach').inputValue(),'90');
         assert.equal(await page.locator('#studio-rim-width').inputValue(),'10');
         assert.equal(await page.locator('#studio-zoom').inputValue(),'150');
@@ -1064,7 +1093,7 @@ test('WebGL child lenses sample the Card fill and release their canvases indepen
         await button('Translucent').click();
         await page.waitForFunction(()=>document.querySelectorAll('canvas.neo-glass-webgl').length===1);
         await button('Recessed').click();
-        await button('Subtle glass').click();
+        await button('Full Liquid').click();
         await scene.locator('[data-slot=card-content] canvas.neo-glass-webgl').nth(3).waitFor();
         assert.ok(await canvas.evaluate(el=>el.isConnected));
         assert.deepEqual(await canvas.evaluate(el=>[el.dataset.textureUploads,el.dataset.draws]),before);

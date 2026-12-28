@@ -120,7 +120,7 @@ Both controls in the toolbar use the same quieter motion and 6 px rim in either 
 
 ### Choosing a Liquid bezel
 
-Directional lighting is off for Liquid in both palettes. Leave it off while tuning the glass. Start on a detailed backdrop to judge refraction, then try white and ink to judge the edge on a uniform surface. The bright lip grows with the width of the curved band, within limits for small controls and large panels. BottomNav and Liquid Card also have a soft contact shadow. These cues remain when the optional lamp is off. A flat color has no detail to bend.
+Liquid controls start with directional lighting off in both palettes. The Liquid Card uses lighting in light mode only. Start on a detailed backdrop to judge refraction, then try white and ink to judge the edge on a uniform surface. The bright lip grows with the width of the curved band, within limits for small controls and large panels. BottomNav and Liquid Card also have a soft contact shadow. These cues remain when the optional lamp is off. A flat color has no detail to bend.
 
 **Taper highlights** is on by default. The same reflection follows a circle, a capsule or the four corners of a rectangular panel. A thin contour remains at the sides. **Highlight reach** sets the angular extent from the top and bottom of each corner (20°–90°, initially 90° for standard controls). Smaller angles shorten the arcs. Rim strength and Rim light scale the reflection, which is softer on dark surfaces. Turning off taper restores the previous continuous rim. Turning off Crystal rim removes the reflection while retaining the selected lens width.
 
@@ -209,7 +209,9 @@ Use `--neo-liquid-card-*` for the Card face. To adjust only the controls inside 
 }
 ```
 
-In **Containers** the same album, input, segmented control and buttons stay mounted while comparing four sets of CSS variables. The lab opens with Subtle glass. Outside the lab, controls inherit the app’s Liquid theme until a scoped override is supplied.
+In **Containers** the same album, input, segmented control and buttons stay mounted while comparing four sets of CSS variables. The lab opens with **Full Liquid**. The Card uses a 12px rim, 9px frost, 80% pale backdrop contrast and 60% tint. In light mode the lamp uses 315°, 89% intensity and a 6px bevel. Its shadow uses a 22px offset, 12px depth and 30% intensity. Dark mode disables the lamp, sets its stored intensity to 50% and uses 68% tint and 32% rim strength.
+
+Embedded controls keep the regular Liquid optics with 15% pale backdrop contrast and a 22px button radius. Standalone controls retain 90% pale backdrop contrast. Override `--neo-liquid-tint-contrast` on `[data-neo-card=Liquid]` to change the embedded treatment. The Notifications example keeps its separate profile.
 
 | Embedded treatment | Rendering |
 | --- | --- |
@@ -235,11 +237,11 @@ Use the `--neo-liquid-editor-focus` color token to override the primary color. T
 | Effect | Suffixes and defaults |
 | --- | --- |
 | Custom focus and caret tint | `-enabled: 1`, `-caret: 1` |
-| Lower reflection | `-line: 1`, `-length: 100%`, `-thickness: 2px`, `-strength: 100%`, `-bloom: 22%` |
+| Lower reflection | `-line: 1`, `-length: 100%`, `-thickness: 2px`, `-strength: 60%`, `-bloom: 5%` |
 | Ring | `-ring: 0`, `-width: 2px`, `-offset: 2px`, `-opacity: 85%` |
 | Outer glow | `-glow: 36%`, `-blur: 12px` |
-| Surface tint and top highlight | `-tint: 12%`, `-light: 47%` |
-| Fade in and out | `-rise` and `-fade` follow the Liquid highlight timings by default (110ms and 240ms). |
+| Surface tint and top highlight | `-tint: 50%`, `-light: 47%` |
+| Fade in and out | `-rise: 211ms`, `-fade: 240ms` |
 
 Turning off custom focus leaves the native caret. Keep a visible focus indicator for keyboard users when designing an app theme. Invalid fields retain an error outline. Reduced motion skips the fades. The field becomes solid and shows a focus outline when the browser lacks anchor positioning or the user requests increased contrast, reduced transparency or forced colors.
 
@@ -287,7 +289,7 @@ Keep the interactive element mounted across switches. A change away from Glass d
 | Classic | Standard (solid) | Off | Conventional controls |
 | Sculpted | Standard (solid) | On | Composer and floating toolbars |
 | Frosted | Frost | Off | Dense lists and small controls |
-| Liquid | Glass | Off by default | Floating navigation and controls |
+| Liquid | Glass | On only for light-mode Cards by default | Floating navigation and controls |
 
 Liquid includes a crystal rim in light and dark palettes. Shared CSS in `lighting.css` provides a curved reflection and subtle contact shadow even over a flat color. Supported lenses also bend visible backdrop detail. Lighting is an independent CSS layer. The accepted 3D experiment combines an opaque face, directional edge highlights and an offset shadow. Angle, intensity, bevel, depth and offset also apply to frost and transparent glass. **Shadow intensity** scales only the directional cast shadow. At 100% it retains the original appearance, 0% removes the cast shadow and 200% doubles its opacity. Highlight strength, contact lines, the unlit material and shadow geometry remain independent. The shared controls and portalled surfaces use the same value. Light and dark palettes supply color. Tint and blur are material parameters. Illuminated Frost and tinted or clear glass are combinations of those settings.
 

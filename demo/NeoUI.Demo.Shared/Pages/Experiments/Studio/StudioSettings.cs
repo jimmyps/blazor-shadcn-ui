@@ -99,17 +99,17 @@ internal sealed class StudioSettings
         new("editor-focus-line", "Lower reflection", 1, 0, 1, ""),
         new("editor-focus-length", "Reflection length", 100, 10, 100),
         new("editor-focus-thickness", "Reflection thickness", 2, 1, 6, "px"),
-        new("editor-focus-strength", "Reflection intensity", 100),
-        new("editor-focus-bloom", "Inner glow", 22),
+        new("editor-focus-strength", "Reflection intensity", 60),
+        new("editor-focus-bloom", "Inner glow", 5),
         new("editor-focus-ring", "Focus ring", 0, 0, 1, ""),
         new("editor-focus-width", "Ring width", 2, 1, 6, "px"),
         new("editor-focus-offset", "Ring offset", 2, -4, 6, "px"),
         new("editor-focus-opacity", "Ring opacity", 85),
         new("editor-focus-glow", "Outer glow", 36),
         new("editor-focus-blur", "Glow blur", 12, 0, 32, "px"),
-        new("editor-focus-tint", "Surface tint", 12),
+        new("editor-focus-tint", "Surface tint", 50),
         new("editor-focus-light", "Top highlight", 47),
-        new("editor-focus-rise", "Focus fade in", 110, 0, 600, "ms"),
+        new("editor-focus-rise", "Focus fade in", 211, 0, 600, "ms"),
         new("editor-focus-fade", "Focus fade out", 240, 0, 800, "ms"));
 
     // Each treatment owns a light profile and sparse dark overrides. The two
@@ -117,7 +117,8 @@ internal sealed class StudioSettings
     private static StudioGroup[] ContainerGroups(StudioSurface surface)
     {
         var notification = surface == StudioSurface.Notification;
-        var card = notification || surface == StudioSurface.Card;
+        var container = surface == StudioSurface.Card;
+        var card = notification || container;
         var subtle = surface == StudioSurface.Subtle;
         var full = surface == StudioSurface.Full;
         var flat = surface is StudioSurface.Translucent or StudioSurface.Recessed;
@@ -146,7 +147,7 @@ internal sealed class StudioSettings
             fields.Add(new("embedded-highlight", "Lower highlight", inset ? 48 : 0));
             return [new("Surface", "layers", fields.ToArray()), Press];
         }
-        fields.Insert(1, new("tint-contrast", "Pale backdrop contrast", full ? 90 : 75));
+        fields.Insert(1, new("tint-contrast", "Pale backdrop contrast", container ? 80 : full ? 15 : 75));
         fields.AddRange([
             new("frost", "Frost", card ? 9 : subtle ? 2 : 4, 0, 12, "px"),
             new("crystal-rim", "Crystal rim", 1, 0, 1, ""),
@@ -161,7 +162,7 @@ internal sealed class StudioSettings
             new("rim-light", "Rim light", subtle ? 75 : full ? 140 : 120, 0, 200, "ratio"),
             new("edge-contrast", "Boost edge contrast", 1, 0, 1, "")
         ]);
-        var lighting = Lighting(false, liquid: true);
+        var lighting = Lighting(container, liquid: true);
         var optics = Optics with { Fields = Optics.Fields.Select(f => f.Key switch
         {
             "bend" when !full => f with { Initial = subtle ? 85 : 170 },
@@ -171,11 +172,11 @@ internal sealed class StudioSettings
         if (subtle || card)
             lighting = lighting with { Fields = lighting.Fields.Select(f => f.Key switch
             {
-                "light-intensity" => f with { Initial = subtle ? 38 : 70 },
-                "light-bevel" => f with { Initial = card ? 8 : 2 },
+                "light-intensity" => f with { Initial = container ? 89 : subtle ? 38 : 70 },
+                "light-bevel" => f with { Initial = container ? 6 : notification ? 8 : 2 },
                 "shadow-depth" => f with { Initial = card ? 12 : 2 },
-                "shadow-offset" => f with { Initial = card ? 8 : 2 },
-                "shadow-intensity" => f with { Initial = card ? 90 : 25 },
+                "shadow-offset" => f with { Initial = container ? 22 : notification ? 8 : 2 },
+                "shadow-intensity" => f with { Initial = container ? 30 : notification ? 90 : 25 },
                 _ => f
             }).ToArray() };
         var surfaceGroup = new StudioGroup("Surface", "layers", fields.ToArray());

@@ -106,6 +106,9 @@
         --neo-liquid-hover:.28;
         --neo-liquid-pressed:1;
     }
+    :where([data-neo-card=Liquid]) {
+        --neo-liquid-tint-contrast:15%;
+    }
     :where(:root.dark) {
         --neo-liquid-card-tint:68%;
         --neo-liquid-card-lighting:0;
@@ -766,12 +769,12 @@ neo-material-face[data-panel] {
     [data-neo-editor=Liquid]:focus:not([aria-invalid=true]) { outline:none; }
     [data-neo-editor=Liquid]:focus + [data-neo-chrome=editor] {
         --editor-focus-active:1;
-        --editor-focus-duration:var(--neo-liquid-editor-focus-rise,var(--neo-liquid-highlight-rise));
+        --editor-focus-duration:var(--neo-liquid-editor-focus-rise,211ms);
     }
     [data-neo-chrome=editor] > neo-material-face::after {
-        --line-strength:calc(var(--neo-liquid-editor-focus-line,1) * var(--neo-liquid-editor-focus-strength,100%));
+        --line-strength:calc(var(--neo-liquid-editor-focus-line,1) * var(--neo-liquid-editor-focus-strength,60%));
         --line-color:color-mix(in srgb,var(--editor-focus) var(--line-strength),transparent);
-        --bloom:calc(var(--neo-liquid-editor-focus-line,1) * var(--neo-liquid-editor-focus-bloom,22%));
+        --bloom:calc(var(--neo-liquid-editor-focus-line,1) * var(--neo-liquid-editor-focus-bloom,5%));
         --ring-width:calc(var(--neo-liquid-editor-focus-ring,0) * var(--neo-liquid-editor-focus-width,2px));
         opacity:calc(var(--editor-focus-active,0) * var(--neo-liquid-editor-focus-enabled,1));
         outline:var(--ring-width) solid color-mix(in srgb,var(--editor-focus) var(--neo-liquid-editor-focus-opacity,85%),transparent);
@@ -780,7 +783,7 @@ neo-material-face[data-panel] {
             linear-gradient(to right,transparent,var(--line-color) 16% 84%,transparent)
                 bottom / var(--neo-liquid-editor-focus-length,100%) var(--neo-liquid-editor-focus-thickness,2px) no-repeat,
             radial-gradient(ellipse 65% 18px at 50% 100%,color-mix(in srgb,var(--editor-focus) var(--bloom),transparent),transparent),
-            color-mix(in srgb,var(--neo-fill) var(--neo-liquid-editor-focus-tint,12%),transparent);
+            color-mix(in srgb,var(--neo-fill) var(--neo-liquid-editor-focus-tint,50%),transparent);
         box-shadow:
             inset 0 1px 2px rgb(255 255 255 / var(--neo-liquid-editor-focus-light,47%)),
             0 4px var(--neo-liquid-editor-focus-blur,12px) -5px color-mix(in srgb,var(--editor-focus) var(--neo-liquid-editor-focus-glow,36%),transparent);
@@ -814,7 +817,7 @@ neo-material-face[data-panel] {
     border-radius:inherit; pointer-events:none;
     --neo-liquid-color:var(--neo-liquid-card-color,var(--card,var(--background,#fff)));
     --neo-liquid-tint:var(--neo-liquid-card-tint,60%);
-    --neo-liquid-tint-contrast:var(--neo-liquid-card-tint-contrast,75%);
+    --neo-liquid-tint-contrast:var(--neo-liquid-card-tint-contrast,80%);
     --neo-liquid-frost:var(--neo-liquid-card-frost,9px);
     --neo-liquid-crystal-rim:var(--neo-liquid-card-crystal-rim,1);
     --neo-liquid-rim-taper:var(--neo-liquid-card-rim-taper,1);
@@ -827,13 +830,13 @@ neo-material-face[data-panel] {
     --neo-liquid-rim:var(--neo-liquid-card-rim,35%);
     --neo-liquid-rim-light:var(--neo-liquid-card-rim-light,1.2);
     --neo-liquid-edge-contrast:var(--neo-liquid-card-edge-contrast,1);
-    --neo-liquid-lighting:var(--neo-liquid-card-lighting,0);
+    --neo-liquid-lighting:var(--neo-liquid-card-lighting,1);
     --neo-liquid-light-direction:var(--neo-liquid-card-light-direction,315deg);
-    --neo-liquid-light-intensity:var(--neo-liquid-card-light-intensity,.7);
-    --neo-liquid-light-bevel:var(--neo-liquid-card-light-bevel,8px);
-    --neo-liquid-shadow-offset:var(--neo-liquid-card-shadow-offset,8px);
+    --neo-liquid-light-intensity:var(--neo-liquid-card-light-intensity,.89);
+    --neo-liquid-light-bevel:var(--neo-liquid-card-light-bevel,6px);
+    --neo-liquid-shadow-offset:var(--neo-liquid-card-shadow-offset,22px);
     --neo-liquid-shadow-depth:var(--neo-liquid-card-shadow-depth,12px);
-    --neo-liquid-shadow-intensity:var(--neo-liquid-card-shadow-intensity,.9);
+    --neo-liquid-shadow-intensity:var(--neo-liquid-card-shadow-intensity,.3);
     --neo-liquid-renderer:var(--neo-liquid-card-renderer,auto);
     --neo-liquid-fallback-frost:var(--neo-liquid-card-fallback-frost,14px);
     --neo-liquid-quality:var(--neo-liquid-card-quality,auto);
@@ -848,7 +851,7 @@ neo-material-face[data-panel] {
     color:color-mix(in srgb,var(--neo-fill) var(--glass-tint),transparent);
 }
 [data-neo-card=Liquid] button[data-neo-material=Liquid]:not([data-neo-popup],[data-slot=button-group] > button) {
-    border-radius:var(--neo-liquid-button-radius,999px);
+    border-radius:var(--neo-liquid-button-radius,22px);
 }
 [data-neo-card=Liquid] :is(button,[data-neo-selection],[data-neo-chrome=editor]) > neo-material-face[data-glass-mode=frost] > .neo-glass-surface {
     -webkit-backdrop-filter:var(--neo-liquid-embedded-backdrop,blur(var(--neo-liquid-fallback-frost)) saturate(var(--neo-liquid-saturation)));

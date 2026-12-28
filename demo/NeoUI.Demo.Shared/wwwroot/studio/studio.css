@@ -345,6 +345,8 @@ neo-selection-trace {
     width:min(406px,calc(100% - 40px)); left:50%; top:50%; transform:translate(-50%,-50%);
     padding:28px; color:var(--foreground);
 }
+/* The lab applies the current child treatment on the scene, one level above the card. */
+.studio-album[data-neo-card=Liquid] { --neo-liquid-tint-contrast:inherit; }
 .studio-album:not([data-neo-card]) { background:var(--background); border-radius:24px; }
 .studio-album [data-slot=card-content] { display:grid; gap:21px; padding:0; }
 .album-heading,.album-actions,.album-field [role=group],.album-actions button { display:flex; align-items:center; }
