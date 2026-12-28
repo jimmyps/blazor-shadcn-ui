@@ -57,14 +57,14 @@ test('ordinary gallery controls follow the theme, preserve state and release Liq
             return ['tint','rim','rim-width','frost','press-intensity'].map(k=>css.getPropertyValue('--neo-liquid-'+k).trim());
         });
         assert.deepEqual(await profile(),['35%','35%','8px','4px','72%']);
-        assert.equal(await lamp(),'1');
+        assert.equal(await lamp(),'0');
         await mode.click();
         await page.waitForSelector('html.dark');
         assert.deepEqual(await profile(),['58%','32%','8px','4px','30%']);
         assert.equal(await lamp(),'0');
         await mode.click();
         await page.waitForSelector('html:not(.dark)');
-        assert.equal(await lamp(),'1');
+        assert.equal(await lamp(),'0');
         await page.keyboard.press('Escape');
         await page.goto(base+'/components/toggle');
         const basic = page.locator('div:has(> p:text("Pressed:")) > button[aria-pressed]').first();

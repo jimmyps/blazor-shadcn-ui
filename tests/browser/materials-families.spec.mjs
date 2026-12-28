@@ -21,7 +21,7 @@ async function lab(demo, run) {
             await page.getByRole('button',{name,exact:true}).click();
             await page.locator('.studio-scene[data-material='+name+']').waitFor();
         };
-        await scene.locator(demo === 'containers' ? '[data-slot=card]' : '.studio-desk').waitFor();
+        await scene.locator(demo === 'containers' ? '[data-slot=card]' : demo === 'selection' ? '.studio-nav' : '.studio-desk').waitFor();
         await run(page,scene,preset);
         await preset('Classic');
         await page.waitForFunction(()=>!document.querySelector('neo-field-face,neo-material-face,[data-neo-moving]'));
@@ -106,6 +106,31 @@ test('Tabs share the selection overlay, ButtonGroup shares a single renderer, fi
         await scene.locator('[role=checkbox][aria-checked=false]').waitFor();
     }));
 
+const bezel = face => face.evaluate(el=>{
+    const css = getComputedStyle(el);
+    return ['--neo-liquid-rim-width','--lamp-on'].map(name=>css.getPropertyValue(name).trim());
+});
+
+test('Unlit navigation refracts independently of the segmented control',()=>
+    lab('selection',async (page,scene)=>{
+        const nav = scene.locator('.studio-nav [data-neo-selection=nav] > neo-material-face');
+        const segments = scene.locator('.studio-days [data-neo-selection=segments] > neo-material-face');
+        const width = page.locator('#studio-nav-rim-width');
+        await scene.locator('.studio-nav neo-material-face[data-glass-mode=enhanced]').waitFor();
+        assert.deepEqual(await bezel(nav),['6px','0']);
+        assert.deepEqual(await bezel(segments),['8px','0']);
+        await width.fill('0');
+        await scene.locator('.studio-nav neo-material-face[data-glass-mode=frost]').waitFor();
+        assert.equal(await segments.getAttribute('data-glass-mode'),'enhanced');
+        await width.fill('12');
+        await scene.locator('.studio-nav neo-material-face[data-glass-mode=enhanced]').waitFor();
+        assert.deepEqual(await bezel(nav),['12px','0']);
+        assert.deepEqual(await bezel(segments),['8px','0']);
+        await page.getByRole('button',{name:'Dark',exact:true}).click();
+        await page.locator('.neo-studio.dark').waitFor();
+        assert.deepEqual(await bezel(nav),['12px','0']);
+    }));
+
 test('Portals inherit the trigger theme, support submenus, and release closed surfaces',()=>
     lab('overlays',async (page,scene)=>{
         const panel = page.locator('[data-neo-chrome=panel][data-state=open]');
@@ -113,12 +138,16 @@ test('Portals inherit the trigger theme, support submenus, and release closed su
         const closed = ()=>page.waitForFunction(()=>!document.querySelector('[data-panel][data-glass-ready],[data-neo-chrome=panel][data-state=open]'));
         await page.getByRole('button',{name:'Dark',exact:true}).click();
         await page.locator('.neo-studio.dark').waitFor();
+        assert.equal(await page.locator('#studio-panel-rim-width').inputValue(),'10');
+        await page.locator('#studio-panel-rim-width').fill('16');
         await scene.getByText('Actions').click();
         await face.waitFor();
+        assert.deepEqual(await bezel(face),['16px','0']);
         assert.equal(await face.getAttribute('data-palette'),'dark');
         assert.equal(await face.evaluate(el=>getComputedStyle(el).getPropertyValue('--glass-tint').trim()),'80%');
         await panel.getByText('Jump to').hover();
         await face.nth(1).waitFor();
+        assert.deepEqual(await bezel(face.nth(1)),['16px','0']);
         await panel.getByText('Pine Lake').click();
         await closed();
         await scene.locator('.studio-context').getByText('Pine Lake').waitFor();
@@ -637,6 +666,7 @@ test('Liquid Card isolates parent, treatment and palette edits without replacing
         },value);
         await face.waitFor();
         await group.waitFor();
+        assert.deepEqual(await bezel(face),['12px','0']);
         await title.fill('After the rain');
         const original = await title.elementHandle();
         await tint(84);

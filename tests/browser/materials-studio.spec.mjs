@@ -44,7 +44,7 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
         await engine(initialRenderer);
         await token('liquid-tint','35%');
         await token('liquid-accent-tint','70%');
-        await token('liquid-lighting','1');
+        await token('liquid-lighting','0');
         await token('liquid-rim-width','8px');
         await token('liquid-rim-light','1.2');
         await token('liquid-frost','4px');
@@ -147,6 +147,8 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
 
         const tint = page.getByRole('slider',{name:'Tint',exact:true});
         await page.locator('.studio-section summary').filter({hasText:'Lighting'}).click();
+        await page.getByLabel('Lighting enabled',{exact:true}).check();
+        await token('liquid-lighting','1');
         await page.getByLabel('Lighting enabled',{exact:true}).uncheck();
         await token('liquid-lighting','0');
         await tint.fill('43');

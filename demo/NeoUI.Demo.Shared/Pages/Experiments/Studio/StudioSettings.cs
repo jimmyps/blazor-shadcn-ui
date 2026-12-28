@@ -146,7 +146,7 @@ internal sealed class StudioSettings
             new("rim-light", "Rim light", subtle ? 75 : 120, 0, 200, "ratio"),
             new("edge-contrast", "Boost edge contrast", 1, 0, 1, "")
         ]);
-        var lighting = Lighting(true, liquid:true);
+        var lighting = Lighting(false, liquid: true);
         var optics = Optics with { Fields = Optics.Fields.Select(f => f.Key switch
         {
             "bend" when subtle => f with { Initial = 85 },
@@ -164,7 +164,7 @@ internal sealed class StudioSettings
                 _ => f
             }).ToArray() };
         var surfaceGroup = new StudioGroup("Surface", "layers", fields.ToArray());
-        return card ? [surfaceGroup, lighting, optics] : [surfaceGroup, lighting, optics, Press];
+        return card ? [surfaceGroup, optics, lighting] : [surfaceGroup, optics, lighting, Press];
     }
 
     private readonly MaterialPreset _preset;
@@ -188,6 +188,8 @@ internal sealed class StudioSettings
                 new("frost", "Frost", 4, 0, 12, "px"),
                 new("crystal-rim", "Crystal rim", 1, 0, 1, ""),
                 new("rim-width", "Rim width", 8, 0, 14, "px"),
+                new("nav-rim-width", "Navigation rim width", 6, 0, 14, "px"),
+                new("panel-rim-width", "Panel rim width", 10, 0, 24, "px"),
                 new("rim", "Rim strength", 35, Night: 32),
                 new("rim-light", "Rim light", 120, 0, 200, "ratio"),
                 new("edge-contrast", "Boost edge contrast", 1, 0, 1, "", Night: 1),
@@ -222,7 +224,7 @@ internal sealed class StudioSettings
                 new("panel-tint", "Panel tint", 70, 0, 100, Night:80),
                 new("panel-open", "Open duration", 240, 0, 500, "ms"),
                 new("panel-close", "Close duration", 180, 0, 500, "ms")),
-            Selection, Editor, Lighting(true, liquid: true), Optics, Press],
+            Selection, Editor, Optics, Lighting(false, liquid: true), Press],
         MaterialPreset.Frosted => [
             new("Surface", "layers",
                 new("tint", "Tint", 76, Night: 82),

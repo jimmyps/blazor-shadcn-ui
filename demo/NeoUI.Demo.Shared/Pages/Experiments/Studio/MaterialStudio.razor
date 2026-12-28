@@ -229,6 +229,8 @@
                             if (Demo == "editors" && field.Key is "accent-tint" or "hover-tint" or "pressed-tint" or "fade") continue;
                             var value = Settings.Read(field, Dark);
                             var id = $"studio-{field.Key}";
+                            if (field.Key == "nav-rim-width" && !Selection) continue;
+                            if (field.Key == "panel-rim-width" && Demo != "overlays") continue;
                             var blocked = Inactive(field);
                             <div class="studio-field" @key="field" data-disabled="@Flag(blocked)">
                                 <div class="studio-line">
@@ -376,7 +378,8 @@
             "light-direction" or "light-intensity" or "light-bevel" or "shadow-offset" or "shadow-depth" or "shadow-intensity" => Get("lighting") == 0,
             "rim-light" or "rim" when Preset == MaterialPreset.Liquid => Get("crystal-rim") == 0,
             "frost" or "bend" or "depth" or "zoom" or "quality" or "dispersion" or "squircle" when
-                Preset == MaterialPreset.Liquid && (Get("renderer") == 2 || Get("rim-width") == 0) => true,
+                Preset == MaterialPreset.Liquid && (Get("renderer") == 2 || (Get("rim-width") == 0 &&
+                    (!Selection || Get("nav-rim-width") == 0) && (Demo != "overlays" || Get("panel-rim-width") == 0))) => true,
             "contrast-tint" or "contrast-highlight" => Get("adaptive-contrast") == 0,
             "dispersion" => Get("quality") != 2,
             "press-depth" or "press-shadow-intensity" or "press-compression" =>

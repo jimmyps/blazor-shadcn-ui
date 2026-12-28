@@ -7,7 +7,7 @@
   /* Light Mode (Default) */
   :root {
     /* Shared by Button and Toggle. Scope any token further on a subtree. */
-    --neo-liquid-lighting: 1;
+    --neo-liquid-lighting: 0;
     --neo-liquid-tint: 35%;
     --neo-liquid-frost: 4px;
     --neo-liquid-rim: 35%;

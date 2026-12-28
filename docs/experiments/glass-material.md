@@ -64,7 +64,7 @@ Use [the demo theme](../../demo/NeoUI.Demo.Shared/wwwroot/styles/theme.css) as a
 
 ```css
 :root {
-    --neo-liquid-lighting: 1;
+    --neo-liquid-lighting: 0;
     --neo-liquid-light-intensity: 0.7;
     --neo-liquid-light-bevel: 3px;
     --neo-liquid-shadow-intensity: 0.53;
@@ -72,6 +72,9 @@ Use [the demo theme](../../demo/NeoUI.Demo.Shared/wwwroot/styles/theme.css) as a
     --neo-liquid-accent-tint: 70%;
     --neo-liquid-frost: 4px;
     --neo-liquid-rim-width: 8px;
+    --neo-liquid-nav-rim-width: 6px;
+    --neo-liquid-panel-rim-width: 10px;
+    --neo-liquid-card-rim-width: 12px;
     --neo-liquid-rim: 35%;
     --neo-liquid-rim-light: 1.2;
     --neo-liquid-edge-contrast: 1;
@@ -101,6 +104,21 @@ Use [the demo theme](../../demo/NeoUI.Demo.Shared/wwwroot/styles/theme.css) as a
 ```
 
 Both controls in the toolbar use the same quieter motion and 6 px rim in either palette. Motion is sampled at the start of a press. The optical adapter listens for inherited class, inline style and palette changes. Use percentages and px literals for optical inputs read by JavaScript.
+
+### Choosing a Liquid bezel
+
+Directional lighting is off for Liquid in both palettes. Leave it off while tuning the glass. Start on a detailed backdrop to judge refraction, then try white and ink to judge the edge on a uniform surface. The inner shading follows the width of the curved band. BottomNav and Liquid Card also have a soft contact shadow. These cues remain when the optional lamp is off. A flat color has no detail to bend.
+
+| Surface in the Component Lab | Width token | Starting point |
+| --- | --- | --- |
+| BottomNav in Nav & segments | `--neo-liquid-nav-rim-width` | 6px |
+| Standard controls, including the segmented control and popup triggers | `--neo-liquid-rim-width` | 8px |
+| Floating panels, including nested menus in Overlays | `--neo-liquid-panel-rim-width` | 10px |
+| Liquid Card in Containers | `--neo-liquid-card-rim-width` | 12px |
+
+Each width applies to its own face. A panel inherits its setting through the portal. Changing the panel width leaves the trigger alone. The renderer limits the effective width on small surfaces. Zero selects CSS frost for that face. To remove the glint while retaining the bend, disable **Crystal rim** and keep the width positive. **Lighting → Bevel size** only affects the optional directional light. Sculpted still starts with that light enabled.
+
+### Material tokens
 
 | Prefix | Settings |
 | --- | --- |
@@ -146,8 +164,8 @@ In **Containers** the same album, input, segmented control and buttons stay moun
 
 | Embedded treatment | Rendering |
 | --- | --- |
-| Full Liquid | Standard refraction, lighting and rim settings for each control surface |
-| Subtle glass | Narrower rim, softer lighting and less magnification, still refracting |
+| Full Liquid | Standard refraction and rim settings for each control surface |
+| Subtle glass | Narrower rim and less magnification, still refracting |
 | Translucent | CSS tint with the child backdrop filter disabled |
 | Recessed | CSS tint plus adjustable inset depth, shadow and lower highlight |
 
@@ -295,7 +313,7 @@ The demo imports local Floating UI 1.8.0 browser modules from the existing brows
 
 ### Notes and floating panels
 
-Open **Notes** from the comparison header, then open the ellipsis and **Recent Notes**. These are NeoUI DropdownMenu and DropdownMenuSub in browser interaction mode. The notebook stores edits in the page instance. It never accesses a real notebook. Appearance switches the shared preset and controls a local light. Liquid starts with directional lighting off on white paper and on in dark mode. Each palette remembers its lighting toggle while comparing them. Sculpted starts lit. Classic and Frosted start unlit. Changing the preset keeps the edited draft and numeric lighting controls.
+Open **Notes** from the comparison header, then open the ellipsis and **Recent Notes**. These are NeoUI DropdownMenu and DropdownMenuSub in browser interaction mode. The notebook stores edits in the page instance. It never accesses a real notebook. Appearance switches the shared preset and controls a local light. Liquid starts with directional lighting off in both palettes. Each palette remembers its lighting toggle while comparing them. Sculpted starts lit. Classic and Frosted start unlit. Changing the preset keeps the edited draft and numeric lighting controls.
 
 The ellipsis opens the action menu. In Liquid, it and the two submenu rows use the same press controller as Materials. Their painted fill, label and icons move together. The compact controls use 4 px of growth for a mouse, 7 px for touch and up to 4 px of travel. The submenu can take over a press while the pointer is still down. Row listeners are removed when the parent closes.
 

@@ -66,6 +66,9 @@ test('Notes keeps the Liquid rim on both portal levels without a lamp, supports 
             await page.waitForFunction(()=>getComputedStyle(document.querySelector('.note-strip')).backgroundImage.includes('340deg'));
             await lamp.uncheck();
             await role('checkbox','Dark mode').check();
+            await page.waitForSelector('.note-app[data-night=true][data-neo-lit=false]');
+            assert.equal(await lamp.isChecked(),false);
+            await lamp.check();
             await page.waitForSelector('.note-app[data-night=true][data-neo-lit=true]');
             await page.waitForSelector('.note-strip neo-lab-edge[data-renderer="SVG backdrop"]',{state:'attached'});
             const rimLight=role('slider','Rim light intensity');
@@ -136,6 +139,7 @@ test('Notes keeps the Liquid rim on both portal levels without a lamp, supports 
             assert.equal(await rimLight.inputValue(),'100');
             assert.equal(await rimWidth.inputValue(),'14');
             assert.equal(await cast.inputValue(),'100');
+            assert.equal(await lamp.isChecked(),false);
             await page.waitForSelector('.note-strip[style*="--neo-edge-filter"]');
             await page.waitForFunction(()=>getComputedStyle(document.querySelector('.note-strip')).backdropFilter.includes('blur(12px)'));
             assert.equal(await page.locator('#note-tint').inputValue(),'26');

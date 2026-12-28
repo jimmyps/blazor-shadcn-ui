@@ -150,7 +150,7 @@
 
 @code {
     [CascadingParameter] public MaterialPreset Preset { get; set; }
-    private static readonly LabLighting DefaultLight = new(Enabled: true, Direction: 340, Intensity: 80, BevelSize: 9, ShadowOffset: 9, ShadowDepth: 10);
+    private static readonly LabLighting DefaultLight = new(Enabled: false, Direction: 340, Intensity: 80, BevelSize: 9, ShadowOffset: 9, ShadowDepth: 10);
     private string Renderer = "auto";
     private bool CrystalRim = true, EdgeContrast;
     private const int MaxRimWidth = 14;
@@ -167,7 +167,7 @@
     private const int DefaultTint = 26, DefaultFrost = 12;
     private int Tint = DefaultTint, Frost = DefaultFrost;
     private LabLighting Light = DefaultLight;
-    private bool LitByDefault => Preset == MaterialPreset.Sculpted || (Preset == MaterialPreset.Liquid && Dark);
+    private bool LitByDefault => Preset == MaterialPreset.Sculpted;
     private int Contrast => EdgeContrast && RimWidth > 0 && Renderer != "css" && Preset == MaterialPreset.Liquid ? (Dark ? -1 : 1) : 0;
     private string SurfaceStyle => $"--rim-contrast:{Contrast};" + Light.CssVariables + LabRimLight.Css(RimLight) + $"--note-tint:{Tint}%;--note-frost:{Frost}px;";
     private void ResetSurface()
@@ -191,7 +191,7 @@
         Light = Light with { Enabled = LitByDefault };
     }
     // Keep each palette’s lighting choice while sharing the optical settings.
-    private bool _dark, Searching, _dayLight, _nightLight = true;
+    private bool _dark, Searching, _dayLight, _nightLight;
     private bool Dark
     {
         get => _dark;

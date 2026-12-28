@@ -6,6 +6,21 @@ The [Materials](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/gla
 
 **Renderer status.** P0 and P1 are implemented in the demo. P2 has partial coverage for nested overlays. Notes uses the shared transition for the toolbar menu and both submenus. Chromium checks exercise left and right placement, interruption, keyboard focus, touch and reduced motion. WebKit covers the shared paper texture. The optional edge contrast experiment still needs a device cost comparison. The measured P0 figures below predate both changes.
 
+## Where to use Liquid
+
+Use the Component Lab to test capability. Choose the default treatment by the surface’s role in the app.
+
+| Role | Direction |
+| --- | --- |
+| Content | Keep scrolling lists, forms, editors and ordinary cards on familiar opaque surfaces. |
+| Floating | Give a navigation bar, floating toolbar, search bar or menu one shared refracting face. Start with a subtle bezel for bars. Reserve broader edges for elevated panels such as notification cards. |
+| Embedded | Start with simple fills and clear pressed, selected and focus states inside a shared surface. Keep the four Containers treatments available for comparison. |
+| Transient | Lift the thumb or selection during interaction. Sample its immediate parent and settle back into the resting treatment. |
+
+**Implemented in the Component Lab.** Liquid starts unlit in both palettes. The [bezel settings](glass-material.md#choosing-a-liquid-bezel) are independent for navigation, controls, panels and Liquid Cards. Directional lighting stays available for experiments and remains the default for Sculpted.
+
+**Next design check.** Build a provider-backed Application Lab with scrolling content, a floating bar, search and a notification. Compare the hierarchy above with the full-glass experiment. Check text contrast, keyboard focus, nested backdrops, live lens count and frame pacing on both renderers before changing app-wide defaults. Keep existing material opt-ins working.
+
 ## Component Lab rollout
 
 The accepted foundation at `1241607` covers Button, Toggle, BottomNav and single-select non-scrollable ToggleGroup. The first three waves below are integrated in the provider-backed [Component Lab](glass.md#component-lab). Keep the raw experiments as visual references. Tune light and dark defaults independently of the rollout. Wave 4 starts with [Input and Textarea](glass-material.md#text-fields). The [Liquid Card study](glass-material.md#liquid-card) brings the first Wave 5 container forward to compare embedded treatments before combining field and floating surfaces in Combobox and pickers. Check both palettes, nested sampling and physical Safari scrolling before choosing defaults for other containers. Preserve one editing target and one lens per field when composing these controls.
