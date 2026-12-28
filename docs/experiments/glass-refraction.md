@@ -1,6 +1,6 @@
 # Liquid refraction benchmark
 
-This study tests the shared NeoUI material face at `a2b197c`. The candidate runs only inside Playwright. No consumer markup, shipping effects or defaults change.
+The original study used the shared NeoUI material face at `a2b197c`. The P0 follow-up below covers the integrated WebGL path and the cost of the new curve.
 
 ## What counts as a good result?
 
@@ -14,7 +14,7 @@ This study tests the shared NeoUI material face at `a2b197c`. The candidate runs
 
 The WWDC frame is a perspective illustration. It provides no calibrated displacement curve. Chromium SVG is our internal comparison target because the existing packed map uses a quartic surface and Snell refraction. Agreement measures consistency between NeoUI paths. It cannot establish a pixel match to iOS.
 
-## Measured results
+## Initial measurements before P0
 
 Playwright Chromium 159.0.8154.112 and WebKit 27.2 on Linux, device scale 1. The benchmark mounts the demo’s shipped `neo-material-face` module over a registered local image. A horizontal and a vertical grayscale ramp encode backdrop coordinates at one gray level per CSS pixel. The harness decodes actual page screenshots and subtracts the uncovered ramp. Each peak below averages the two opposite edges at each distance along the **vertical** centerline, then takes the maximum inward shift. All distances are CSS pixels. Quantization and clipping at the first pixel can change individual readings by about a pixel.
 
@@ -27,9 +27,9 @@ Playwright Chromium 159.0.8154.112 and WebKit 27.2 on Linux, device scale 1. The
 
 The isolated profile uses 170% bend, 55% depth, 100% zoom, light mode and the normal daylight edge boost. Tint, frost, crystal highlights and lighting are off. Saturation is 100%. The calibration profile sets bend to zero. Both the calibration and the interior of the isolated profile stayed within one pixel of the source.
 
-**Orientation defect.** [renderer.js](../../src/NeoUI.Blazor/wwwroot/glass/renderer.js) normalizes the bezel against height. [picture.js](../../src/NeoUI.Blazor/wwwroot/glass/picture.js) reconstructs it using the shorter dimension. For a 128 × 204 face, 12px becomes 7.53px before bending. This affects WebGL in both browsers. It is independent of the lighting controls.
+**Orientation defect.** [renderer.js](../../src/NeoUI.Blazor/wwwroot/glass/renderer.js) normalizes the bezel against height. [picture.js](../../src/NeoUI.Blazor/wwwroot/glass/picture.js) reconstructs it using the shorter dimension. For a 128 × 204 face, 12px becomes 7.53px before bending. This affects generic WebGL faces in both browsers. The test panels were generic faces. The existing Card and popup paths already compensated for the conversion. It is independent of the lighting controls.
 
-**Curve difference.** The current WebGL shader uses a circular falloff. The experiment restores height units and uses the quartic profile from [packed.js](../../src/NeoUI.Blazor/wwwroot/glass/packed.js) with an algebraic form of Snell’s law. Both changes run together. They reuse the current sample count and add shader arithmetic. The following errors are computed from all 152 signed bezel samples across both axes and all four shapes, relative to the matching SVG run.
+**Curve difference.** The baseline WebGL shader used a circular falloff. The experiment restores height units and uses the quartic profile from [packed.js](../../src/NeoUI.Blazor/wwwroot/glass/packed.js) with an algebraic form of Snell’s law. Both changes run together. They reuse the current sample count and add shader arithmetic. The following errors are computed from all 152 signed bezel samples across both axes and all four shapes, relative to the matching SVG run.
 
 | Isolated profile | Mean absolute difference | Largest difference |
 | --- | ---: | ---: |
@@ -38,13 +38,19 @@ The isolated profile uses 170% bend, 55% depth, 100% zoom, light mode and the no
 | WebKit WebGL 2 | 1.14px | 10px |
 | WebKit candidate | 0.02px | 1px |
 
-**Zoom can hide the bend.** At the current 129% zoom on a 204px pill, SVG’s horizontal peak is 22.5px and the adjacent interior is already shifted 22px. At 100%, the peak is 6.5px and the interior shift is zero. Judge the change in slope across the bezel as well as the peak. Try 100% on resting navigation before increasing bend or enabling lighting. Keep lift magnification separately tunable.
+**Zoom can hide the bend.** At the original 129% zoom on a 204px pill, SVG’s horizontal peak is 22.5px and the adjacent interior is already shifted 22px. At 100%, the peak is 6.5px and the interior shift is zero. Judge the change in slope across the bezel as well as the peak. Try 100% on resting navigation before increasing bend or enabling lighting. Keep lift magnification separately tunable.
 
-**Stripe check.** A second image places a 24px gradient stripe starting exactly halfway down the circle. Count rows in the upper quarter on the vertical centerline with blue minus green above 40. At 300% bend, 100% zoom and 14px width, SVG and both candidates return one colored row. Neither current WebGL implementation does. At 18px all return two. The wider setting is a stress case outside the normal compact slider range. These measurements concern the shared material face. The moving slider thumb, switch and selection lens have their own painted-source maps and require separate interaction captures.
+**Stripe check.** A second image places a 24px gradient stripe starting exactly halfway down the circle. Count rows in the upper quarter on the vertical centerline with blue minus green above 40. At 300% bend, 100% zoom and 14px width, SVG and both candidates return one colored row. Neither baseline WebGL implementation did. At 18px all return two. The wider setting is a stress case outside the normal compact slider range. These measurements concern the shared material face. The moving slider thumb, switch and selection lens have their own painted-source maps and require separate interaction captures.
+
+## Integrated WebGL profile
+
+The WebGL module now converts height-normalized widths to pixels once. The previous panel compensation has been removed. The Notes paper adapter and free inspection lens continue to specify a short-side fraction. The shader uses a rational fit to the normalized quartic profile, preserving its cubic decay. Interior pixels skip edge calculations. Texture resolution, frost, dispersion and sample counts are unchanged.
+
+The [optical check](../../tests/browser/materials-refraction-bench.mjs) now runs the installed module directly. A fifth portrait fixture goes through the Card branch to catch a double conversion. The test checks registration and orientation, color return on the wide stress case and agreement with SVG. It allows mean absolute error up to 0.5px and individual deviations up to 3px across the measured bands.
 
 ## Reproduce
 
-Serve the demo on the local port below and install the existing browser test dependencies. The Chromium baseline supplies the reference for subsequent runs. The test fails if the requested renderer falls back.
+Serve the release demo and install the existing browser test dependencies. The Chromium run supplies the SVG reference for WebKit. Run the timed tests separately on an otherwise idle machine. The cost harness reads the old module from git, so keep the baseline commit available or set `NEOUI_BASE` to its equivalent.
 
 ```sh
 cd tests/browser
@@ -52,10 +58,23 @@ export NEOUI_DEMO_URL=http://127.0.0.1:5179
 export MATERIAL_SCREENSHOTS=/tmp/neoui-optics
 node materials-refraction-bench.mjs
 NEOUI_WEBKIT=1 node materials-refraction-bench.mjs
-NEOUI_MATCH_OPTICS=1 node materials-refraction-bench.mjs
-NEOUI_MATCH_OPTICS=1 NEOUI_WEBKIT=1 node materials-refraction-bench.mjs
+MATERIAL_ROUNDS=9 node materials-refraction-cost.mjs
+MATERIAL_ROUNDS=9 NEOUI_WEBKIT=1 node materials-refraction-cost.mjs
 ```
 
-The [harness](../../tests/browser/materials-refraction-bench.mjs) saves full centerline traces and grid captures under `baseline` and `candidate`. Each image has four 244px square tiles ordered circle, pill, wide panel and tall panel. Compare the same profile across engines. The candidate substitutes shader source in the isolated page only.
+The [cost harness](../../tests/browser/materials-refraction-cost.mjs) alternates the baseline from `28698e1`, the width correction alone and the working tree. It reuses a single uploaded canvas per variant and moves the crop three pixels per draw. Each batch times 36 draws including the WebGL to canvas copy, with one synchronization read at the end. The first three rounds also measure 108 animation frame intervals per case. Ten unchanged crops after every block must cause zero redraws. Shader compilation, initial uploads, layout and Blazor are outside the timed blocks.
 
-Before adopting it, profile the orientation fix separately from the curve, test 2× and 3× on physical Safari, move real text and color behind the glass, and measure frame pacing, uploads and power. The present experiment measures static optical behavior only.
+### P0 cost measurements
+
+Linux cloud workspace, 1× density, Playwright Chromium 159 (SwiftShader) and WebKit 27.2, without a hardware GPU. Times in milliseconds. Draw cost is the median of nine batch averages. The frame columns compare baseline and integrated versions. Each path used one initial texture upload, no repeated uploads and zero draws on unchanged crops.
+
+| Engine and crop | Baseline draw | Width only | Integrated draw | Frame p50 | Frame p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chromium 420 × 60 | 12.792 | 12.456 | 12.175 | 16.7 → 16.7 | 16.8 → 16.8 |
+| Chromium 204 × 320 | 29.825 | 29.822 | 29.094 | 33.3 → 33.3 | 49.9 → 50.0 |
+| WebKit 420 × 60 | 1.611 | 1.611 | 1.694 | 16 → 16 | 18 → 17 |
+| WebKit 204 × 320 | 3.778 | 3.417 | 3.556 | 16 → 16 | 17 → 17 |
+
+The direct Snell calculation initially raised the WebKit portrait batch statistic from 3.39 to 3.83ms. The final shader uses the fitted curve and skips interior work. The figures measure warm rendering of a moving crop, without a change in texture or focus. A stable animation callback interval does not prove frame presentation, 120Hz support, battery cost or performance on physical Safari. The large Chromium software-rendered surface still exceeds a 60Hz budget.
+
+The short WebKit bar run rose by 0.083ms. A longer check with `MATERIAL_CASE=bar MATERIAL_ROUNDS=15 MATERIAL_FRAMES=72 NEOUI_WEBKIT=1` measured 1.486ms per draw for both versions, with identical 16ms median and 17ms p95 frame intervals. The short-run difference did not repeat. Across all five optical fixtures, the isolated mean absolute difference from SVG was 0.020px in Chromium and 0.015px in WebKit. The worst individual error across all profiles was 2px. Both orientations and the Card path measured a 17px peak for the 12px profile.

@@ -42,7 +42,6 @@ uniform sampler2D under;
 uniform vec2 size;
 uniform float radius;
 uniform float curve;
-uniform float turn;
 uniform float depth;
 uniform float bend;
 uniform float split;
@@ -52,11 +51,8 @@ uniform float finest;
 uniform vec2 origin;
 uniform vec2 span;
 uniform float saturation;
-uniform float gain;
 uniform float edgeContrast;
 uniform vec3 light;
-uniform vec4 tint;
-uniform float backed;
 uniform int count;
 uniform vec4 boxes[4];
 uniform float rounds[4];
@@ -113,7 +109,7 @@ float outside(vec2 corner, float r, float e) {
 // What's under the glass at a point: the media, if there is any, then each
 // layer over it, a rounded box of one colour, softened as far as the frost.
 vec4 seen(vec2 point, float level) {
-  if (count == 0) return backed > 0.5 ? vec4(media(point, level), 1.0) : vec4(0.0);
+  if (count == 0) return vec4(media(point, level), 1.0);
   // Composite the intermediate panel fills before the lens samples them.
   // Fold their frost into the source mip level to reuse the single texture.
   vec4 paint = vec4(0.0);
@@ -140,23 +136,36 @@ void main() {
   vec2 from = point - size * 0.5;
   float edge = outside(abs(from) - size * 0.5 + radius, radius, curve);
 
-  // The way in from the rim, turned smoothly round each corner.
-  vec2 round = abs(from) - size * 0.5 + turn;
-  vec2 out_ = round.x > 0.0 && round.y > 0.0
-    ? sign(from) * (curve == 2.0 ? normalize(round) : facing(round, curve))
-    : round.x > round.y ? vec2(sign(from.x), 0.0) : vec2(0.0, sign(from.y));
+  vec2 base = size * 0.5 + from / zoom;
+  vec2 spread = vec2(0.0), out_ = vec2(0.0);
+  float daylight = 0.0, x = 1.0;
+  // Interior pixels only need the magnified backdrop and its color treatment.
+  bool rim = edge > -max(depth, max(light.x, light.z));
+  if (rim) {
+    // The way in from the rim, turned smoothly round each corner.
+    vec2 round = abs(from) - size * 0.5 + radius;
+    out_ = round.x > 0.0 && round.y > 0.0
+      ? sign(from) * (curve == 2.0 ? normalize(round) : facing(round, curve))
+      : round.x > round.y ? vec2(sign(from.x), 0.0) : vec2(0.0, sign(from.y));
 
-  float x = clamp(-edge / max(depth, 0.001), 0.0, 1.0);
-  float pull = bend * (1.0 - sqrt((2.0 - x) * x));
-  vec2 base = size * 0.5 + from / zoom - out_ * pull;
-  // Match the bounded zoom falloff in the SVG displacement map.
-  float daylight = 0.0;
-  if (edgeContrast > 0.0) {
-    daylight = 1.0 - smoothstep(0.0, 0.8, x);
-    float reach = 3.2 * depth;
-    base += clamp(0.55 * from, -reach, reach) * (1.0 - 1.0 / zoom) * daylight;
+    x = clamp(-edge / max(depth, 0.001), 0.0, 1.0);
+    // Rational fit to the normalized quartic Snell profile in packed.js.
+    // The peak is at ~0.8% of the band. Clamp there, then approach zero
+    // with the same cubic falloff. No extra samples or per-pixel trig.
+    float u = max(x, 0.008);
+    float t = 1.0 - u;
+    float numerator = 0.529806 + u * (948.3156 + u * 182.0165);
+    float denominator = 1.0 + u * (845.049 + u * (3305.103 - u * 2568.891));
+    float pull = bend * t*t*t * numerator / denominator;
+    base -= out_ * pull;
+    // Match the bounded zoom falloff in the SVG displacement map.
+    if (edgeContrast > 0.0) {
+      daylight = 1.0 - smoothstep(0.0, 0.8, x);
+      float reach = 3.2 * depth;
+      base += clamp(0.55 * from, -reach, reach) * (1.0 - 1.0 / zoom) * daylight;
+    }
+    spread = out_ * pull * split;
   }
-  vec2 spread = out_ * pull * split;
   // Refract the coordinates of the uniformly frosted backdrop. Sharpening
   // the edge independently brings strokes of the underlying text into focus.
   float level = max(0.0, finest + soft);
@@ -183,23 +192,21 @@ void main() {
   }
 
   // Colours are held times their alpha.
-  shown.rgb = min(shown.rgb * gain, shown.a);
   float grey = dot(shown.rgb, vec3(0.2126, 0.7152, 0.0722));
   shown.rgb = clamp(mix(vec3(grey), shown.rgb, saturation), 0.0, shown.a);
   // Match the SVG saturation/screen treatment at the same frost level.
-  if (edgeContrast != 0.0 && depth > 0.0) {
+  if (rim && edgeContrast != 0.0 && depth > 0.0) {
     bool dark = edgeContrast < 0.0;
     vec3 vivid = dark ? shown.rgb * (2.7 - 1.7 * shown.rgb)
                       : mix(vec3(dot(shown.rgb, vec3(0.213, 0.715, 0.072))), shown.rgb, 1.85);
     float band = dark ? 1.0 - smoothstep(0.0, 1.0 / 3.0, x) : daylight;
     shown.rgb = mix(shown.rgb, clamp(vivid, 0.0, shown.a), band);
   }
-  shown = shown * (1.0 - tint.a) + vec4(tint.rgb * tint.a, tint.a);
 
   // The rim catches the light as the system's key and fill highlights do: a
   // fine line along the edge and a soft glow inside it, brightest where they
   // face the light from the upper left and, less, its echo from the lower right.
-  if (light.y > 0.0) {
+  if (rim && light.y > 0.0) {
     float line = clamp(1.0 + edge / light.x, 0.0, 1.0);
     float glow = clamp(1.0 + edge / light.z, 0.0, 1.0);
     float key = clamp(dot(out_, vec2(-0.7071, -0.7071)), 0.0, 1.0);
@@ -247,7 +254,7 @@ function createStage() {
         gl.useProgram(program);gl.uniform1i(gl.getUniformLocation(program,'under'),0);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
         const uniform=name=>gl.getUniformLocation(program,name);
-        const at=Object.fromEntries(['size','radius','curve','turn','depth','bend','split','zoom','soft','finest','origin','span','saturation','gain','edgeContrast','light','tint','backed','count','boxes[0]','paints[0]','rounds[0]','blurs[0]'].map(n=>[n,uniform(n)]));
+        const at=Object.fromEntries(['size','radius','curve','depth','bend','split','zoom','soft','finest','origin','span','saturation','edgeContrast','light','count','boxes[0]','paints[0]','rounds[0]','blurs[0]'].map(n=>[n,uniform(n)]));
 
         stage.addEventListener('webglcontextlost',lost);
         const maximum=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),8192);
@@ -361,18 +368,21 @@ export function createPictureLens(surface,image,changed) {
                 if(canvas.width!==width)canvas.width=width;
                 if(canvas.height!==height)canvas.height=height;
                 gl.viewport(0,0,width,height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-                const short=Math.min(width,height),depth=options.depth*short/2;
+                // renderer.js fits the bezel relative to height, like the SVG map.
+                // Free lenses and the paper adapter use a short-side fraction.
+                const short=Math.min(width,height);
+                const depth=options.depth*(options.renderer ? height : short)/2;
                 const radius=rasterKey || options.control ? options.radius*density : short/2;
-                gl.uniform2f(at.size,width,height);gl.uniform1f(at.radius,radius);gl.uniform1f(at.curve,2+2*options.squircle);gl.uniform1f(at.turn,radius);
+                gl.uniform2f(at.size,width,height);gl.uniform1f(at.radius,radius);gl.uniform1f(at.curve,2+2*options.squircle);
                 gl.uniform1f(at.depth,depth);gl.uniform1f(at.bend,options.bend*depth);gl.uniform1f(at.split,.2*options.dispersion);gl.uniform1f(at.zoom,options.zoom);
                 gl.uniform2f(at.origin,(box.left-x)*density,(box.top-y)*density);gl.uniform2f(at.span,iw*density,ih*density);
                 gl.uniform1f(at.finest,Math.log2(Math.max(tw/(iw*density),th/(ih*density),1e-3)));
                 gl.uniform1f(at.soft,Math.log2(Math.max(1,2.5*options.lensBlur*density)));
-                gl.uniform1f(at.saturation,options.saturation/100);gl.uniform1f(at.gain,1);
+                gl.uniform1f(at.saturation,options.saturation/100);
                 gl.uniform1f(at.edgeContrast,options.edgeContrast || 0);
                 gl.uniform3f(at.light,1.5*density,rim,Math.max(1.5*density,.07*short));
                 // NeoUI's independent CSS tint plate sits above this canvas.
-                gl.uniform4f(at.tint,0,0,0,0);gl.uniform1f(at.backed,1);gl.uniform1i(at.count,layers.length);
+                gl.uniform1i(at.count,layers.length);
                 if (layers.length) {
                     gl.uniform4fv(at['boxes[0]'],layers.flatMap(l=>l.bounds.map(v=>v*density)));
                     gl.uniform4fv(at['paints[0]'],layers.flatMap(l=>l.paint));

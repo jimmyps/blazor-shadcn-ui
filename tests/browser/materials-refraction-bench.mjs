@@ -5,9 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-const matched = process.env.NEOUI_MATCH_OPTICS === '1';
-const base = process.env.MATERIAL_SCREENSHOTS || 'refraction-results';
-const out = join(base,matched?'candidate':'baseline');
+const out = process.env.MATERIAL_SCREENSHOTS || 'refraction-results';
 const wk = process.env.NEOUI_WEBKIT === '1';
 const host = process.env.NEOUI_DEMO_URL || 'http://127.0.0.1:5179';
 const browser = wk ? await webkit.launch({executablePath:webkit.executablePath()}) : await chromium.launch({
@@ -17,7 +15,8 @@ const shapes = [
     {name:'circle',w:64,h:64,r:32,band:8},
     {name:'pill',w:204,h:60,r:30,band:6},
     {name:'panel',w:204,h:128,r:24,band:12},
-    {name:'portrait',w:128,h:204,r:24,band:12}
+    {name:'portrait',w:128,h:204,r:24,band:12},
+    {name:'card',w:128,h:204,r:24,band:12}
 ];
 const profiles = {
     identity:{zoom:100,bend:0},
@@ -40,28 +39,6 @@ try {
         <style>body{margin:0;display:flex}section{position:relative}
         img{display:block} [data-neo-chrome]{position:absolute}</style>
         <body></body>`}));
-    // Optional in-browser experiment only. Undo the height/short-side
-    // conversion and use the same quartic Snell profile as packed.js.
-    // Quartic lens based on Glisse (c) 2026 Kelvin Zhang. MIT notice in
-    // src/NeoUI.Blazor/wwwroot/glass/GLISSE-LICENSE.txt.
-    // No server files, theme values or production shaders are modified.
-    if(matched) await page.route('**/glass/picture.js',async route=>{
-        const response=await route.fetch();
-        const source=await response.text();
-        const depth='depth=options.depth*short/2';
-        const curve='float pull = bend * (1.0 - sqrt((2.0 - x) * x));';
-        assert.ok(source.includes(depth) && source.includes(curve),'Review the candidate against the current shader');
-        const body=source.replace(depth,'depth=options.depth*height/2').replace(curve,`
-          float t = 1.0 - max(0.004, x);
-          float h = sqrt(sqrt(1.0 - t*t*t*t));
-          float slope = (t*t*t)/(h*h*h);
-          // tan(incident - transmitted), index 1.5. Normalize to the
-          // sampled peak used by the SVG map. No extra texture samples.
-          float transmitted = slope * inversesqrt(2.25 + 1.25*slope*slope);
-          float pull = bend * (slope - transmitted) / (1.0 + slope * transmitted)
-                     * (0.6 + h) / 0.9852;`);
-        await route.fulfill({response,body});
-    });
     await page.goto(host+'/optics-fixture');
     await page.evaluate(()=>import('/_content/NeoUI.Blazor/glass/material.js').then(()=>true));
     async function render(engine,profile,pattern) {
@@ -88,14 +65,14 @@ try {
                 }
             }
             const url=canvas.toDataURL();
-            const tiles=shapes.map(({w,h,r,band})=>{
+            const tiles=shapes.map(({name,w,h,r,band})=>{
                 const scene=document.createElement('section');
                 const image=new Image();
                 image.dataset.glassBackdrop='local';
                 image.src=url;
                 scene.append(image);
                 const holder=document.createElement('div');
-                holder.dataset.neoChrome='probe';
+                holder.dataset.neoChrome=name==='card'?'card':'probe';
                 holder.dataset.neoMaterial='Liquid';
                 holder.style.cssText=`left:${(size-w)/2}px;top:${(size-h)/2}px;width:${w}px;height:${h}px;border-radius:${r}px;
                     --neo-liquid-lighting:0;--neo-liquid-crystal-rim:0;--neo-liquid-tint:0%;--neo-liquid-frost:0px;
@@ -115,7 +92,7 @@ try {
         await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
         return page.screenshot();
     }
-    for (const engine of (wk||matched)?['webgl']:['auto','webgl']) {
+    for (const engine of wk?['webgl']:['auto','webgl']) {
         const id=wk?'webkit-webgl':engine==='auto'?'chromium-svg':'chromium-webgl';
         for (const [name,profile] of Object.entries(profiles)) {
             const samples=[];
@@ -157,6 +134,11 @@ try {
                     if(name==='isolated')assert.ok(peak>1 && inner<=1,'Missing bend or displaced center');
                 });
             }
+            if(name==='isolated') {
+                const peak=shape=>samples.find(s=>s.shape===shape && s.axis==='y').peak;
+                assert.ok(Math.abs(peak('card')-peak('portrait'))<=1,'Card applied the correction twice');
+                assert.ok(Math.abs(peak('portrait')-peak('panel'))<=1,'Bezel changed with orientation');
+            }
             const scene=await render(engine,profile,'scene');
             await writeFile(join(out,id+'-'+name+'.png'),scene);
             // Check the color itself. A highlight or extrapolated displacement
@@ -179,11 +161,12 @@ try {
     },null,2));
     // Compare signed offsets, including both ends of each scan. This measures
     // agreement with our SVG path, independently of how strong either looks.
-    if (matched || wk) {
-        const baseline = JSON.parse(await readFile(join(base,'baseline','chromium.json'),'utf8'));
+    {
+        const baseline = JSON.parse(await readFile(join(out,'chromium.json'),'utf8'));
         assert.deepEqual(baseline.shapes,shapes);
         assert.deepEqual(baseline.profiles,profiles);
-        for (const {name,samples} of results) {
+        for (const {id,name,samples,returnRows} of results) {
+            if (id==='chromium-svg') continue;
             const svg=baseline.results.find(r=>r.id==='chromium-svg' && r.name===name);
             const errors=samples.flatMap(({shape,axis,trace})=>{
                 const {w,h,band}=shapes.find(s=>s.name===shape);
@@ -192,6 +175,8 @@ try {
                 return trace.flatMap((v,i)=>Math.min(i,trace.length-1-i)+.5<width ? [Math.abs(v-ref.trace[i])] : []);
             });
             const mean=errors.reduce((a,b)=>a+b,0)/errors.length;
+            assert.ok(mean <= .5 && Math.max(...errors)<=3, name+' diverged from the SVG profile');
+            if (name==='wide') assert.ok(returnRows.length>0,'The far rim lost the stripe');
             console.log(name,errors.length,'samples vs SVG, mean absolute error',mean.toFixed(3),'px, max',Math.max(...errors),'px');
         }
     }

@@ -392,8 +392,7 @@ function render(state, geometry) {
     if(source && !state.webglFailed) {
         if(state.pictureSource!==source.image){removePicture(state);state.pictureSource=source.image;}
         state.pictureLens ||= createPictureLens(surface,source.image,state.changed);
-        const optics=state.panel ? {...state,depth:state.depth*h/Math.min(w,h)} : state;
-        if(state.pictureLens?.draw(optics,source)) {
+        if(state.pictureLens?.draw(state,source)) {
             if(state.optics || state.registry)removeOptics(state);
             const shapeKey=`${w}:${h}:${state.squircle}`;
             if(state.pictureShapeKey!==shapeKey){state.pictureShapeKey=shapeKey;state.pictureClip=`path('${outline(w,h,2+2*state.squircle)}')`;}
