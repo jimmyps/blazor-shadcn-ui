@@ -53,6 +53,7 @@ function appearance(state, options) {
     state.scene = options.scene;
     state.panel = !!options.panel;
     state.rimWidth = options.rimWidth;
+    state.lift = options.lift;
     state.adaptivePalette = options.adaptivePalette;
     state.edgeContrast = options.edgeContrast || 0;
     state.rounding = state.panel ? '19px' : '999px';

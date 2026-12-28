@@ -109,12 +109,21 @@ Both controls in the toolbar use the same quieter motion and 6 px rim in either 
 
 Directional lighting is off for Liquid in both palettes. Leave it off while tuning the glass. Start on a detailed backdrop to judge refraction, then try white and ink to judge the edge on a uniform surface. The inner shading follows the width of the curved band. BottomNav and Liquid Card also have a soft contact shadow. These cues remain when the optional lamp is off. A flat color has no detail to bend.
 
-| Surface in the Component Lab | Width token | Starting point |
+The **Optics grid** backdrop in the Component Lab makes the difference visible. Set Frost and Tint to zero to inspect the grid, then restore both to judge legibility. At 100% zoom the lines should stay registered through the center. Look for bending around the perimeter. Compare **Surface** and **Refraction** with **Lifted glass** while dragging. Changing zoom affects the backdrop. Glass scale changes geometry and content scale changes the label.
+
+These are starting values for experimentation. Each token in the table takes the `--neo-liquid-` prefix.
+
+| Surface | Width | Zoom |
 | --- | --- | --- |
-| BottomNav in Nav & segments | `--neo-liquid-nav-rim-width` | 6px |
-| Standard controls, including the segmented control and popup triggers | `--neo-liquid-rim-width` | 8px |
-| Floating panels, including nested menus in Overlays | `--neo-liquid-panel-rim-width` | 10px |
-| Liquid Card in Containers | `--neo-liquid-card-rim-width` | 12px |
+| BottomNav in Nav & segments | `nav-rim-width` 6px | `nav-zoom` 100% |
+| Standard controls, including segmented bars and popup triggers | `rim-width` 8px | `zoom` 105% |
+| Floating panels, including nested menus | `panel-rim-width` 10px | `panel-zoom` 100% |
+| Liquid Card in Containers | `card-rim-width` 12px | `card-zoom` 100% |
+| Notifications example, scoped to `.neo-notification` | `card-rim-width` 16px | `card-zoom` 100% |
+| Moving selections and optional elastic presses | `lift-rim-width` 10px | `lift-zoom` 122% |
+| Raised Switch, Slider and RangeSlider thumbs | `thumb-rim-width` 8px | `thumb-zoom` 120% |
+
+Selections use the lifted profile automatically when refraction is available. Under **Button & Toggle → Lifted glass**, enable **Change lens on elastic press** (`--neo-liquid-press-lens: 1`) to fit the lifted profile on press and restore the resting profile on release. It defaults off. Recessed presses and grouped buttons keep their shared or resting lens. For a thumb, use **Sliders & switch → Track & thumb**. Switch zoom adjusts the compression of the sampled track relative to its 120% reference. All sliders support separate dark overrides and **Theme CSS** export. The Notifications example reuses Card tokens in its own scope, so changing it leaves Containers alone.
 
 Each width applies to its own face. A panel inherits its setting through the portal. Changing the panel width leaves the trigger alone. The renderer limits the effective width on small surfaces. Zero selects CSS frost for that face. To remove the glint while retaining the bend, disable **Crystal rim** and keep the width positive. **Lighting → Bevel size** only affects the optional directional light. Sculpted still starts with that light enabled.
 

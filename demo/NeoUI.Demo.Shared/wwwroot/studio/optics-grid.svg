@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M0 24V0H24" fill="none" stroke="#7894a8" stroke-width="1.4"/>
+    </pattern>
+    <linearGradient id="spectrum">
+      <stop stop-color="#48c7b3"/><stop offset=".26" stop-color="#418cde"/><stop offset=".5" stop-color="#8859da"/>
+      <stop offset=".72" stop-color="#ff6187"/><stop offset="1" stop-color="#ffcc61"/>
+    </linearGradient>
+  </defs>
+  <path fill="#eff4fa" d="M0 0H800V800H0Z"/>
+  <path fill="url(#grid)" d="M0 0H800V800H0Z"/>
+  <path fill="none" stroke="url(#spectrum)" stroke-width="34" d="M-40 75L840 205M-40 342L840 462M-40 590L840 747"/>
+</svg>

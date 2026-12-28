@@ -1,0 +1,23 @@
+<Card Class="neo-notification">
+    <CardContent>
+        <button type="button" aria-expanded="@Expanded.ToString().ToLowerInvariant()" aria-controls="studio-notice-detail" @onclick="() => Expanded = !Expanded">
+            <span class="notice-icon"><LucideIcon Name="images" Size="22" /></span>
+            <span class="notice-copy">
+                <span class="notice-meta">Shared album <span>Now</span></span>
+                <strong>Weekend at the coast</strong>
+                <span>Maya added 3 photos</span>
+            </span>
+            <LucideIcon Name="@(Expanded ? "chevron-up" : "chevron-down")" Size="17" />
+        </button>
+        <div id="studio-notice-detail" hidden="@(!Expanded)">
+            @foreach (var scene in new[] { "stillwater", "coast", "afterglow" })
+            {
+                <img src="@($"_content/NeoUI.Demo.Shared/studio/{scene}.svg")" alt="" />
+            }
+        </div>
+    </CardContent>
+</Card>
+
+@code {
+    private bool Expanded;
+}

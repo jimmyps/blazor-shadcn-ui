@@ -9,7 +9,7 @@ const renderer = { mount, update, refresh, cleanup };
 
 // Read the same inherited theme as the CSS face, only on mount or theme changes.
 // Empty tokens before stylesheet load retain the CSS fallback.
-function optics(face, css = getComputedStyle(face)) {
+function optics(face, css = getComputedStyle(face), lifted = false) {
     const token = name => css.getPropertyValue('--neo-liquid-' + name).trim();
     const number = (name, fallback, min, max) => {
         const value = parseFloat(token(name));
@@ -24,10 +24,14 @@ function optics(face, css = getComputedStyle(face)) {
         renderer: ['webgl', 'css'].includes(engine) ? engine : 'auto',
         quality: token('quality') === 'advanced' ? 'advanced' : 'standard',
         adaptivePalette: number('adaptive-contrast', 0, 0, 1) ? (dark ? 'dark' : 'light') : null,
+        lift: lifted ? {
+            zoom: number('lift-zoom', 122, 100, 160) / 100,
+            rimWidth: number('lift-rim-width', 10, 1, 18)
+        } : null,
         rimWidth: number('rim-width', 8, 0, 32),
         edgeContrast: number('edge-contrast', 1, 0, 1) * (dark ? -1 : 1),
         bend: number('bend', 170, -100, 300) / 100 * (depth / 55),
-        zoom: number('zoom', 129, 100, 200) / 100,
+        zoom: number('zoom', 105, 100, 200) / 100,
         saturation: number('saturation', 120, 50, 180),
         dispersion: number('dispersion', 140, 0, 300) / 100,
         squircle: number('squircle', 0, 0, 100) / 100,
@@ -75,7 +79,13 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
                     (style !== 'elastic' && owner.matches('[data-neo-popup][role=combobox]'));
                 // Grouped buttons share their parent's renderer but keep individual feedback.
                 if (grouped) return () => this.toggleAttribute('data-recessed', recessed);
-                const settings = optics(this, css);
+                // Fit once on press and restore on release. The spring can
+                // transform that surface without resampling CSS on every frame.
+                this.pressLens = button && !recessed && css.getPropertyValue('--neo-liquid-press-lens').trim() === '1';
+                const pressed = this.pressLens && this.hasAttribute('data-pressed');
+                const settings = optics(this, css, bar || pressed);
+                if (pressed && settings.rimWidth > 0 && settings.renderer !== 'css')
+                    Object.assign(settings, settings.lift);
                 // Use the panel size budget without portal or morph behavior.
                 settings.panel = owner.dataset.neoChrome === 'card';
                 settings.interactive = button;
@@ -100,10 +110,11 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
             // Restrict invalidation to this inheritance chain. In particular,
             // pointer animation writes --press-transform on the button itself.
             this.theme = new MutationObserver(records => {
-                if (records.some(r => r.target !== owner || r.attributeName !== 'style' ||
+                if (records.some(r => r.target === this ? this.pressLens : r.target !== owner || r.attributeName !== 'style' ||
                     (!owner.style.getPropertyValue('--press-transform') && !r.oldValue?.includes('--press-transform'))))
                     this.task.wake();
             });
+            if (button && !grouped) this.theme.observe(this,{attributeFilter:['data-pressed']});
             for (let el = owner; el; el = el.parentElement) {
                 this.theme.observe(el, {attributeFilter:['style','class','data-palette'], attributeOldValue:el === owner});
             }

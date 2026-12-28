@@ -11,17 +11,20 @@ const clamp = value => Math.max(0, Math.min(1, value));
 // Pull the ends of the live track into the raised switch. A normal magnifier
 // samples mostly solid green here. The narrow return at the rim is sampled at
 // 4x so the curved track boundary stays smooth on high-density displays.
-function switchMap({barWidth,barHeight},settings,box) {
+function switchMap({barWidth,barHeight,zoom},settings,box) {
     const w=34*4, h=28*4;
     const sx=box ? barWidth : 1, sy=box ? barHeight : 1;
-    return packedMap(`switch:${sx}:${sy}`,()=>{
+    const band = settings.rimWidth ?? 8;
+    // Keep the original track compression at 120% and an 8px thumb bezel.
+    const shift = 1/zoom - 1/1.2;
+    return packedMap(`switch:${sx}:${sy}:${band}:${zoom}`,()=>{
         const fields=Array.from({length:4},()=>new Float32Array(w*h));
         for(let i=0;i<w*h;i++){
             const x=(i%w+.5-w/2)/4, y=(Math.floor(i/w)+.5-h/2)/4;
             const inside=14-Math.hypot(Math.max(0,Math.abs(x)-3),y);
-            const edge=clamp(inside/1.4);
-            fields[0][i]=x*(1.24+1.24*(x/17)**2)*edge/(w*sx);
-            fields[1][i]=y*.89*edge/(h*sy);
+            const edge=clamp(inside/(band*.175));
+            fields[0][i]=x*(1.24+1.24*(x/17)**2+shift)*edge/(w*sx);
+            fields[1][i]=y*(.89+shift)*edge/(h*sy);
         }
         return fields;
     },w,h,1,1);
@@ -34,6 +37,13 @@ function trackLens(track, width) {
     const settings = {depth:.6, bend:1.4};
     const pose = {width, height:28, zoom:1.2};
     return {
+        configure(css) {
+            const number = (name, fallback, min, max) => Math.min(max,Math.max(min,
+                parseFloat(css.getPropertyValue('--neo-liquid-thumb-'+name)) || fallback));
+            pose.zoom = number('zoom',120,100,160)/100;
+            settings.rimWidth = number('rim-width',8,1,14);
+            settings.depth = settings.rimWidth / 14;
+        },
         resize() {
             pose.barWidth = track.offsetWidth;
             pose.barHeight = track.offsetHeight;
@@ -268,6 +278,7 @@ export function mountField(root, {button, range, track, thumb, owner, studio=fal
         motion = (!studio || root.dataset.liquid==='true') && !quiet.matches && !field.disabled;
         feel = motionSettings(css, !studio || root.dataset.refined==='true', slow);
         feel.tint = read('drag-tint',2)/100;
+        if (!studio) glass.configure(css);
         config.tune(read);
         if (!motion || !previousMotion || motionModeChanged(previous, feel)) config.reset();
         if (!motion) glass.clear();
@@ -346,6 +357,7 @@ export function mountRangePair(root, owner, track, thumb) {
         growth = parseFloat(css.getPropertyValue('--neo-liquid-slider-lift'));
         tint = parseFloat(css.getPropertyValue('--neo-liquid-drag-tint'))/100;
         lens.configure(motionSettings(css,true,1));
+        glass.configure(css);
         glass.resize();
         update();
     }

@@ -21,7 +21,7 @@ async function lab(demo, run) {
             await page.getByRole('button',{name,exact:true}).click();
             await page.locator('.studio-scene[data-material='+name+']').waitFor();
         };
-        await scene.locator(demo === 'containers' ? '[data-slot=card]' : demo === 'selection' ? '.studio-nav' : '.studio-desk').waitFor();
+        await scene.locator(['containers','notifications'].includes(demo) ? '[data-slot=card]' : demo === 'buttons' ? '.studio-play' : demo === 'selection' ? '.studio-nav' : '.studio-desk').waitFor();
         await run(page,scene,preset);
         await preset('Classic');
         await page.waitForFunction(()=>!document.querySelector('neo-field-face,neo-material-face,[data-neo-moving]'));
@@ -750,4 +750,115 @@ test('WebGL child lenses sample the Card fill and release their canvases indepen
         await scene.locator('[data-slot=card-content] canvas.neo-glass-webgl').nth(3).waitFor();
         assert.ok(await canvas.evaluate(el=>el.isConnected));
         assert.deepEqual(await canvas.evaluate(el=>[el.dataset.textureUploads,el.dataset.draws]),before);
+    }));
+
+async function pictureRenderer(page) {
+    await page.locator('#studio-renderer').evaluate(el=>{
+        el.value='1';
+        el.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+}
+
+test('Notification optics inherit light settings and export a scoped Card profile',()=>
+    lab('notifications',async (page,scene)=>{
+        const face=scene.locator('.neo-notification neo-material-face[data-glass-mode=enhanced]');
+        await face.waitFor();
+        assert.deepEqual(await bezel(face),['16px','0']);
+        await page.getByRole('button',{name:'Optics grid'}).click();
+        await scene.locator('.neo-notification button').click();
+        await scene.locator('#studio-notice-detail').waitFor();
+        const width=page.locator('#studio-rim-width');
+        await width.fill('20');
+        await page.getByRole('button',{name:'Dark',exact:true}).click();
+        await page.locator('.neo-studio.dark').waitFor();
+        assert.deepEqual(await bezel(face),['20px','0']);
+        await width.fill('24');
+        await page.getByRole('button',{name:'Light',exact:true}).click();
+        await page.locator('.neo-studio.dark').waitFor({state:'detached'});
+        assert.deepEqual(await bezel(face),['20px','0']);
+        const css=await page.getByLabel('Theme CSS').inputValue();
+        assert.match(css,/:root \.neo-notification \{[^}]*--neo-liquid-card-rim-width: 20px/);
+        assert.match(css,/:root\.dark \.neo-notification \{[^}]*--neo-liquid-card-rim-width: 24px/);
+    }));
+
+// Compare the actual displacement image, independently of spring position and scale.
+async function liftedMap(page,control,source) {
+    let map;
+    await control.scrollIntoViewIfNeeded();
+    await drag(page,control,.7,.45,async()=>{
+        const lens=source.locator('[style*="neo-selection-"]').first();
+        await lens.waitFor();
+        map=await lens.evaluate(el=>{
+            const id=el.style.filter.match(/neo-selection-\d+/)[0];
+            return document.getElementById(id).querySelector('feImage').getAttribute('href');
+        });
+        assert.ok(map);
+    });
+    await source.locator('[style*="neo-selection-"]').first().waitFor({state:'detached'});
+    return map;
+}
+
+test('Lifted navigation zoom and width refit the lens without replacing the resting texture',()=>
+    lab('selection',async (page,scene)=>{
+        await pictureRenderer(page);
+        const nav=scene.locator('.studio-nav');
+        const face=nav.locator('neo-material-face[data-glass-renderer=webgl-picture]');
+        // Either bar can be first to upload the shared image.
+        const canvases=scene.locator('canvas[data-texture-uploads]');
+        await canvases.nth(1).waitFor();
+        const original=await face.locator('canvas').first().elementHandle();
+        const uploads=()=>canvases.evaluateAll(nodes=>nodes.reduce((sum,c)=>sum+Number(c.dataset.textureUploads),0));
+        assert.equal(await uploads(),1);
+        await page.getByText('Lifted glass',{exact:true}).click();
+        const read=()=>liftedMap(page,nav,nav.locator('neo-material-face'));
+        const before=await read();
+        await page.locator('#studio-lift-zoom').fill('143');
+        const after=await read();
+        assert.ok(before!==after);
+        await page.locator('#studio-lift-rim-width').fill('4');
+        assert.ok(after!==await read());
+        assert.equal(await face.evaluate(el=>getComputedStyle(el).getPropertyValue('--neo-liquid-zoom').trim()),'100%');
+        assert.ok(await original.evaluate(c=>c.isConnected));
+        assert.equal(await uploads(),1);
+    }));
+
+test('Thumb optics refit the switch track on the next drag',()=>
+    lab('fields',async(page,scene)=>{
+        const toggle=scene.getByRole('switch');
+        await scene.locator('neo-field-face[data-ready]').first().waitFor();
+        const read=()=>liftedMap(page,toggle,scene);
+        const before=await read();
+        await page.locator('#studio-thumb-zoom').fill('145');
+        const after=await read();
+        assert.ok(before!==after);
+        await page.locator('#studio-thumb-rim-width').fill('4');
+        assert.ok(after!==await read());
+    }));
+
+test('Elastic press optics redraw on press and release and sleep through the hold',()=>
+    lab('buttons',async(page,scene)=>{
+        await pictureRenderer(page);
+        const button=scene.locator('.studio-play');
+        const canvas=button.locator('canvas[data-draws]');
+        await canvas.waitFor();
+        await page.getByText('Lifted glass',{exact:true}).click();
+        await page.locator('#studio-press-lens').check();
+        await page.locator('#studio-lift-zoom').fill('146');
+        await button.hover();
+        const draws=async()=>Number(await canvas.getAttribute('data-draws'));
+        const redraw=async old=>page.waitForFunction(n=>Number(document.querySelector('.studio-play canvas').dataset.draws)>n,old);
+        const pixels=()=>canvas.evaluate(el=>el.toDataURL());
+        const resting=await pixels();
+        const uploads=await canvas.getAttribute('data-texture-uploads');
+        const initial=await draws();
+        await page.mouse.down();
+        await redraw(initial);
+        const held=await draws();
+        assert.ok(await pixels()!==resting);
+        await page.waitForTimeout(280);
+        assert.equal(await draws(),held);
+        await page.mouse.up();
+        await redraw(held);
+        assert.ok(await pixels()===resting, "The same image crop should return on release");
+        assert.equal(await canvas.getAttribute('data-texture-uploads'),uploads);
     }));

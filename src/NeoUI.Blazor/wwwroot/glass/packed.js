@@ -116,7 +116,7 @@ export function maps(w, h, depth, exponent, radius = h / 2, contrast = 0) {
 // curved shoulders pull the image inward. The mask fades to neutral off-face.
 export function selectionMap(pose,settings,box) {
     const w=Math.max(1,Math.round(pose.width)), h=pose.height;
-    const depth=Math.max(.42,settings.depth);
+    const depth=settings.rimWidth != null ? settings.depth : Math.max(.42,settings.depth);
     const zoom=pose.zoom, bend=settings.bend*.65;
     const ax=box ? pose.barWidth : 1, ay=box ? pose.barHeight : 1;
     return packedMap(`selection:${w}:${h}:${depth}:${bend}:${zoom}:${ax}:${ay}`,()=>{

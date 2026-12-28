@@ -33,7 +33,12 @@
         --neo-liquid-quality:auto;
         --neo-liquid-bend:170%;
         --neo-liquid-depth:55%;
-        --neo-liquid-zoom:129%;
+        --neo-liquid-zoom:105%;
+        --neo-liquid-lift-zoom:122%;
+        --neo-liquid-lift-rim-width:10px;
+        --neo-liquid-press-lens:0;
+        --neo-liquid-thumb-zoom:120%;
+        --neo-liquid-thumb-rim-width:8px;
         --neo-liquid-dispersion:140%;
         --neo-liquid-squircle:0%;
 
@@ -224,9 +229,11 @@ neo-material-face {
    own optics. Both the renderer and the inner falloff read this value. */
 :where([data-neo-selection=nav] > neo-material-face) {
     --neo-liquid-rim-width:var(--neo-liquid-nav-rim-width,6px);
+    --neo-liquid-zoom:var(--neo-liquid-nav-zoom,100%);
 }
 :where(neo-material-face[data-panel]) {
     --neo-liquid-rim-width:var(--neo-liquid-panel-rim-width,10px);
+    --neo-liquid-zoom:var(--neo-liquid-panel-zoom,100%);
 }
 :where([data-neo-selection=nav],[data-neo-chrome=card]) > neo-material-face {
     --neo-cast-shadow:var(--material-shadow),0 1px 3px rgb(15 23 42 / .06),

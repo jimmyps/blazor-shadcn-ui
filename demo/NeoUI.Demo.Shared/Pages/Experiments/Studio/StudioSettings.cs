@@ -27,7 +27,7 @@ internal sealed record StudioSetting(string Key, string Label, int Initial, int 
 
 internal sealed record StudioGroup(string Name, string Icon, params StudioSetting[] Fields);
 
-internal enum StudioSurface { Standalone, Card, Full, Subtle, Translucent, Recessed }
+internal enum StudioSurface { Standalone, Card, Notification, Full, Subtle, Translucent, Recessed }
 
 internal sealed class StudioSettings
 {
@@ -46,7 +46,7 @@ internal sealed class StudioSettings
         new("quality", "Quality", 0, Options: ["auto","standard","advanced"]),
         new("bend", "Bend", 170, -100, 300),
         new("depth", "Depth", 55, 5, 100),
-        new("zoom", "Zoom", 129, 100, 200),
+        new("zoom", "Resting zoom", 105, 100, 200),
         new("dispersion", "Dispersion", 140, 0, 300),
         new("saturation", "Saturation", 120, 50, 180),
         new("squircle", "Squircle", 0));
@@ -69,6 +69,11 @@ internal sealed class StudioSettings
         new("highlight-rise", "Highlight fade in", 110, 0, 400, "ms"),
         new("highlight-fade", "Highlight fade out", 240, 0, 600, "ms"),
         new("press-hold", "Minimum hold", 80, 0, 350, "ms"));
+
+    private static readonly StudioGroup Lift = new("Lifted glass", "scan",
+        new("press-lens", "Change lens on elastic press", 0, 0, 1, ""),
+        new("lift-zoom", "Lifted zoom", 122, 100, 160),
+        new("lift-rim-width", "Lifted rim width", 10, 1, 18, "px"));
 
     private static readonly StudioGroup Selection = new("Selection motion", "move-horizontal",
         new("nav-glass-scale", "Nav glass scale", 120, 100, 150),
@@ -111,13 +116,15 @@ internal sealed class StudioSettings
     // inexpensive treatments use the ordinary CSS renderer with zero blur.
     private static StudioGroup[] ContainerGroups(StudioSurface surface)
     {
-        var card = surface == StudioSurface.Card;
+        var notification = surface == StudioSurface.Notification;
+        var card = notification || surface == StudioSurface.Card;
         var subtle = surface == StudioSurface.Subtle;
         var flat = surface is StudioSurface.Translucent or StudioSurface.Recessed;
         var inset = surface == StudioSurface.Recessed;
         var (day, night) = surface switch
         {
             StudioSurface.Card => (60, 68),
+            StudioSurface.Notification => (52, 64),
             StudioSurface.Subtle => (27, 36),
             StudioSurface.Translucent => (32, 42),
             StudioSurface.Recessed => (18, 32),
@@ -141,7 +148,7 @@ internal sealed class StudioSettings
         fields.AddRange([
             new("frost", "Frost", card ? 9 : subtle ? 2 : 4, 0, 12, "px"),
             new("crystal-rim", "Crystal rim", 1, 0, 1, ""),
-            new("rim-width", "Rim width", card ? 12 : subtle ? 4 : 8, 0, card ? 32 : 14, "px"),
+            new("rim-width", "Rim width", notification ? 16 : card ? 12 : subtle ? 4 : 8, 0, card ? 32 : 14, "px"),
             new("rim", "Rim strength", subtle ? 18 : 35, Night: subtle ? 16 : 32),
             new("rim-light", "Rim light", subtle ? 75 : 120, 0, 200, "ratio"),
             new("edge-contrast", "Boost edge contrast", 1, 0, 1, "")
@@ -150,7 +157,7 @@ internal sealed class StudioSettings
         var optics = Optics with { Fields = Optics.Fields.Select(f => f.Key switch
         {
             "bend" when subtle => f with { Initial = 85 },
-            "zoom" when card || subtle => f with { Initial = card ? 100 : 110 },
+            "zoom" when card || subtle => f with { Initial = 100 },
             _ => f
         }).ToArray() };
         if (subtle || card)
@@ -164,7 +171,7 @@ internal sealed class StudioSettings
                 _ => f
             }).ToArray() };
         var surfaceGroup = new StudioGroup("Surface", "layers", fields.ToArray());
-        return card ? [surfaceGroup, optics, lighting] : [surfaceGroup, optics, lighting, Press];
+        return card ? [surfaceGroup, optics, lighting] : [surfaceGroup, optics, Lift, lighting, Press];
     }
 
     private readonly MaterialPreset _preset;
@@ -188,7 +195,9 @@ internal sealed class StudioSettings
                 new("frost", "Frost", 4, 0, 12, "px"),
                 new("crystal-rim", "Crystal rim", 1, 0, 1, ""),
                 new("rim-width", "Rim width", 8, 0, 14, "px"),
+                new("nav-zoom", "Navigation zoom", 100, 100, 200),
                 new("nav-rim-width", "Navigation rim width", 6, 0, 14, "px"),
+                new("panel-zoom", "Panel zoom", 100, 100, 200),
                 new("panel-rim-width", "Panel rim width", 10, 0, 24, "px"),
                 new("rim", "Rim strength", 35, Night: 32),
                 new("rim-light", "Rim light", 120, 0, 200, "ratio"),
@@ -199,6 +208,8 @@ internal sealed class StudioSettings
                 new("contrast-highlight", "Maximum highlight", 100, Night: 16)),
             new("Track & thumb", "sliders-horizontal",
                 new("drag-tint", "Raised tint", 2),
+                new("thumb-zoom", "Thumb zoom", 120, 100, 160),
+                new("thumb-rim-width", "Thumb rim width", 8, 1, 14, "px"),
                 new("switch-stretch", "Switch stretch", 21, 0, 32, "px"),
                 new("switch-snap", "Snap speed", 100, 40, 180),
                 new("switch-damping", "Switch damping", 85, 45, 140),
@@ -224,7 +235,7 @@ internal sealed class StudioSettings
                 new("panel-tint", "Panel tint", 70, 0, 100, Night:80),
                 new("panel-open", "Open duration", 240, 0, 500, "ms"),
                 new("panel-close", "Close duration", 180, 0, 500, "ms")),
-            Selection, Editor, Optics, Lighting(false, liquid: true), Press],
+            Selection, Editor, Optics, Lift, Lighting(false, liquid: true), Press],
         MaterialPreset.Frosted => [
             new("Surface", "layers",
                 new("tint", "Tint", 76, Night: 82),
@@ -264,7 +275,7 @@ internal sealed class StudioSettings
 
     public string Variables(bool dark, bool overridesOnly = false)
     {
-        var prefix = _surface == StudioSurface.Card ? "liquid-card" : _preset.ToString().ToLowerInvariant();
+        var prefix = _surface is StudioSurface.Card or StudioSurface.Notification ? "liquid-card" : _preset.ToString().ToLowerInvariant();
         var flat = _surface is StudioSurface.Translucent or StudioSurface.Recessed;
         var baseline = flat && !overridesOnly
             ? "--neo-liquid-renderer:css;--neo-liquid-embedded-backdrop:none;--neo-liquid-lighting:0;--neo-liquid-crystal-rim:0;"

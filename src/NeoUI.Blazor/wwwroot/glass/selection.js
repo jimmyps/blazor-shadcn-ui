@@ -42,7 +42,7 @@ export function createSelection(bar, paintLens, refreshLabels) {
         const liftY = glassScale ? glassScale - 1 : growY / height;
         const scaleX = 1 + liftX * expansion + stretch / width;
         const scaleY = (1 + liftY * expansion) / (1 + .28 * stretch / width);
-        const key = [shift,width,scaleX,scaleY,raised,settings.enhanced,settings.renderer,settings.rimWidth,settings.bend,settings.depth,
+        const key = [shift,width,scaleX,scaleY,raised,settings.enhanced,settings.refract,settings.renderer,settings.rimWidth,settings.bend,settings.depth,
             settings.dispersion,settings.zoom,contentScale,settings.saturation,settings.lensBlur,settings.edgeContrast,settings.packed,color,rim].join(':');
         if (key === lastPaint) return;
         lastPaint = key;
@@ -56,7 +56,7 @@ export function createSelection(bar, paintLens, refreshLabels) {
         const w=width*scaleX, h=height*scaleY;
         paintLens(face, raised, settings, {
             x:shift+(width-w)/2, y:(barHeight-h)/2, w, h,
-            zoom:1+Math.min(.22,(settings.zoom-1)*1.45), contentScale,
+            zoom:settings.lift ? settings.zoom : 1+Math.min(.22,(settings.zoom-1)*1.45), contentScale,
             rx:Math.min(w,height*scaleX)/2, width, height, barWidth, barHeight
         });
     }
@@ -124,6 +124,7 @@ export function createSelection(bar, paintLens, refreshLabels) {
         const next = items.find(s=>s.el.matches('[aria-current=location],[aria-current=page],[aria-checked=true],[aria-selected=true]'));
         if (provider && face.hidden !== !next) face.hidden = !next;
         height = face.offsetHeight || 44;
+        if (settings.lift) settings.depth = Math.min(.58, 2*settings.rimWidth/height);
         if (!next) {
             release();
             lens.reset();
@@ -249,7 +250,12 @@ export function createSelection(bar, paintLens, refreshLabels) {
     observer.observe(bar,{subtree:true,childList:provider,attributes:true,attributeFilter:['aria-checked','aria-current','aria-selected','disabled','aria-disabled']});
     bar.dataset.selectionReady='true';
     return {
-        update(next){settings=next;refresh();},
+        update(next){
+            // Keep the resting renderer unchanged. Both native and painted
+            // selections receive the same local zoom and curved-band width.
+            settings = next.lift ? {...next,...next.lift} : next;
+            refresh();
+        },
         destroy(){
             if (gone) return;
             gone=true;

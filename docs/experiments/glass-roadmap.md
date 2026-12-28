@@ -19,7 +19,9 @@ Use the Component Lab to test capability. Choose the default treatment by the su
 
 **Implemented in the Component Lab.** Liquid starts unlit in both palettes. The [bezel settings](glass-material.md#choosing-a-liquid-bezel) are independent for navigation, controls, panels and Liquid Cards. Directional lighting stays available for experiments and remains the default for Sculpted.
 
-**Optical validation.** The [refraction benchmark](glass-refraction.md) found a portrait WebGL width error and tested a matching curve in isolation. Compare the width correction and curve separately on device. Check resting navigation at 100% zoom before choosing defaults.
+**Refraction P0 · Implemented and measured.** The [refraction benchmark](glass-refraction.md) checks both orientations, a portrait Card and the fitted WebGL curve against SVG. Chromium and WebKit software runs showed no repeatable frame or warm draw regression. Large Chromium crops still exceed the 60 Hz budget. Repeat on physical Safari and Chromium devices before setting a hardware budget.
+
+**Optical profiles P1 · In the Component Lab.** Compare the [resting and lifted profiles](glass-material.md#choosing-a-liquid-bezel) over Optics grid. Check the 6px navigation bezel, 10px panels, 12px Cards and a 16px notification before settling defaults. Vary lifted selection zoom independently of label scale. Try thumb compression and opt-in press magnification. Keep directional lighting off during comparison.
 
 **Next design check.** Build a provider-backed Application Lab with scrolling content, a floating bar, search and a notification. Compare the hierarchy above with the full-glass experiment. Check text contrast, keyboard focus, nested backdrops, live lens count and frame pacing on both renderers before changing app-wide defaults. Keep existing material opt-ins working.
 
