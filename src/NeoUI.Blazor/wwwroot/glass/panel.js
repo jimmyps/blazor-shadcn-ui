@@ -6,26 +6,44 @@ import { takePopupPress } from './press.js';
 // Keep just the visibility observer until its positioning controller opens it.
 export function mountPanel(face, renderer, optics) {
     const panel = face.parentElement;
-    const menu = panel.matches('[role=menu]') ? panel.closest('[data-portal-content]') : null;
+    const portal = panel.closest('[data-portal-content]');
+    const menu = panel.matches('[role=menu]') ? portal : null;
     const state = {};
     let exit;
     const binding = createGlassSurface(face, renderer);
-    let trigger, frame, inherited = [], open = false;
+    let trigger, frame, inherited = new Map(), overrides = new Map(), open = false;
+
+    function apply(style, previous, next) {
+        for (const name of previous.keys()) if (!next.has(name)) style.removeProperty(name);
+        for (const [name, value] of next) if (previous.get(name) !== value) style.setProperty(name, value);
+        return next;
+    }
 
     function inherit() {
         if (!trigger) return;
         // The portal is outside the provider's DOM subtree. Read only on
         // open and when that scope changes, never on pointer or scroll.
         const source = getComputedStyle(trigger);
-        const keys = Array.from(source).filter(name =>
-            name.startsWith('--neo-liquid-') || name.startsWith('--neo-light-') ||
-            name.startsWith('--neo-shadow-') || /^--(background|foreground|popover|muted|accent|primary|ring|border)(-foreground)?$/.test(name));
-        for (const name of inherited) if (!keys.includes(name)) panel.style.removeProperty(name);
-        for (const name of keys) panel.style.setProperty(name, source.getPropertyValue(name));
-        inherited = keys;
+        const tokens = new Map(), optics = new Map();
+        for (const name of Array.from(source)) {
+            if (!(name.startsWith('--neo-liquid-') || name.startsWith('--neo-light-') ||
+                name.startsWith('--neo-shadow-') || /^--(background|foreground|popover|muted|accent|primary|ring|border)(-foreground)?$/.test(name))) continue;
+            const value = source.getPropertyValue(name);
+            tokens.set(name, value);
+            // Keep ordinary Liquid tokens intact for controls inside the popup.
+            // Geometry, tint and timing already resolve in CSS or on the panel.
+            if (name.startsWith('--neo-liquid-panel-')) {
+                const key = name.slice('--neo-liquid-panel-'.length);
+                if (!['radius','open','close','tint','rim-width','zoom'].includes(key))
+                    optics.set('--neo-liquid-' + key, value);
+            }
+        }
+        inherited = apply(panel.style, inherited, tokens);
+        overrides = apply(face.style, overrides, optics);
         face.dataset.palette = trigger.closest('[data-palette]')?.dataset.palette ||
             (trigger.closest('.dark') ? 'dark' : 'light');
-        face.neoAnchor = trigger.closest('[data-neo-chrome=panel]')?.querySelector('neo-material-face[data-panel]')?.neoAnchor || trigger;
+        face.neoParentFace = trigger.closest('[data-neo-chrome=panel]')?.querySelector(':scope > neo-material-face[data-panel]');
+        face.neoAnchor = face.neoParentFace?.neoAnchor || trigger;
     }
     function update() {
         inherit();
@@ -35,6 +53,11 @@ export function mountPanel(face, renderer, optics) {
         binding.update({...optics(face), panel:true, interactive:false});
     }
     const theme = new MutationObserver(update);
+    // Floating UI can flip a portal without resizing it. Refresh the artwork
+    // crop on placement changes without re-reading the trigger's theme.
+    const placement = new MutationObserver(() => {
+        if (face.dataset.glassRenderer !== 'native-svg-backdrop') binding.refresh();
+    });
     function transition(show) {
         const box = show ? panel.getBoundingClientRect() : state.box;
         const current = (state.ghost || (state.flight && face))?.getBoundingClientRect();
@@ -98,12 +121,13 @@ export function mountPanel(face, renderer, optics) {
         cancelAnimationFrame(frame);
         if (!open) {
             theme.disconnect();
+            placement.disconnect();
             if (menu) fadeMenu();
             else {
                 transition(false);
                 binding.release();
             }
-            trigger = face.neoAnchor = null;
+            trigger = face.neoAnchor = face.neoParentFace = null;
             return;
         }
         trigger = document.getElementById(panel.getAttribute('aria-labelledby')) ||
@@ -111,6 +135,7 @@ export function mountPanel(face, renderer, optics) {
         for (let el=trigger?.parentElement; el; el=el.parentElement)
             theme.observe(el,{attributeFilter:['style','class','data-palette']});
         update();
+        if (portal) placement.observe(portal, {attributeFilter:['style']});
         if (exit) {
             // Reopening cancels the CSS fade. Keep the live binding and
             // resume any interrupted opening without jumping to the trigger.
@@ -125,12 +150,15 @@ export function mountPanel(face, renderer, optics) {
     return () => {
         cancelAnimationFrame(frame);
         visible.disconnect();
+        placement.disconnect();
         exit = null;
         menu?.style.removeProperty('--neo-menu-close');
         theme.disconnect();
         stop(state);
         binding.destroy();
         delete face.neoAnchor;
-        for (const name of inherited) panel.style.removeProperty(name);
+        delete face.neoParentFace;
+        for (const name of overrides.keys()) face.style.removeProperty(name);
+        for (const name of inherited.keys()) panel.style.removeProperty(name);
     };
 }

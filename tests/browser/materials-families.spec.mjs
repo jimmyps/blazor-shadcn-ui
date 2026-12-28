@@ -461,6 +461,108 @@ test('Portals inherit the trigger theme, support submenus, and release closed su
         await scene.locator('.studio-context').getByText('High Point').waitFor();
     }));
 
+test('Popup treatments keep separate palette overrides, trigger optics and Card settings',()=>
+    lab('overlays',async (page,scene)=>{
+        const button = name=>page.getByRole('button',{name,exact:true});
+        const popup = page.locator('[data-neo-chrome=panel][data-state=open] > [data-panel][data-glass-ready]');
+        const tint = page.locator('#studio-panel-tint');
+        const card = scene.locator('[data-neo-card=Liquid] [data-neo-chrome=card] > neo-material-face');
+        const trigger = button('Info').locator('neo-material-face');
+        const optics = face=>face.evaluate(el=>{
+            const css=getComputedStyle(el);
+            // The face morphs during entry. Its owner already has the final geometry.
+            const tokens=['--glass-tint','--neo-liquid-frost','--neo-liquid-rim-width','--lamp-on','--neo-liquid-bend'];
+            return [getComputedStyle(el.parentElement).borderTopLeftRadius,...tokens.map(name=>css.getPropertyValue(name).trim())];
+        });
+        const info = async expected=>{
+            await button('Info').click();
+            await popup.waitFor();
+            assert.deepEqual(await optics(popup),expected);
+            await page.keyboard.press('Escape');
+            await popup.waitFor({state:'detached'});
+        };
+        const baseline=['28px','60%','9px','12px','1','170%'];
+        assert.deepEqual(await optics(card),baseline);
+        await info(['19px','70%','4px','10px','0','200%']);
+        await tint.fill('73');
+        await button('Container').click();
+        await info(baseline);
+        await page.locator('#studio-panel-frost').fill('7');
+        await button('Triggers').click();
+        await page.locator('#studio-frost').fill('2');
+        await button('Card').click();
+        await page.locator('#studio-tint').fill('83');
+        await button('Dark').click();
+        await button('Popup').click();
+        assert.equal(await tint.inputValue(),'68');
+        await tint.fill('64');
+        await info(['28px','64%','7px','12px','0','170%']);
+        assert.equal((await optics(trigger))[2],'2px');
+        assert.deepEqual(await optics(card),['28px','68%','9px','12px','0','170%']);
+        await button('Compact').click();
+        assert.equal(await tint.inputValue(),'80');
+        await button('Use light settings').click();
+        assert.equal(await tint.inputValue(),'73');
+        await button('Container').click();
+        assert.equal(await tint.inputValue(),'64');
+        const css = await page.getByLabel('Theme CSS').inputValue();
+        assert.match(css,/--neo-liquid-card-tint: 83%;/);
+        assert.match(css,/--neo-liquid-frost: 2px;/);
+        assert.match(css,/--neo-liquid-panel-frost: 7px;/);
+        assert.match(css,/:root.dark \{[^}]*--neo-liquid-panel-tint: 64%;/);
+        assert.equal(css.match(/--neo-liquid-panel-tint:/g).length,2);
+        await button('Reset').click();
+        assert.equal(await tint.inputValue(),'68');
+        await button('Light').click();
+        await info(['28px','60%','7px','12px','1','170%']);
+        assert.equal((await optics(card))[1],'83%');
+        await button('Compact').click();
+        assert.equal(await tint.inputValue(),'73');
+    }));
+
+test('WebGL popup crosses the Card edge, handles nested menus and releases idle lenses',()=>
+    lab('overlays',async (page,scene)=>{
+        const button = name=>page.getByRole('button',{name,exact:true});
+        await button('Ink').click();
+        await button('Container').click();
+        await page.locator('#studio-panel-adaptive-rim').uncheck();
+        await page.locator('#studio-panel-tint-contrast').fill('0');
+        await page.locator('#studio-panel-renderer').evaluate(el=>{
+            el.value='1';
+            el.dispatchEvent(new Event('change',{bubbles:true}));
+        });
+        await button('Card').click();
+        await page.locator('#studio-tint').fill('100');
+        const lens = page.locator('[data-neo-chrome=panel][data-state=open] canvas.neo-glass-webgl');
+        const sample = async ()=>{
+            await button('Info').click();
+            await lens.waitFor();
+            await page.waitForFunction(()=>document.querySelector('[data-panel] canvas')?.dataset.draws);
+            const pixels = await lens.evaluate(c=>[.25,.9].map(x=>
+                c.getContext('2d').getImageData(c.width*x,c.height/2,1,1).data[0]));
+            await page.keyboard.press('Escape');
+            await lens.waitFor({state:'detached'});
+            return pixels;
+        };
+        const [inside,outside]=await sample();
+        assert.ok(inside>240 && outside<50,JSON.stringify({inside,outside}));
+        const card=page.getByLabel('Show Liquid Card');
+        await card.uncheck();
+        await scene.locator('[data-neo-card]').waitFor({state:'detached'});
+        assert.ok((await sample()).every(n=>n<50));
+        await card.check();
+        await button('Actions').click();
+        await page.getByText('Jump to',{exact:true}).hover();
+        await lens.nth(1).waitFor();
+        const counters=()=>lens.evaluateAll(nodes=>nodes.map(c=>[c.dataset.textureUploads,c.dataset.draws]));
+        const before=await counters();
+        await page.waitForTimeout(350);
+        assert.deepEqual(await counters(),before);
+        await page.getByRole('menuitem',{name:'Pine Lake'}).click();
+        await page.waitForFunction(()=>!document.querySelector('[data-panel] canvas'));
+        await scene.locator('.studio-context').getByText('Pine Lake').waitFor();
+    }));
+
 test('WebGL Choices bends the tab glyphs at both shoulders independently of zoom',()=>
     lab('choices',async (page,scene)=>{
         await page.setViewportSize({width:390,height:844});
@@ -641,6 +743,7 @@ test('Liquid press style switches live and Select reserves its outline for keybo
         await page.keyboard.press('Shift+Tab');
         await page.waitForFunction(el=>el.matches(':focus-visible') && getComputedStyle(el).outlineStyle==='solid',trigger);
 
+        await page.getByRole('button',{name:'Triggers',exact:true}).click();
         await page.getByText('Press & stretch',{exact:true}).click();
         await style.selectOption({label:'Elastic'});
         await recessed(0);
@@ -673,6 +776,7 @@ test('Recess controls preserve their defaults, tune independently and follow the
         const trigger = scene.getByRole('combobox',{name:'Location'});
         const face = trigger.locator('neo-material-face[data-recessed]');
         await face.waitFor();
+        await page.getByRole('button',{name:'Triggers',exact:true}).click();
         await page.getByText('Press & stretch',{exact:true}).click();
         const style = page.getByLabel('Press style',{exact:true});
         const knobs = ['Recessed depth','Recessed shadow intensity','Compression ratio']
@@ -711,6 +815,7 @@ test('Recess controls preserve their defaults, tune independently and follow the
         await radii('option','15px');
         await page.keyboard.press('Escape');
         await panel.waitFor({state:'hidden'});
+        await page.getByRole('button',{name:'Popup',exact:true}).click();
         await page.getByText('Panel motion',{exact:true}).click();
         await page.getByRole('slider',{name:'Corner radius'}).fill('12');
         await scene.getByRole('button',{name:'Actions'}).click();

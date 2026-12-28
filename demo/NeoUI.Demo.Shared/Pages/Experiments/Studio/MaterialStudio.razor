@@ -43,7 +43,7 @@
             <div class="studio-heading">
                 <h1>@Heading</h1>
                 <span class="studio-engine" aria-label="Active renderer">
-                    @if (LiquidCard || LiquidEditors)
+                    @if (LiquidCard || LiquidEditors || (LiquidOverlays && ShowOverlayCard))
                     {
                         <span class="album-engine">Card <b></b></span>
                         <span class="embedded-engine">Controls <b></b></span>
@@ -59,6 +59,10 @@
                         <span class="studio-webgl">WebGL 2</span><span class="studio-art">SVG artwork</span>
                     }
                     else { <span>@(Preset == MaterialPreset.Frosted ? "CSS frost" : "CSS")</span> }
+                    @if (LiquidOverlays)
+                    {
+                        <span class="popup-engine">Popup <b></b></span>
+                    }
                     <span class="studio-solid">Solid</span>
                 </span>
             </div>
@@ -76,7 +80,7 @@
                     else if (Demo == "fields") { <FieldStudio /> }
                     else if (Demo == "editors") { <EditorStudio Readonly="@(EditorMode == "readonly")" Disabled="@(EditorMode == "disabled")" /> }
                     else if (Demo == "choices") { <ChoiceStudio /> }
-                    else if (Demo == "overlays") { <OverlayStudio /> }
+                    else if (Demo == "overlays") { <OverlayStudio Liquid="@LiquidOverlays" ShowCard="@ShowOverlayCard" /> }
                     else if (Selection)
                     {
                         <div class="studio-days" role="radiogroup" aria-label="Itinerary day">
@@ -149,7 +153,7 @@
         <aside class="studio-panel" aria-label="Material settings">
             <div class="studio-line">
                 <h2>Material</h2>
-                <button class="studio-action" title="@(LiquidCard ? "Reset the selected layer in this mode" : "Reset this material in the current mode")" @onclick="() => Settings.Reset(Dark)">
+                <button class="studio-action" title="@(LiquidCard || LiquidOverlays ? "Reset the selected layer in this mode" : "Reset this material in the current mode")" @onclick="() => Settings.Reset(Dark)">
                     <LucideIcon Name="rotate-ccw" Size="15" /> Reset
                 </button>
             </div>
@@ -161,7 +165,33 @@
                     </button>
                 }
             </div>
-            @if (LiquidCard)
+            @if (LiquidOverlays)
+            {
+                <h3 class="container-label">Popup treatment</h3>
+                <div class="container-choices" role="group" aria-label="Popup treatment">
+                    <button aria-pressed="@Flag(PopupTreatment == StudioSurface.CompactPopup)" @onclick="() => ChoosePopup(StudioSurface.CompactPopup)">Compact</button>
+                    <button aria-pressed="@Flag(PopupTreatment == StudioSurface.ContainerPopup)" @onclick="() => ChoosePopup(StudioSurface.ContainerPopup)">Container</button>
+                </div>
+                <div class="studio-field">
+                    <div class="studio-line">
+                        <label for="studio-show-card">Show Liquid Card</label>
+                        <input id="studio-show-card" type="checkbox" @bind="ShowOverlayCard" />
+                    </div>
+                </div>
+                <div class="container-target overlay-target" role="group" aria-label="Customize">
+                    @foreach (var target in Enum.GetValues<OverlayTarget>())
+                    {
+                        <button aria-pressed="@Flag(OverlayLayer == target)" @onclick="() => OverlayLayer = target">@target</button>
+                    }
+                </div>
+                <p class="studio-tip">@(OverlayLayer switch
+                {
+                    OverlayTarget.Card => ShowOverlayCard ? "Both treatments share this Card." : "Show the Liquid Card to preview these settings.",
+                    OverlayTarget.Triggers => "Adjust the controls that open the popups.",
+                    _ => "Each treatment keeps its own settings. Try Info or Actions → Jump to."
+                })</p>
+            }
+            else if (LiquidCard)
             {
                 <h3 class="container-label">Embedded controls</h3>
                 <div class="container-choices" role="group" aria-label="Embedded treatment">
@@ -248,7 +278,7 @@
                         {
                             if (Demo == "editors" && field.Key is "accent-tint" or "hover-tint" or "pressed-tint" or "fade") continue;
                             var value = Settings.Read(field, Dark);
-                            var id = $"studio-{field.Key}";
+                            var id = LiquidOverlays && OverlayLayer == OverlayTarget.Popup ? $"studio-panel-{field.Key}" : $"studio-{field.Key}";
                             if ((field.Key is "nav-rim-width" or "nav-zoom") && !HasNav) continue;
                             if ((field.Key is "panel-rim-width" or "panel-zoom") && Demo != "overlays") continue;
                             if (field.Key == "press-lens" && (Selection || Demo == "choices")) continue;
@@ -337,7 +367,7 @@
         </aside>
     </main>
     @* The context backdrop is attached to body. Keep portals outside the sticky preview's stacking context. *@
-    <div style="@(LiquidCard ? null : Settings.Variables(Dark))"><OverlayPortalHost /></div>
+    <div style="@(LiquidCard || LiquidOverlays ? null : Settings.Variables(Dark))"><OverlayPortalHost /></div>
 </div>
 
 @code {
@@ -384,15 +414,34 @@
     private bool Notification => Demo == "notifications";
     private bool Containers => Demo == "containers";
     private bool LiquidEditors => Demo == "editors" && Preset == MaterialPreset.Liquid;
+    private enum OverlayTarget { Popup, Triggers, Card }
+    private OverlayTarget OverlayLayer;
+    private bool ShowOverlayCard = true;
+    private bool LiquidOverlays => Demo == "overlays" && Preset == MaterialPreset.Liquid;
+    private StudioSurface PopupTreatment = StudioSurface.CompactPopup;
+    private void ChoosePopup(StudioSurface treatment)
+    {
+        PopupTreatment = treatment;
+        OverlayLayer = OverlayTarget.Popup;
+    }
+    private StudioSettings OverlaySettings => OverlayLayer switch
+    {
+        OverlayTarget.Triggers => TriggerSettings,
+        OverlayTarget.Card => CardSettings,
+        _ => PopupSettings
+    };
+    private StudioSettings TriggerSettings => Layer(StudioSurface.OverlayTriggers);
+    private StudioSettings PopupSettings => Layer(PopupTreatment);
     private bool LiquidCard => Containers && Preset == MaterialPreset.Liquid;
     private StudioSurface Treatment = StudioSurface.Full;
     private bool EditCard = true;
-    private StudioSettings Settings => Notification && Preset == MaterialPreset.Liquid
+    private StudioSettings Settings => LiquidOverlays ? OverlaySettings : Notification && Preset == MaterialPreset.Liquid
         ? Layer(StudioSurface.Notification) : LiquidCard ? Layer(EditCard ? StudioSurface.Card : Treatment) : Profiles[Preset];
     private StudioSettings CardSettings => Layer(StudioSurface.Card);
-    private string SceneVariables =>
-        (LiquidCard || LiquidEditors ? CardSettings.Variables(Dark) : "") +
-        (LiquidCard ? Layer(Treatment) : Settings).Variables(Dark);
+    private string SceneVariables => LiquidOverlays
+        ? CardSettings.Variables(Dark) + TriggerSettings.Variables(Dark) + PopupSettings.Variables(Dark)
+        : (LiquidCard || LiquidEditors ? CardSettings.Variables(Dark) : "") +
+          (LiquidCard ? Layer(Treatment) : Settings).Variables(Dark);
     private bool Dark;
     private bool HasOverrides => Settings.Groups.SelectMany(g => g.Fields).Any(Settings.Overrides);
     private static string Flag(bool value) => value ? "true" : "false";
@@ -405,7 +454,7 @@
     {
         int Get(string key) => Settings.Read(Settings.Groups.SelectMany(g => g.Fields).First(f => f.Key == key), Dark);
         bool NoLens() => Get("renderer") == 2 || (Get("rim-width") == 0 &&
-            (!HasNav || Get("nav-rim-width") == 0) && (Demo != "overlays" || Get("panel-rim-width") == 0));
+            (!HasNav || Get("nav-rim-width") == 0));
         return field.Key switch
         {
             "editor-focus-length" or "editor-focus-thickness" or "editor-focus-strength" or "editor-focus-bloom" => Get("editor-focus-line") == 0,
@@ -424,7 +473,6 @@
             "lift-zoom" or "lift-rim-width" => Get("renderer") == 2 ||
                 (!HasNav && Demo != "choices" && !Containers && (Get("press-lens") == 0 || Get("press-style") == 2)),
             "nav-zoom" => Get("renderer") == 2 || Get("nav-rim-width") == 0,
-            "panel-zoom" => Get("renderer") == 2 || Get("panel-rim-width") == 0,
             "zoom" => Get("renderer") == 2 || Get("rim-width") == 0,
             "contrast-tint" or "contrast-highlight" => Get("adaptive-contrast") == 0,
             "dispersion" => Get("quality") != 2,
@@ -524,13 +572,18 @@
     private ElementReference Code;
     private string? LastCopy;
     private string? CopyMessage;
-    private string ThemeCss => LiquidCard
-        ? Export(Layer(StudioSurface.Card), "") + "\n" + Export(Layer(Treatment), " [data-neo-card=Liquid]")
-        : Export(Settings, Notification && Preset == MaterialPreset.Liquid ? " .neo-notification" : "");
-    private static string Export(StudioSettings profile, string scope)
+    private string ThemeCss => LiquidOverlays
+        ? ShowOverlayCard
+            ? Export("", CardSettings, PopupSettings) + "\n" + Export(" [data-neo-card=Liquid]", TriggerSettings)
+            : Export("", CardSettings, PopupSettings, TriggerSettings)
+        : LiquidCard
+            ? Export("", CardSettings) + "\n" + Export(" [data-neo-card=Liquid]", Layer(Treatment))
+            : Export(Notification && Preset == MaterialPreset.Liquid ? " .neo-notification" : "", Settings);
+    private static string Export(string scope, params StudioSettings[] profiles)
     {
-        var night = profile.Variables(true, true);
-        return Block(":root" + scope, profile.Variables(false)) +
+        var day = string.Concat(profiles.Select(profile => profile.Variables(false)));
+        var night = string.Concat(profiles.Select(profile => profile.Variables(true, true)));
+        return Block(":root" + scope, day) +
             (night.Length > 0 ? "\n" + Block(":root.dark" + scope, night) : "");
     }
     private static string Block(string selector, string declarations) =>

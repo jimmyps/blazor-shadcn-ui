@@ -27,7 +27,7 @@ internal sealed record StudioSetting(string Key, string Label, int Initial, int 
 
 internal sealed record StudioGroup(string Name, string Icon, params StudioSetting[] Fields);
 
-internal enum StudioSurface { Standalone, Card, Notification, Full, Subtle, Translucent, Recessed }
+internal enum StudioSurface { Standalone, Card, Notification, CompactPopup, ContainerPopup, OverlayTriggers, Full, Subtle, Translucent, Recessed }
 
 internal sealed class StudioSettings
 {
@@ -183,6 +183,36 @@ internal sealed class StudioSettings
         return card ? [surfaceGroup, optics, lighting] : [surfaceGroup, optics, Lift, lighting, Press];
     }
 
+    private static StudioGroup[] OverlayGroups(StudioSurface surface)
+    {
+        var standard = CreateGroups(MaterialPreset.Liquid);
+        if (surface == StudioSurface.OverlayTriggers)
+            return standard.Where(g => g.Name is "Surface" or "Contrast limits" or "Refraction" or "Lifted glass" or "Lighting" or "Press & stretch")
+                .Select(g => g with { Fields = g.Fields.Where(f => !f.Key.StartsWith("panel-") && !f.Key.StartsWith("nav-")).ToArray() })
+                .ToArray();
+
+        // Each popup starts with its own copy of the optics. Never bind a
+        // popup to the live Card values or export the trigger's panel keys.
+        var container = surface == StudioSurface.ContainerPopup;
+        var card = ContainerGroups(StudioSurface.Card).ToDictionary(g => g.Name);
+        var surfaceFields = card["Surface"].Fields;
+        var defaults = standard.SelectMany(g => g.Fields).ToDictionary(f => f.Key);
+        StudioSetting Panel(string key) => defaults["panel-" + key] with { Key = key };
+        var fields = surfaceFields.Where(f => f.Key != "radius").Select(f => container ? f : f.Key switch
+        {
+            "tint" or "rim-width" => Panel(f.Key),
+            _ => defaults[f.Key]
+        }).ToArray();
+        var radius = container ? surfaceFields.Single(f => f.Key == "radius") with { Label = "Corner radius" } : Panel("radius");
+        var optics = Optics with { Fields = Optics.Fields.Select(f => f.Key == "zoom" ? Panel("zoom") : f).ToArray() };
+        return [
+            new("Surface", "layers", fields),
+            new("Panel motion", "panels-top-left", radius, Panel("open"), Panel("close")),
+            container ? card["Refraction"] : optics,
+            container ? card["Lighting"] : Lighting(false, liquid: true)
+        ];
+    }
+
     private readonly MaterialPreset _preset;
     private readonly StudioSurface _surface;
     public StudioGroup[] Groups { get; }
@@ -191,7 +221,12 @@ internal sealed class StudioSettings
     {
         _preset = preset;
         _surface = surface;
-        Groups = surface == StudioSurface.Standalone ? CreateGroups(preset) : ContainerGroups(surface);
+        Groups = surface switch
+        {
+            StudioSurface.Standalone => CreateGroups(preset),
+            StudioSurface.CompactPopup or StudioSurface.ContainerPopup or StudioSurface.OverlayTriggers => OverlayGroups(surface),
+            _ => ContainerGroups(surface)
+        };
         Reset(true);
     }
 
@@ -291,7 +326,12 @@ internal sealed class StudioSettings
 
     public string Variables(bool dark, bool overridesOnly = false)
     {
-        var prefix = _surface is StudioSurface.Card or StudioSurface.Notification ? "liquid-card" : _preset.ToString().ToLowerInvariant();
+        var prefix = _surface switch
+        {
+            StudioSurface.Card or StudioSurface.Notification => "liquid-card",
+            StudioSurface.CompactPopup or StudioSurface.ContainerPopup => "liquid-panel",
+            _ => _preset.ToString().ToLowerInvariant()
+        };
         var flat = _surface is StudioSurface.Translucent or StudioSurface.Recessed;
         var baseline = flat && !overridesOnly
             ? "--neo-liquid-renderer:css;--neo-liquid-embedded-backdrop:none;--neo-liquid-lighting:0;--neo-liquid-crystal-rim:0;"

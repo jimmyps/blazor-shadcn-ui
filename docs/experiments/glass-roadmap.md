@@ -27,7 +27,7 @@ Use the Component Lab to test capability. Choose the default treatment by the su
 
 ## Component Lab rollout
 
-The first three waves are integrated in the provider-backed [Component Lab](glass.md#component-lab). The [Text fields sample](glass-material.md#text-fields) now uses the same [Liquid Card](glass-material.md#liquid-card) as Containers. Keep these samples and the raw experiments as visual references. The next comparison revisits the floating panels from Wave 3 and brings dialogs forward from Wave 5.
+The first three waves are integrated in the provider-backed [Component Lab](glass.md#component-lab). The [Text fields sample](glass-material.md#text-fields) now uses the same [Liquid Card](glass-material.md#liquid-card) as Containers. Keep these samples and the raw experiments as visual references. The Overlays comparison revisits floating panels from Wave 3. Dialogs are next, brought forward from Wave 5.
 
 | Wave | Component order | What to verify |
 | --- | --- | --- |
@@ -42,11 +42,10 @@ Keep the public Razor API, bindings and Classic rendering stable. Add each famil
 
 ### Next milestone — floating panels and dialogs
 
-**1. Compare the existing popups.** In `/experiments/neoui?demo=overlays`, put the Select, DropdownMenu, ContextMenu and Popover examples on the shared Liquid Card. Compare the same open panel over bare artwork and over the Card in both palettes. Keep the current compact panel as the baseline (19px radius, 10px rim, 100% zoom, 70% light and 80% dark tint). Let the Lab adjust the panel separately from its trigger and the Card. Start with the Info popover and the Actions submenu so both a single panel and a nested branch are visible during review.
+**1. P0 · Implemented in the Component Lab.** [Overlays](/experiments/neoui?demo=overlays) compares the existing Compact profile with a Container profile derived from the revised Liquid Card. The Select, DropdownMenu, ContextMenu and Popover samples share the same triggers and artwork. Toggle the Card to compare a single popup or a nested branch against the bare image. [Popup settings](glass-material.md#floating-panels) are scoped independently of the trigger and Card. The library retains its existing defaults.
 
-- Reuse [panel.js](../../src/NeoUI.Blazor/wwwroot/glass/panel.js) for anchored placement handoff, inherited theme and motion. Preserve synchronized label reveal, keyboard access during motion and the in-place fade of nested menus.
-- Check the actual layers behind each portal. A popup crossing the edge of a Card should sample the Card only where it overlaps. Check a submenu over its parent, flipped placement near a viewport edge, and scrolling while open. Use CSS frost where WebGL cannot reconstruct the visible backdrop.
-- Exercise Combobox and DatePicker as Popover consumers before changing shared defaults.
+- Check Info across the Card boundary and Actions → Jump to over its parent. The browser tests cover palette overrides, theme export, sampled Card pixels, trigger feedback, nested fade and lens cleanup.
+- Review both profiles on physical Safari and touch devices before choosing any new defaults. Include flipped placement, scrolling, Combobox and DatePicker in the review.
 
 **2. Add Dialog and AlertDialog.** Start a Dialogs sample with an editable album, a popover inside the form and a discard confirmation. Cover both Default and Form dialog variants and the service-driven DialogHost. Use the Card optics as a starting point (28px radius, 12px rim, 9px frost, 60% light and 68% dark tint, lighting in light mode only). Compare the dialog, its embedded controls and the dimming backdrop independently. Keep the backdrop a simple scrim and give the dialog content one decorative glass face.
 

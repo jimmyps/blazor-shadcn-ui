@@ -337,8 +337,8 @@ neo-selection-trace {
     .studio-editors textarea { max-height:152px; }
 }
 
-/* The Containers and Text fields samples share the Liquid Card layout. */
-.studio-scene:has(.studio-album,.studio-desk[data-neo-card]) {
+/* Containers, Text fields and Overlays share the Liquid Card layout. */
+.studio-scene:has(.studio-album,.studio-desk[data-neo-card],.studio-overlays[data-bare=true]) {
     --card:var(--background); --card-foreground:var(--foreground);
     min-height:420px;
 }
@@ -346,6 +346,12 @@ neo-selection-trace {
     width:min(406px,calc(100% - 40px)); left:50%; top:50%; transform:translate(-50%,-50%);
     padding:28px; color:var(--foreground);
 }
+.studio-scene .studio-overlays[data-bare=true] {
+    width:min(406px,calc(100% - 40px)); padding:28px; gap:21px;
+    background:none; backdrop-filter:none; border:0; box-shadow:none;
+}
+.container-choices + .studio-field { margin-top:14px; }
+.container-target.overlay-target { grid-template-columns:repeat(3,1fr); margin-top:12px; }
 /* The lab applies the current child treatment on the scene, one level above the card. */
 :is(.studio-album,.studio-desk)[data-neo-card=Liquid] { --neo-liquid-tint-contrast:inherit; }
 .studio-album:not([data-neo-card]) { background:var(--background); border-radius:24px; }
@@ -371,6 +377,14 @@ neo-selection-trace {
 .container-target button { min-height:33px; color:var(--muted-ink); }
 .container-target button[aria-pressed=true] { color:var(--foreground); background:var(--background); box-shadow:0 1px 4px #0923311f; }
 .container-target + .studio-tip { font-size:13px; margin-bottom:16px; }
+/* While open, report the portal's own renderer, including CSS fallback. */
+.popup-engine { display:none; }
+.neo-studio:has([data-neo-chrome=panel][data-state=open] > [data-panel]) .studio-engine:has(.popup-engine) > :not(.popup-engine) { display:none; }
+.neo-studio:has([data-neo-chrome=panel][data-state=open] > [data-panel]) .popup-engine { display:inline; }
+.popup-engine b::after { content:"CSS"; }
+.neo-studio:has([data-state=open] > [data-panel][data-glass-renderer=native-svg-backdrop]) .popup-engine b::after { content:"SVG"; }
+.neo-studio:has([data-state=open] > [data-panel][data-glass-renderer=webgl-picture]) .popup-engine b::after { content:"WebGL 2"; }
+.neo-studio:has([data-state=open] > [data-panel][data-glass-renderer=svg-artwork]) .popup-engine b::after { content:"SVG art"; }
 .album-engine b,.embedded-engine b { font-weight:600; }
 .album-engine b::after,.embedded-engine b::after { content:"CSS"; }
 .studio-preview:has([data-neo-chrome=card] [data-glass-renderer=native-svg-backdrop]) .album-engine b::after,
@@ -380,9 +394,9 @@ neo-selection-trace {
 .studio-preview:has([data-neo-chrome=card] [data-glass-renderer=svg-artwork]) .album-engine b::after,
 .studio-preview:has([data-slot=card-content] [data-glass-renderer=svg-artwork]) .embedded-engine b::after { content:"SVG art"; }
 @media(max-width:850px) {
-    .studio-scene:has(.studio-album,.studio-desk[data-neo-card]) { min-height:354px; }
-    .studio-scene :is(.studio-album,.studio-desk[data-neo-card]) { width:min(380px,calc(100% - 28px)); padding:20px; }
-    :is(.studio-album,.studio-desk[data-neo-card]) [data-slot=card-content] { gap:15px; }
+    .studio-scene:has(.studio-album,.studio-desk[data-neo-card],.studio-overlays[data-bare=true]) { min-height:354px; }
+    .studio-scene :is(.studio-album,.studio-desk[data-neo-card],.studio-overlays[data-bare=true]) { width:min(380px,calc(100% - 28px)); padding:20px; }
+    :is(.studio-album,.studio-desk[data-neo-card]) [data-slot=card-content],.studio-scene .studio-overlays[data-bare=true] { gap:15px; }
     .album-heading h2 { font-size:18px; }
     .album-heading span { font-size:12px; }
     .album-actions { gap:9px; }
@@ -391,7 +405,7 @@ neo-selection-trace {
 }
 @media(max-width:370px) {
     .album-actions svg,.album-heading > svg { display:none; }
-    .studio-scene :is(.studio-album,.studio-desk[data-neo-card]) { padding:16px; }
+    .studio-scene :is(.studio-album,.studio-desk[data-neo-card],.studio-overlays[data-bare=true]) { padding:16px; }
 }
 
 /* One elevated Card, with the notification text and photos on the same plane. */

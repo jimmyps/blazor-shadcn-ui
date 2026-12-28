@@ -131,6 +131,8 @@
 :where(button[data-neo-material],:is([data-neo-selection],[data-neo-chrome])[data-neo-material]) {
     position:relative;
     isolation:isolate;
+}
+:where(button[data-neo-material],:is([data-neo-selection],[data-neo-chrome])[data-neo-material],neo-material-face[data-panel]) {
     --dx:calc(-1 * sin(var(--lamp-angle)));
     --dy:cos(var(--lamp-angle));
     --bx:calc(var(--dx) * var(--lamp-bevel));
@@ -160,7 +162,9 @@
     --accent-tint:var(--neo-frosted-accent-tint,var(--neo-accent-tint,88%));
     --glass-tint:var(--base-tint);
 }
-:where(button[data-neo-material=Liquid],:is([data-neo-selection],[data-neo-chrome])[data-neo-material=Liquid]) {
+/* A portal's glass face can override the trigger's optics. Resolve the
+   lighting and rim aliases here too, without changing its content theme. */
+:where(button[data-neo-material=Liquid],:is([data-neo-selection],[data-neo-chrome])[data-neo-material=Liquid],neo-material-face[data-panel]) {
     --lamp-on:var(--neo-liquid-lighting);
     --lamp-angle:var(--neo-liquid-light-direction,var(--neo-light-direction));
     --lamp-power:var(--neo-liquid-light-intensity,var(--neo-light-intensity));
@@ -168,6 +172,11 @@
     --cast-depth:var(--neo-liquid-shadow-depth,var(--neo-shadow-depth));
     --cast-offset:var(--neo-liquid-shadow-offset,var(--neo-shadow-offset));
     --cast-intensity:var(--neo-liquid-shadow-intensity,var(--neo-shadow-intensity));
+    --glass-rim:var(--neo-liquid-rim);
+    --rim-light:var(--neo-liquid-rim-light);
+    --rim-contrast:var(--neo-liquid-edge-contrast);
+}
+:where(button[data-neo-material=Liquid],:is([data-neo-selection],[data-neo-chrome])[data-neo-material=Liquid]) {
     --neo-fill:var(--neo-liquid-color,var(--background,#fff));
     --base-tint:var(--neo-liquid-tint);
     --accent-tint:var(--neo-liquid-accent-tint,var(--neo-accent-tint,70%));
@@ -205,9 +214,6 @@
     touch-action:var(--neo-liquid-touch-action,manipulation);
     -webkit-user-select:none;
     user-select:none;
-    --glass-rim:var(--neo-liquid-rim);
-    --rim-light:var(--neo-liquid-rim-light);
-    --rim-contrast:var(--neo-liquid-edge-contrast);
 }
 button[data-neo-material]:focus-visible { outline:2px solid var(--ring,currentColor);outline-offset:3px; }
 :where(button[data-neo-material=Liquid]:active) { transform:none;translate:none;scale:none; }

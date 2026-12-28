@@ -26,6 +26,19 @@ The [lab views](glass.md#component-lab) exercise the normal controls under the s
 
 Set `--neo-liquid-switch-on`, `--neo-liquid-switch-off` and `--neo-liquid-slider-fill` for track colors. The lab exports the other field, choice and panel tokens under **Theme CSS**. In particular, `--neo-liquid-panel-open` and `--neo-liquid-panel-close` are independent durations. Use `0ms` to disable either animation. New settings can inherit the base light values or override them locally in dark mode.
 
+### Floating panels
+
+The [Overlays sample](/experiments/neoui?demo=overlays) compares two Liquid popup profiles. Compact keeps the current panel defaults. Container copies the starting optics of the [Liquid Card](#liquid-card). Both use 100% zoom and 240ms open / 180ms close timing. Switching treatments keeps the Card, trigger settings and location unchanged. **Reset** and **Use light settings** affect the selected layer and treatment. **Theme CSS** exports the selected profile, with trigger overrides scoped to the Card when shown.
+
+| Popup | Radius | Frost | Rim | Light / dark tint | Lighting |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Compact | 19px | 4px | 10px | 70% / 80% | Off |
+| Container | 28px | 9px | 12px | 60% / 68% | Light only |
+
+Use `--neo-liquid-panel-*` on the trigger's scope to override the floating surface. For example, `--neo-liquid-panel-frost: 9px` and `--neo-liquid-panel-bend: 170%` affect the popup and its menu branches. Unset optical overrides continue to inherit ordinary Liquid settings, with the existing panel-specific defaults for tint, rim width and zoom. Controls inside a popover retain their own Liquid tokens. The popup uses one decorative face. No extra Card wrapper is needed around menu items.
+
+WebGL reconstructs the rounded Card fill and the edge of an overlapping parent menu above registered local artwork. If a submenu extends over the parent's labels, it falls back to browser frost. This approximation cannot sample arbitrary DOM content as pixels. Native SVG uses the browser backdrop directly.
+
 ### Shared geometry
 
 Classic omits the material hooks. Sculpted, Frosted and Liquid share the following defaults in `material.css`. The five sizing variables in the table have historical Liquid names. Setting one on an ancestor also affects the matching Sculpted and Frosted controls in that scope.

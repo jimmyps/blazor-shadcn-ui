@@ -1,53 +1,68 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
-<div class="studio-desk studio-overlays">
-    <div class="studio-row">
-        <Select TValue="string" InteractionMode="InteractionMode.Browser" @bind-Value="Place">
-            <SelectTrigger aria-label="Location"><SelectValue Placeholder="Location" /></SelectTrigger>
-            <SelectContent>
-                @foreach (var place in Places)
-                {
-                    <SelectItem TValue="string" Value="@place" Text="@place">@place</SelectItem>
-                }
-            </SelectContent>
-        </Select>
-        <DropdownMenu InteractionMode="InteractionMode.Browser">
-            <DropdownMenuTrigger>Actions</DropdownMenuTrigger>
-            <DropdownMenuContent>
-                <DropdownMenuItem OnClick="Save">@(Saved ? "Remove bookmark" : "Bookmark")</DropdownMenuItem>
-                <DropdownMenuItem OnClick="Next">Next location</DropdownMenuItem>
-                <DropdownMenuSub>
-                    <DropdownMenuSubTrigger>Jump to</DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent>
-                        @foreach (var place in Places)
-                        {
-                            <DropdownMenuItem OnClick="@(() => Place = place)">@place</DropdownMenuItem>
-                        }
-                    </DropdownMenuSubContent>
-                </DropdownMenuSub>
-            </DropdownMenuContent>
-        </DropdownMenu>
-        <Popover InteractionMode="InteractionMode.Browser">
-            <PopoverTrigger>Info</PopoverTrigger>
-            <PopoverContent aria-label="Location details">
-                <strong>@Place</strong>
-                <p>@Descriptions[Place]</p>
-            </PopoverContent>
-        </Popover>
-    </div>
-    <ContextMenu InteractionMode="InteractionMode.Browser">
-        <ContextMenuTrigger class="studio-context">
-            <LucideIcon Name="map-pin" Size="21" /> <strong>@Place</strong>
-            <span>@(Saved ? "Saved · " : "")Right-click for options</span>
-        </ContextMenuTrigger>
-        <ContextMenuContent>
-            <ContextMenuItem OnClick="Save">@(Saved ? "Remove bookmark" : "Bookmark")</ContextMenuItem>
-            <ContextMenuItem OnClick="Next">Next location</ContextMenuItem>
-        </ContextMenuContent>
-    </ContextMenu>
-</div>
+@if (Liquid && ShowCard)
+{
+    <Card Class="studio-desk studio-overlays">
+        <CardContent>@Controls</CardContent>
+    </Card>
+}
+else
+{
+    <div class="studio-desk studio-overlays" data-bare="@(Liquid ? "true" : null)">@Controls</div>
+}
+
 @code {
+    [Parameter] public bool ShowCard { get; set; }
+    [Parameter] public bool Liquid { get; set; }
+
+    private RenderFragment Controls => @<text>
+        <div class="studio-row">
+            <Select TValue="string" InteractionMode="InteractionMode.Browser" @bind-Value="Place">
+                <SelectTrigger aria-label="Location"><SelectValue Placeholder="Location" /></SelectTrigger>
+                <SelectContent>
+                    @foreach (var place in Places)
+                    {
+                        <SelectItem TValue="string" Value="@place" Text="@place">@place</SelectItem>
+                    }
+                </SelectContent>
+            </Select>
+            <DropdownMenu InteractionMode="InteractionMode.Browser">
+                <DropdownMenuTrigger>Actions</DropdownMenuTrigger>
+                <DropdownMenuContent>
+                    <DropdownMenuItem OnClick="Save">@(Saved ? "Remove bookmark" : "Bookmark")</DropdownMenuItem>
+                    <DropdownMenuItem OnClick="Next">Next location</DropdownMenuItem>
+                    <DropdownMenuSub>
+                        <DropdownMenuSubTrigger>Jump to</DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent>
+                            @foreach (var place in Places)
+                            {
+                                <DropdownMenuItem OnClick="@(() => Place = place)">@place</DropdownMenuItem>
+                            }
+                        </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                </DropdownMenuContent>
+            </DropdownMenu>
+            <Popover InteractionMode="InteractionMode.Browser">
+                <PopoverTrigger>Info</PopoverTrigger>
+                <PopoverContent aria-label="Location details">
+                    <strong>@Place</strong>
+                    <p>@Descriptions[Place]</p>
+                </PopoverContent>
+            </Popover>
+        </div>
+        <ContextMenu InteractionMode="InteractionMode.Browser">
+            <ContextMenuTrigger class="studio-context">
+                <LucideIcon Name="map-pin" Size="21" /> <strong>@Place</strong>
+                <span>@(Saved ? "Saved · " : "")Right-click for options</span>
+            </ContextMenuTrigger>
+            <ContextMenuContent>
+                <ContextMenuItem OnClick="Save">@(Saved ? "Remove bookmark" : "Bookmark")</ContextMenuItem>
+                <ContextMenuItem OnClick="Next">Next location</ContextMenuItem>
+            </ContextMenuContent>
+        </ContextMenu>
+    </text>;
+
     private IJSObjectReference? Positioning;
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

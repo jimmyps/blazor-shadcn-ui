@@ -199,6 +199,38 @@ function fitMaterial(state,covered) {
 // the scope anchor for a portal, but the panel has its own screen coordinates.
 function panelLayers(element, scene, box) {
     const layers=[];
+    function add(r, css, color, blur) {
+        const fill=readPaint(color);
+        if (css.backgroundImage!=='none' || !Number.isFinite(blur) || !fill || layers.length===4) return false;
+        const corner=css.borderTopLeftRadius;
+        const half=Math.min(r.width,r.height)/2;
+        const radius=Math.min(half,parseFloat(corner)*(corner.endsWith('%') ? half/50 : 1));
+        layers.unshift({
+            bounds:[r.left-box.left+r.width/2,r.top-box.top+r.height/2,r.width/2,r.height/2],
+            paint:fill, radius, blur
+        });
+        return true;
+    }
+
+    // Portals are siblings in the DOM. Include each overlapping parent
+    // menu above the Card. For deeper overlaps that reach its labels the
+    // browser's live frost is safer than reconstructing an empty menu.
+    for (let face=element.neoParentFace; face; face=face.neoParentFace) {
+        const panel=face.parentElement;
+        if (!panel?.isConnected) return null;
+        const r=panel.getBoundingClientRect();
+        if (r.right<=box.left || r.bottom<=box.top || r.left>=box.right || r.top>=box.bottom) continue;
+        const row=panel.querySelector('[role=menuitem]');
+        if (!row) return null;
+        const bounds=row.getBoundingClientRect(), style=getComputedStyle(row);
+        if (box.left<bounds.right-parseFloat(style.paddingRight) && box.right>bounds.left+parseFloat(style.paddingLeft)) return null;
+        const surface=face.querySelector('.neo-glass-surface');
+        if (!surface) return null;
+        const paint=getComputedStyle(surface);
+        const blur=parseFloat(paint.getPropertyValue(face.dataset.glassMode==='enhanced'
+            ? '--neo-liquid-frost' : '--neo-liquid-fallback-frost'));
+        if (!add(r,getComputedStyle(panel),paint.color,blur)) return null;
+    }
     const owner=element.neoAnchor ?? element.parentElement;
     for (let node=owner?.parentElement; node && node!==scene; node=node.parentElement) {
         const css=getComputedStyle(node);
@@ -218,15 +250,7 @@ function panelLayers(element, scene, box) {
         // the unfiltered scene through an opaque or unsupported intermediate.
         const blur=paint ? parseFloat(paint.getPropertyValue(card.firstElementChild?.dataset.glassMode==='enhanced'
             ? '--neo-liquid-frost' : '--neo-liquid-fallback-frost')) : filter==='none' ? 0 : Number(/^blur\(([\d.]+)px\)$/.exec(filter)?.[1]);
-        const fill=readPaint(color);
-        if (css.backgroundImage!=='none' || !Number.isFinite(blur) || !fill || layers.length===4) return null;
-        const corner=css.borderTopLeftRadius;
-        const half=Math.min(r.width,r.height)/2;
-        const radius=Math.min(half,parseFloat(corner)*(corner.endsWith('%') ? half/50 : 1));
-        layers.unshift({
-            bounds:[r.left-box.left+r.width/2,r.top-box.top+r.height/2,r.width/2,r.height/2],
-            paint:fill, radius, blur
-        });
+        if (!add(r,css,color,blur)) return null;
     }
     return layers;
 }
