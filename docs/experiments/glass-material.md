@@ -245,7 +245,7 @@ Use the `--neo-liquid-editor-focus` color token to override the primary color. T
 
 Turning off custom focus leaves the native caret. Keep a visible focus indicator for keyboard users when designing an app theme. Invalid fields retain an error outline. Reduced motion skips the fades. The field becomes solid and shows a focus outline when the browser lacks anchor positioning or the user requests increased contrast, reduced transparency or forced colors.
 
-The Component Lab sample at `/experiments/neoui?demo=editors` uses browser interaction mode. Field state and card opacity affect the sample only. File inputs, formatted adapters and the embedded InputGroup and command search fields retain their existing chrome.
+The Component Lab sample at `/experiments/neoui?demo=editors` uses browser interaction mode. In Liquid mode the Input and Textarea sit in the same NeoUI Card as the Containers sample. **Card background opacity** adjusts the shared Card tint for the current palette. The field controls and Theme CSS export still target the text fields. File inputs, formatted adapters and the embedded InputGroup and command search fields retain their existing chrome.
 
 ### Selection bars in the provider
 

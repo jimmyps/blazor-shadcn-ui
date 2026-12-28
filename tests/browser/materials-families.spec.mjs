@@ -777,6 +777,39 @@ test('Liquid menu branches fade together in place and release their glass after 
         assert.equal(await actions.evaluate(el=>document.activeElement===el),true);
     }));
 
+test('Text fields share the Containers Card while keeping field optics independent',()=>
+    lab('editors',async (page,scene)=>{
+        const card = scene.locator('[data-slot=card][data-neo-card=Liquid]');
+        const face = card.locator(':scope > [data-neo-chrome=card] > neo-material-face[data-glass-ready]');
+        const fields = card.locator('[data-slot=card-content] [data-neo-chrome=editor] > neo-material-face[data-glass-ready]');
+        const opacity = page.getByRole('slider',{name:'Card background opacity'});
+        const tint = lens => lens.evaluate(el=>getComputedStyle(el).getPropertyValue('--glass-tint').trim());
+        const mode = name => page.getByRole('button',{name,exact:true}).click();
+        await face.waitFor();
+        await fields.nth(1).waitFor();
+        assert.equal(await card.evaluate(el=>getComputedStyle(el).backdropFilter),'none');
+        assert.equal(await face.getAttribute('data-glass-renderer'),wk?'webgl-picture':'native-svg-backdrop');
+        assert.deepEqual(await bezel(face),['12px','1']);
+        assert.deepEqual(await bezel(fields.first()),['10px','0']);
+        assert.equal(await tint(face),'60%');
+        assert.equal(await opacity.inputValue(),'60');
+        await opacity.fill('42');
+        assert.equal(await tint(face),'42%');
+        assert.equal(await tint(fields.first()),'35%');
+        await mode('Dark');
+        assert.equal(await opacity.inputValue(),'68');
+        assert.equal(await tint(face),'68%');
+        assert.deepEqual(await bezel(face),['12px','0']);
+        assert.equal(await tint(fields.last()),'58%');
+        await scene.getByLabel('Photo title').fill('Moonrise');
+        await mode('Light');
+        assert.equal(await tint(face),'42%');
+        assert.equal(await scene.getByLabel('Photo title').inputValue(),'Moonrise');
+        await page.getByRole('link',{name:'Containers',exact:true}).click();
+        await scene.locator('.studio-album').waitFor();
+        assert.equal(await tint(face),'42%');
+    }));
+
 test('Liquid editor focus follows the caret and preserves validation and contrast cues',()=>
     lab('editors',async (page,scene,preset)=>{
         const title = scene.getByLabel('Photo title');

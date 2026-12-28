@@ -1,26 +1,28 @@
-<div class="studio-desk studio-editors">
-    <div>
-        <div class="studio-row">
-            <label for="studio-title">Photo title</label>
-            @if (MissingTitle)
-            {
-                <span id="studio-title-error" role="alert">Enter a title</span>
-            }
+<Card Class="studio-desk">
+    <CardContent Class="studio-editors">
+        <div>
+            <div class="studio-row">
+                <label for="studio-title">Photo title</label>
+                @if (MissingTitle)
+                {
+                    <span id="studio-title-error" role="alert">Enter a title</span>
+                }
+            </div>
+            <Input Id="studio-title" Name="title" Readonly="@Readonly" Disabled="@Disabled" InteractionMode="InteractionMode.Browser" @bind-Value="Title"
+                   UpdateOn="InputUpdateMode.Input" DebounceDelay="0" Required AriaInvalid="@MissingTitle"
+                   AriaDescribedBy="@(MissingTitle ? "studio-title-error" : null)" Placeholder="Add a title" />
         </div>
-        <Input Id="studio-title" Name="title" Readonly="@Readonly" Disabled="@Disabled" InteractionMode="InteractionMode.Browser" @bind-Value="Title"
-               UpdateOn="InputUpdateMode.Input" DebounceDelay="0" Required AriaInvalid="@MissingTitle"
-               AriaDescribedBy="@(MissingTitle ? "studio-title-error" : null)" Placeholder="Add a title" />
-    </div>
-    <div>
-        <div class="studio-row">
-            <label for="studio-caption">Caption</label>
-            <output for="studio-caption" id="studio-caption-count">@Caption?.Length / 160</output>
+        <div>
+            <div class="studio-row">
+                <label for="studio-caption">Caption</label>
+                <output for="studio-caption" id="studio-caption-count">@Caption?.Length / 160</output>
+            </div>
+            <Textarea Id="studio-caption" Name="caption" Rows="3" MaxLength="160" Readonly="@Readonly" Disabled="@Disabled" InteractionMode="InteractionMode.Browser"
+                      @bind-Value="Caption" UpdateOn="InputUpdateMode.Input" DebounceDelay="0"
+                      AriaDescribedBy="studio-caption-count" Placeholder="Add a caption" />
         </div>
-        <Textarea Id="studio-caption" Name="caption" Rows="3" MaxLength="160" Readonly="@Readonly" Disabled="@Disabled" InteractionMode="InteractionMode.Browser"
-                  @bind-Value="Caption" UpdateOn="InputUpdateMode.Input" DebounceDelay="0"
-                  AriaDescribedBy="studio-caption-count" Placeholder="Add a caption" />
-    </div>
-</div>
+    </CardContent>
+</Card>
 
 @code {
     [Parameter] public bool Readonly { get; set; }

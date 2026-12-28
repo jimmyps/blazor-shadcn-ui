@@ -43,7 +43,7 @@
             <div class="studio-heading">
                 <h1>@Heading</h1>
                 <span class="studio-engine" aria-label="Active renderer">
-                    @if (LiquidCard)
+                    @if (LiquidCard || LiquidEditors)
                     {
                         <span class="album-engine">Card <b></b></span>
                         <span class="embedded-engine">Controls <b></b></span>
@@ -383,14 +383,16 @@
     }
     private bool Notification => Demo == "notifications";
     private bool Containers => Demo == "containers";
+    private bool LiquidEditors => Demo == "editors" && Preset == MaterialPreset.Liquid;
     private bool LiquidCard => Containers && Preset == MaterialPreset.Liquid;
     private StudioSurface Treatment = StudioSurface.Full;
     private bool EditCard = true;
     private StudioSettings Settings => Notification && Preset == MaterialPreset.Liquid
         ? Layer(StudioSurface.Notification) : LiquidCard ? Layer(EditCard ? StudioSurface.Card : Treatment) : Profiles[Preset];
-    private string SceneVariables => LiquidCard
-        ? Layer(StudioSurface.Card).Variables(Dark) + Layer(Treatment).Variables(Dark)
-        : Settings.Variables(Dark);
+    private StudioSettings CardSettings => Layer(StudioSurface.Card);
+    private string SceneVariables =>
+        (LiquidCard || LiquidEditors ? CardSettings.Variables(Dark) : "") +
+        (LiquidCard ? Layer(Treatment) : Settings).Variables(Dark);
     private bool Dark;
     private bool HasOverrides => Settings.Groups.SelectMany(g => g.Fields).Any(Settings.Overrides);
     private static string Flag(bool value) => value ? "true" : "false";
@@ -488,7 +490,17 @@
 
     private string FocusPreview = "live";
     private string EditorMode = "editable";
-    private int CardOpacity = 60;
+    private int DeskOpacity = 60;
+    private StudioSetting CardTint => CardSettings.Groups.SelectMany(group => group.Fields).Single(setting => setting.Key == "tint");
+    private int CardOpacity
+    {
+        get => LiquidEditors ? CardSettings.Read(CardTint, Dark) : DeskOpacity;
+        set
+        {
+            if (LiquidEditors) CardSettings.Set(CardTint, Dark, value);
+            else DeskOpacity = value;
+        }
+    }
     private bool AccentLabel;
     private int Index;
     private Scene Current => Scenes[Index];

@@ -269,7 +269,7 @@ neo-selection-trace {
 .studio-examples { min-width:0; overflow-x:auto; white-space:nowrap; scrollbar-width:none; padding-block:3px; }
 .studio-examples a[aria-current] { box-shadow:inset 0 -2px var(--primary); }
 .studio-logo,.studio-raw,.studio-modes { flex:none; }
-.studio-scene .studio-desk {
+.studio-scene .studio-desk:not([data-neo-card]) {
     left:50%; top:50%; transform:translate(-50%,-50%); width:min(392px,calc(100% - 36px));
     padding:26px; display:grid; gap:24px; border-radius:27px; border:1px solid var(--line);
     color:var(--foreground); background:color-mix(in srgb,var(--background) var(--studio-card-opacity),transparent);
@@ -302,7 +302,7 @@ neo-selection-trace {
 .studio-context svg { margin:auto; }
 @media(max-width:1050px) { .studio-examples { gap:14px; } }
 @media(max-width:850px) {
-    .studio-scene .studio-desk { padding:16px; gap:13px; border-radius:21px; }
+    .studio-scene .studio-desk:not([data-neo-card]) { padding:16px; gap:13px; border-radius:21px; }
     .studio-overlays .studio-row { gap:6px; }
     .studio-overlays .studio-row button { font-size:13px; padding:8px 11px; }
     .studio-desk .studio-row { font-size:13px; }
@@ -316,7 +316,7 @@ neo-selection-trace {
 }
 
 @media (prefers-reduced-transparency:reduce), (prefers-contrast:more), (forced-colors:active) {
-    .studio-scene .studio-desk { background:var(--background); backdrop-filter:none; }
+    .studio-scene .studio-desk:not([data-neo-card]) { background:var(--background); backdrop-filter:none; }
 }
 
 /* Pin just the decoration during tuning. Actual editing always takes precedence. */
@@ -325,6 +325,7 @@ neo-selection-trace {
     --editor-focus-active:1;
     --editor-focus-duration:var(--neo-liquid-editor-focus-rise);
 }
+.studio-editors { display:grid; gap:inherit; padding:0; }
 .studio-editors .studio-row { margin-bottom:7px; font-size:13px; font-weight:550; }
 .studio-editors [role=alert] { color:#8f1828; background:#ffefef; border-radius:6px; padding-inline:6px; }
 .studio-editors input,.studio-editors textarea { width:100%; font-size:16px; padding:10px 14px; }
@@ -336,19 +337,19 @@ neo-selection-trace {
     .studio-editors textarea { max-height:152px; }
 }
 
-/* Real Card and its ordinary NeoUI children share one editable sample. */
-.studio-scene:has(.studio-album) {
+/* The Containers and Text fields samples share the Liquid Card layout. */
+.studio-scene:has(.studio-album,.studio-desk[data-neo-card]) {
     --card:var(--background); --card-foreground:var(--foreground);
     min-height:420px;
 }
-.studio-scene .studio-album {
+.studio-scene :is(.studio-album,.studio-desk[data-neo-card]) {
     width:min(406px,calc(100% - 40px)); left:50%; top:50%; transform:translate(-50%,-50%);
     padding:28px; color:var(--foreground);
 }
 /* The lab applies the current child treatment on the scene, one level above the card. */
-.studio-album[data-neo-card=Liquid] { --neo-liquid-tint-contrast:inherit; }
+:is(.studio-album,.studio-desk)[data-neo-card=Liquid] { --neo-liquid-tint-contrast:inherit; }
 .studio-album:not([data-neo-card]) { background:var(--background); border-radius:24px; }
-.studio-album [data-slot=card-content] { display:grid; gap:21px; padding:0; }
+:is(.studio-album,.studio-desk[data-neo-card]) [data-slot=card-content] { display:grid; gap:21px; padding:0; }
 .album-heading,.album-actions,.album-field [role=group],.album-actions button { display:flex; align-items:center; }
 .album-heading { gap:10px; }
 .album-heading h2 { font-size:21px; font-weight:650; letter-spacing:-.035em; }
@@ -373,15 +374,15 @@ neo-selection-trace {
 .album-engine b,.embedded-engine b { font-weight:600; }
 .album-engine b::after,.embedded-engine b::after { content:"CSS"; }
 .studio-preview:has([data-neo-chrome=card] [data-glass-renderer=native-svg-backdrop]) .album-engine b::after,
-.studio-preview:has(.album-actions [data-glass-renderer=native-svg-backdrop]) .embedded-engine b::after { content:"SVG"; }
+.studio-preview:has([data-slot=card-content] [data-glass-renderer=native-svg-backdrop]) .embedded-engine b::after { content:"SVG"; }
 .studio-preview:has([data-neo-chrome=card] [data-glass-renderer=webgl-picture]) .album-engine b::after,
-.studio-preview:has(.album-actions [data-glass-renderer=webgl-picture]) .embedded-engine b::after { content:"WebGL 2"; }
+.studio-preview:has([data-slot=card-content] [data-glass-renderer=webgl-picture]) .embedded-engine b::after { content:"WebGL 2"; }
 .studio-preview:has([data-neo-chrome=card] [data-glass-renderer=svg-artwork]) .album-engine b::after,
-.studio-preview:has(.album-actions [data-glass-renderer=svg-artwork]) .embedded-engine b::after { content:"SVG art"; }
+.studio-preview:has([data-slot=card-content] [data-glass-renderer=svg-artwork]) .embedded-engine b::after { content:"SVG art"; }
 @media(max-width:850px) {
-    .studio-scene:has(.studio-album) { min-height:354px; }
-    .studio-scene .studio-album { width:min(380px,calc(100% - 28px)); padding:20px; }
-    .studio-album [data-slot=card-content] { gap:15px; }
+    .studio-scene:has(.studio-album,.studio-desk[data-neo-card]) { min-height:354px; }
+    .studio-scene :is(.studio-album,.studio-desk[data-neo-card]) { width:min(380px,calc(100% - 28px)); padding:20px; }
+    :is(.studio-album,.studio-desk[data-neo-card]) [data-slot=card-content] { gap:15px; }
     .album-heading h2 { font-size:18px; }
     .album-heading span { font-size:12px; }
     .album-actions { gap:9px; }
@@ -390,7 +391,7 @@ neo-selection-trace {
 }
 @media(max-width:370px) {
     .album-actions svg,.album-heading > svg { display:none; }
-    .studio-scene .studio-album { padding:16px; }
+    .studio-scene :is(.studio-album,.studio-desk[data-neo-card]) { padding:16px; }
 }
 
 /* One elevated Card, with the notification text and photos on the same plane. */
