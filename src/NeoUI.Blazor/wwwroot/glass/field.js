@@ -30,6 +30,15 @@ function switchMap({barWidth,barHeight,zoom},settings,box) {
     },w,h,1,1);
 }
 
+// Resolve the palette on configuration changes, never in the thumb spring.
+function thumbRim(root, css) {
+    const palette = root.closest('[data-palette]')?.dataset.palette;
+    const dark = palette ? palette === 'dark' : !!root.closest('.dark');
+    if (parseFloat(css.getPropertyValue('--neo-liquid-rim-taper')) === 0)
+        root.removeAttribute('data-rim-taper');
+    else root.dataset.rimTaper = dark ? 'dark' : 'light';
+}
+
 // Measure the track on resize. Both controls pass their local pose to the
 // same painted-source lens as the selection overlay.
 function trackLens(track, width) {
@@ -278,7 +287,10 @@ export function mountField(root, {button, range, track, thumb, owner, studio=fal
         motion = (!studio || root.dataset.liquid==='true') && !quiet.matches && !field.disabled;
         feel = motionSettings(css, !studio || root.dataset.refined==='true', slow);
         feel.tint = read('drag-tint',2)/100;
-        if (!studio) glass.configure(css);
+        if (!studio) {
+            thumbRim(root,css);
+            glass.configure(css);
+        }
         config.tune(read);
         if (!motion || !previousMotion || motionModeChanged(previous, feel)) config.reset();
         if (!motion) glass.clear();
@@ -351,6 +363,7 @@ export function mountRangePair(root, owner, track, thumb) {
     }
     function fit() {
         const css = getComputedStyle(root);
+        thumbRim(root,css);
         vertical = handles[0].getAttribute('aria-orientation')==='vertical';
         width = root.offsetWidth;
         height = root.offsetHeight;
@@ -392,7 +405,7 @@ export function mountRangePair(root, owner, track, thumb) {
     const observer = new MutationObserver(update);
     observer.observe(owner,{subtree:true,attributeFilter:['aria-valuenow','aria-valuemin','aria-valuemax']});
     const settings = new MutationObserver(fit);
-    for (let el=owner; el; el=el.parentElement) settings.observe(el,{attributeFilter:['class','style','dir']});
+    for (let el=owner; el; el=el.parentElement) settings.observe(el,{attributeFilter:['class','style','dir','data-palette']});
     const resize = new ResizeObserver(fit);
     resize.observe(owner);
     quiet.addEventListener('change',()=>{contact.interrupt(); resting = true; lens.reset(); draw();},options);

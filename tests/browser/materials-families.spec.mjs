@@ -43,6 +43,8 @@ async function drag(page,control,start,end,check) {
 test('Switch previews before commit, Slider and RangeSlider retain native values and stop painting',()=>
     lab('fields',async (page,scene)=>{
         await page.waitForFunction(()=>document.querySelectorAll('neo-field-face[data-ready]').length===3);
+        await page.waitForFunction(()=>document.querySelectorAll('neo-field-face[data-rim-taper=light]').length===3);
+        assert.equal(await page.locator('#studio-rim-reach').inputValue(),'80');
         const toggle = scene.getByRole('switch');
         await drag(page,toggle,.7,.08,async()=>{
             await scene.locator('neo-field-face[data-preview=false] .neo-field-track[style*="neo-selection-"]').waitFor();
@@ -111,6 +113,79 @@ const bezel = face => face.evaluate(el=>{
     return ['--neo-liquid-rim-width','--lamp-on'].map(name=>css.getPropertyValue(name).trim());
 });
 
+test('Crystal highlights taper independently of the lamp, theme and refractive lens',()=>
+    lab('buttons',async (page,scene)=>{
+        const face = scene.locator('.studio-play neo-material-face');
+        const taper = page.locator('#studio-rim-taper');
+        const reach = page.locator('#studio-rim-reach');
+        const rim = page.locator('#studio-crystal-rim');
+        const palette = name=>page.getByRole('button',{name,exact:true}).click();
+        await scene.locator('.studio-play [data-rim-taper=light][data-glass-mode=enhanced]').waitFor();
+        const reflection = ()=>face.evaluate(el=>{
+            const css = getComputedStyle(el,'::before');
+            return [css.backgroundImage,css.maskImage];
+        });
+        const engine = await face.getAttribute('data-glass-renderer');
+        const initial = await reflection();
+        assert.match(initial[0],/conic-gradient/);
+        assert.match(initial[1],/radial-gradient/);
+        assert.equal(await reach.inputValue(),'80');
+        await reach.fill('51');
+        await page.waitForFunction(()=>getComputedStyle(document.querySelector('.studio-play neo-material-face'))
+            .getPropertyValue('--neo-liquid-rim-reach').trim()==='51deg');
+        assert.notEqual((await reflection())[0],initial[0]);
+        await palette('Dark');
+        await scene.locator('.studio-play [data-rim-taper=dark]').waitFor();
+        assert.equal(await reach.inputValue(),'51');
+        // Compare the same rendered button with and without the reflection.
+        // The contour and displacement should be identical at both sides.
+        await palette('Ink');
+        await scene.locator('img[data-glass-backdrop]').first().evaluate(img=>img.decode());
+        await scene.evaluate(el=>Promise.allSettled(el.getAnimations({subtree:true})
+            .filter(a=>a instanceof CSSTransition).map(a=>a.finished)));
+        const capture = async value=>{
+            await page.locator('#studio-rim-light').fill(value);
+            await page.waitForFunction(v=>parseFloat(getComputedStyle(document.querySelector('.studio-play'))
+                .getPropertyValue('--neo-liquid-rim-light'))===v/100,Number(value));
+            await page.mouse.move(1,1);
+            await face.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+            return (await face.screenshot()).toString('base64');
+        };
+        const pixels = await page.evaluate(async sources=>{
+            const [lit,plain] = await Promise.all(sources.map(async src=>{
+                const img=new Image();
+                img.src='data:image/png;base64,'+src;
+                await img.decode();
+                const canvas=document.createElement('canvas');
+                canvas.width=img.width;
+                canvas.height=img.height;
+                const ctx=canvas.getContext('2d');
+                ctx.drawImage(img,0,0);
+                return ctx.getImageData(0,0,img.width,img.height);
+            }));
+            const {width:w,height:h}=lit;
+            const peak=(x,y,dx,dy)=>Math.max(...[0,1,2,3].map(i=>{
+                const index=((y+dy*i)*w+x+dx*i)*4;
+                return Math.abs(lit.data[index]-plain.data[index]);
+            }));
+            return [peak(w>>1,0,0,1),peak(w>>1,h-1,0,-1),peak(0,h>>1,1,0),peak(w-1,h>>1,-1,0)];
+        },[await capture('180'),await capture('0')]);
+        assert.ok(pixels[0]>10 && pixels[1]>10 && pixels[2]<4 && pixels[3]<4,JSON.stringify(pixels));
+        await taper.uncheck();
+        await scene.locator('.studio-play [data-rim-taper]').waitFor({state:'detached'});
+        assert.ok(await reach.isDisabled());
+        assert.match(await page.getByLabel('Theme CSS').inputValue(),/:root.dark \{[^}]*--neo-liquid-rim-taper: 0;/);
+        await palette('Light');
+        await scene.locator('.studio-play [data-rim-taper=light]').waitFor();
+        await rim.uncheck();
+        await page.waitForFunction(()=>getComputedStyle(document.querySelector('.studio-play neo-material-face'),'::before').opacity==='0');
+        assert.ok(await reach.isDisabled() && await taper.isDisabled());
+        assert.equal(await face.getAttribute('data-glass-renderer'),engine);
+        await palette('Reset');
+        assert.equal(await reach.inputValue(),'80');
+        assert.ok(await taper.isChecked());
+    }));
+
 test('Unlit navigation refracts independently of the segmented control',()=>
     lab('selection',async (page,scene)=>{
         const nav = scene.locator('.studio-nav [data-neo-selection=nav] > neo-material-face');
@@ -144,6 +219,7 @@ test('Portals inherit the trigger theme, support submenus, and release closed su
         await face.waitFor();
         assert.deepEqual(await bezel(face),['16px','0']);
         assert.equal(await face.getAttribute('data-palette'),'dark');
+        assert.equal(await face.getAttribute('data-rim-taper'),'dark');
         assert.equal(await face.evaluate(el=>getComputedStyle(el).getPropertyValue('--glass-tint').trim()),'80%');
         await panel.getByText('Jump to').hover();
         await face.nth(1).waitFor();
@@ -669,8 +745,11 @@ test('Liquid Card isolates parent, treatment and palette edits without replacing
         assert.deepEqual(await bezel(face),['12px','0']);
         await title.fill('After the rain');
         const original = await title.elementHandle();
+        await page.locator('#studio-rim-reach').fill('56');
         await tint(84);
         await button('Controls').click();
+        assert.equal(await page.locator('#studio-rim-reach').inputValue(),'80');
+        assert.match(await theme.inputValue(),/--neo-liquid-card-rim-reach: 56deg;/);
         await tint(17);
         await button('Dark').click();
         await tint(44);

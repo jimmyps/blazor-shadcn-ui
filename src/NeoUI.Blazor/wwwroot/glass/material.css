@@ -25,6 +25,8 @@
         --neo-liquid-fallback-frost:14px;
         --neo-liquid-saturation:120%;
         --neo-liquid-crystal-rim:1;
+        --neo-liquid-rim-taper:1;
+        --neo-liquid-rim-reach:80deg;
         --neo-liquid-rim:35%;
         --neo-liquid-rim-light:1.2;
         --neo-liquid-rim-width:8px;
@@ -272,6 +274,64 @@ neo-material-face > .neo-glass-surface::after {
 neo-material-face[data-glass-mode=enhanced] > .neo-glass-surface::after {
     background:color-mix(in srgb,var(--neo-fill) var(--glass-tint),transparent);
 }
+/* A reflection is independent of the lamp, pressed highlight and optical
+   displacement. Keep the faint contour even where the reflection ends. */
+:is(neo-material-face,neo-field-face)[data-rim-taper] {
+    --rim-power:calc(var(--neo-liquid-rim) * var(--neo-liquid-crystal-rim));
+    --rim-glint:calc(var(--rim-power) * var(--neo-liquid-rim-light) * 1.62);
+    --rim-lip:clamp(1.75px,calc(var(--neo-liquid-rim-width) * .34),4px);
+    --rim-ink:25 24 23;
+    --rim-line:calc(var(--rim-power) * .58);
+    --rim-shade:calc(var(--rim-power) * .11);
+}
+:is(neo-material-face,neo-field-face)[data-rim-taper=dark] {
+    --rim-glint:calc(var(--rim-power) * var(--neo-liquid-rim-light) * .89);
+    --rim-lip:clamp(1.5px,calc(var(--neo-liquid-rim-width) * .26),3px);
+    --rim-ink:255 255 255;
+    --rim-line:calc(var(--rim-power) * .38);
+}
+neo-material-face[data-rim-taper] > .neo-glass-surface {
+    box-shadow:none;
+    --rim-reflection:
+        inset 0 0 0 .5px rgb(var(--rim-ink) / var(--rim-line)),
+        inset 0 7px 8px -4px rgb(var(--rim-ink) / var(--rim-shade)),
+        inset 0 -7px 8px -4px rgb(var(--rim-ink) / var(--rim-shade));
+}
+/* Each corner has its own normal. The inner ellipse meets the outer arc
+   at the sides, tapering the width as the conic gradient fades the light.
+   Only the straight top and bottom spans join the four quarter arcs. */
+neo-material-face[data-rim-taper]::before,
+neo-material-face[data-rim-taper] > .neo-glass-active > .neo-glass-surface::after,
+neo-field-face[data-rim-taper] .neo-field-thumb::before {
+    content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;z-index:1;
+    opacity:var(--rim-glint);
+    --r:var(--neo-rim-radius,0px);
+    --w:var(--rim-lip);
+    --reach:clamp(0deg,var(--neo-liquid-rim-reach),90deg);
+    --corner:var(--r) var(--r) no-repeat;
+    --span:max(0px,calc(100% - var(--r) * 2)) 100% no-repeat;
+    --ellipse:ellipse var(--r) max(.01px,calc(var(--r) - var(--w)));
+    --arc:transparent 100%,#0004 calc(100% + var(--w) * .31),black calc(100% + var(--w) * .7);
+    --falloff:transparent 0deg calc(90deg - var(--reach)),#ffffff4d calc(90deg - var(--reach) * .67),
+        #ffffffdf calc(90deg - var(--reach) * .3),white 90deg,
+        #ffffffdf calc(90deg + var(--reach) * .3),#ffffff4d calc(90deg + var(--reach) * .67),
+        transparent calc(90deg + var(--reach)) 180deg;
+    clip-path:inset(.5px round max(0px,calc(var(--r) - .5px)));
+    mask:
+        radial-gradient(var(--ellipse) at right bottom,var(--arc)) left top/var(--corner),
+        radial-gradient(var(--ellipse) at left bottom,var(--arc)) right top/var(--corner),
+        radial-gradient(var(--ellipse) at right top,var(--arc)) left bottom/var(--corner),
+        radial-gradient(var(--ellipse) at left top,var(--arc)) right bottom/var(--corner),
+        linear-gradient(black calc(var(--w) * .36),#0004 calc(var(--w) * .72),transparent var(--w),
+            transparent calc(100% - var(--w)),#0004 calc(100% - var(--w) * .72),black calc(100% - var(--w) * .36)) center/var(--span);
+    background:
+        repeating-conic-gradient(from -90deg at right bottom,var(--falloff)) left top/var(--corner),
+        repeating-conic-gradient(from -90deg at left bottom,var(--falloff)) right top/var(--corner),
+        repeating-conic-gradient(from -90deg at right top,var(--falloff)) left bottom/var(--corner),
+        repeating-conic-gradient(from -90deg at left top,var(--falloff)) right bottom/var(--corner),
+        linear-gradient(white,white) center/var(--span);
+}
+neo-material-face[data-rim-taper]::before { transform:var(--press-transform,none); }
 neo-material-face .neo-glass-optics, neo-material-face .neo-glass-webgl {
     position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;
 }
@@ -429,6 +489,15 @@ button[data-neo-popup=Liquid][role=combobox][aria-expanded=true] > svg:last-chil
     box-shadow:inset 0 1px 1px #ffffffeb,inset 1px 0 1px #ffffff80,inset 0 -1px 1px #ffffff80,
         inset -1px -1px 3px #05202933,0 0 0 .5px #102b3542;
 }
+/* The lifted lens is already transformed and fades with its surface. */
+neo-material-face[data-rim-taper] > .neo-glass-active > .neo-glass-surface {
+    --neo-rim-radius:max(0px,calc(var(--neo-rim-radius-bar) - var(--bar-pad)));
+    --rim-lip:clamp(1.5px,calc(var(--neo-liquid-lift-rim-width) * .26),3px);
+    box-shadow:inset 0 0 0 1px rgb(var(--rim-ink) / var(--rim-line));
+}
+[data-neo-selection] > neo-material-face[data-rim-taper] {
+    --neo-rim-radius-bar:var(--neo-rim-radius);
+}
 [data-neo-selection] .neo-glass-label-overlay,
 [data-neo-selection] .neo-glass-label-zoom { position:absolute; inset:0; z-index:3; }
 [data-neo-selection] .neo-glass-label-copy {
@@ -443,7 +512,7 @@ button[data-neo-popup=Liquid][role=combobox][aria-expanded=true] > svg:last-chil
     neo-material-face[data-recessed], neo-material-face[data-recessed]::after,
     neo-material-face[data-recessed] > .neo-glass-surface::before,
     button[data-neo-material], [data-neo-selection] > button, [data-neo-selection] .neo-glass-active::after { transition:none; }
-    neo-material-face::after,neo-material-face > .neo-glass-surface,.neo-material-label { transform:none;transition:none; }
+    neo-material-face::before,neo-material-face::after,neo-material-face > .neo-glass-surface,.neo-material-label { transform:none;transition:none; }
 }
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
     button[data-neo-material], :is([data-neo-selection],[data-neo-chrome])[data-neo-material] {
@@ -496,6 +565,12 @@ neo-field-face[data-kind=switch] {
     box-shadow:inset 0 1px 1px #fffffff0,inset 1px 0 1px #ffffff80,inset 0 -1px 1px #ffffff91,
         inset -1px -1px 3px #05202933,0 0 0 .5px #102b3542,0 2px 4px #06262924,0 6px 12px #09233123;
 }
+neo-field-face[data-rim-taper] .neo-field-thumb {
+    --neo-rim-radius:14px;
+    --rim-lip:clamp(1.4px,calc(var(--neo-liquid-thumb-rim-width) * .24),2.5px);
+    box-shadow:inset 0 0 0 1px rgb(var(--rim-ink) / var(--rim-line)),0 2px 4px #06262924,0 6px 12px #09233123;
+}
+neo-field-face[data-rim-taper][data-kind=range] .neo-field-thumb { --neo-rim-radius:10px; }
 [data-neo-slider=Liquid]:has(neo-field-face[data-ready]) input[type=range] { height:48px; opacity:0; cursor:ew-resize; margin:0; }
 [data-neo-slider=Liquid]:has(neo-field-face[data-ready]) input[type=range]::-webkit-slider-thumb { width:36px; height:44px; }
 [data-neo-slider=Liquid]:has(neo-field-face[data-ready]) input[type=range]::-moz-range-thumb { width:36px; height:44px; border:0; }
@@ -537,6 +612,7 @@ neo-field-face[data-kind=switch] {
     [data-kind=switch] .neo-field-track::before { transition:none; }
 }
 @media (forced-colors:active),(prefers-reduced-transparency:reduce),(prefers-contrast:more) {
+    neo-field-face[data-rim-taper] .neo-field-thumb::before { content:none; }
     neo-field-face .neo-field-thumb { background:Canvas; border:1px solid CanvasText; box-shadow:none; }
     .neo-field-track::before { border:1px solid currentColor; }
     .neo-field-track > span { background:Highlight; }
@@ -712,6 +788,8 @@ neo-material-face[data-panel] {
     --neo-liquid-tint:var(--neo-liquid-card-tint,60%);
     --neo-liquid-frost:var(--neo-liquid-card-frost,9px);
     --neo-liquid-crystal-rim:var(--neo-liquid-card-crystal-rim,1);
+    --neo-liquid-rim-taper:var(--neo-liquid-card-rim-taper,1);
+    --neo-liquid-rim-reach:var(--neo-liquid-card-rim-reach,80deg);
     --neo-liquid-rim-width:var(--neo-liquid-card-rim-width,12px);
     --neo-liquid-rim:var(--neo-liquid-card-rim,35%);
     --neo-liquid-rim-light:var(--neo-liquid-card-rim-light,1.2);

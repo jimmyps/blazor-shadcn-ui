@@ -232,7 +232,7 @@
                         {
                             <p class="studio-tip">Auto uses recessed feedback for Select and elastic feedback for other buttons. Choose a style to try it across the sample.</p>
                         }
-                        @foreach (var field in group.Fields)
+                        @foreach (var field in FieldsFor(group))
                         {
                             if (Demo == "editors" && field.Key is "accent-tint" or "hover-tint" or "pressed-tint" or "fade") continue;
                             var value = Settings.Read(field, Dark);
@@ -388,7 +388,8 @@
             "editor-focus-width" or "editor-focus-offset" or "editor-focus-opacity" => Get("editor-focus-ring") == 0,
             "editor-focus-blur" => Get("editor-focus-glow") == 0,
             "light-direction" or "light-intensity" or "light-bevel" or "shadow-offset" or "shadow-depth" or "shadow-intensity" => Get("lighting") == 0,
-            "rim-light" or "rim" when Preset == MaterialPreset.Liquid => Get("crystal-rim") == 0,
+            "rim-reach" => Get("crystal-rim") == 0 || Get("rim-taper") == 0,
+            "rim-light" or "rim" or "rim-taper" when Preset == MaterialPreset.Liquid => Get("crystal-rim") == 0,
             "frost" or "bend" or "depth" or "quality" or "dispersion" or "squircle" when
                 Preset == MaterialPreset.Liquid && (Get("renderer") == 2 || (Get("rim-width") == 0 &&
                     (!Selection || Get("nav-rim-width") == 0) && (Demo != "overlays" || Get("panel-rim-width") == 0))) => true,
@@ -424,6 +425,13 @@
         "notifications" => "Notifications", "containers" => "Containers", "editors" => "Text fields", "fields" => "Sliders & switch", "choices" => "Choices", "overlays" => "Overlays",
         "selection" => "Nav & segments", _ => "Button & Toggle"
     };
+    // Field thumbs use the shared reflection, but have their own track optics.
+    private IEnumerable<StudioSetting> FieldsFor(StudioGroup group) =>
+        group.Name == "Track & thumb"
+            ? group.Fields.Concat(Settings.Groups.First(g => g.Name == "Surface").Fields
+                .Where(f => f.Key is "crystal-rim" or "rim-taper" or "rim-reach" or "rim" or "rim-light"))
+            : group.Fields;
+
     private bool ShowGroup(string name) => name switch
     {
         "Lifted glass" => Demo is not ("fields" or "editors"),

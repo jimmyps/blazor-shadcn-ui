@@ -71,6 +71,8 @@ Use [the demo theme](../../demo/NeoUI.Demo.Shared/wwwroot/styles/theme.css) as a
     --neo-liquid-tint: 35%;
     --neo-liquid-accent-tint: 70%;
     --neo-liquid-frost: 4px;
+    --neo-liquid-rim-taper: 1;
+    --neo-liquid-rim-reach: 80deg;
     --neo-liquid-rim-width: 8px;
     --neo-liquid-nav-rim-width: 6px;
     --neo-liquid-panel-rim-width: 10px;
@@ -107,7 +109,13 @@ Both controls in the toolbar use the same quieter motion and 6 px rim in either 
 
 ### Choosing a Liquid bezel
 
-Directional lighting is off for Liquid in both palettes. Leave it off while tuning the glass. Start on a detailed backdrop to judge refraction, then try white and ink to judge the edge on a uniform surface. The inner shading follows the width of the curved band. BottomNav and Liquid Card also have a soft contact shadow. These cues remain when the optional lamp is off. A flat color has no detail to bend.
+Directional lighting is off for Liquid in both palettes. Leave it off while tuning the glass. Start on a detailed backdrop to judge refraction, then try white and ink to judge the edge on a uniform surface. The bright lip grows with the width of the curved band, within limits for small controls and large panels. BottomNav and Liquid Card also have a soft contact shadow. These cues remain when the optional lamp is off. A flat color has no detail to bend.
+
+**Taper highlights** is on by default. The same reflection follows a circle, a capsule or the four corners of a rectangular panel. A thin contour remains at the sides. **Highlight reach** sets the angular extent from the top and bottom of each corner (20°–90°, initially 80°). Smaller angles shorten the arcs. Rim strength and Rim light scale the reflection, which is softer on dark surfaces. Turning off taper restores the previous continuous rim. Turning off Crystal rim removes the reflection while retaining the selected lens width.
+
+Find these controls under **Surface** in the Component Lab, or **Track & thumb** for Sliders & switch. Card and Notification surfaces use `--neo-liquid-card-rim-taper` and `--neo-liquid-card-rim-reach`. The Full Liquid and Subtle glass treatments inside a card use the regular control tokens. Dark overrides inherit the light values until edited. The two flat treatments omit the rim controls.
+
+CSS paints the reflection using an elliptical mask and angular falloff at each corner. The radius comes from the existing renderer fit. No extra image sampling, rendering loop, or consumer markup is required. The effect is also available with CSS frost. See the [renderer comparison](glass-refraction.md#tapered-crystal-rim).
 
 The **Optics grid** backdrop in the Component Lab makes the difference visible. Set Frost and Tint to zero to inspect the grid, then restore both to judge legibility. At 100% zoom the lines should stay registered through the center. Look for bending around the perimeter. Compare **Surface** and **Refraction** with **Lifted glass** while dragging. Changing zoom affects the backdrop. Glass scale changes geometry and content scale changes the label.
 
@@ -131,7 +139,7 @@ Each width applies to its own face. A panel inherits its setting through the por
 
 | Prefix | Settings |
 | --- | --- |
-| `--neo-liquid-` | `color`, `tint`, `accent-tint`, `pressed-tint`, `frost`, `fallback-frost`, `saturation`, `crystal-rim` (0 or 1), `rim` (strength), `rim-light` (multiplier), `rim-width`, `edge-contrast` (0 or 1) |
+| `--neo-liquid-` | `color`, `tint`, `accent-tint`, `pressed-tint`, `frost`, `fallback-frost`, `saturation`, `crystal-rim` (0 or 1), `rim-taper` (0 or 1), `rim-reach` (angle), `rim` (strength), `rim-light` (multiplier), `rim-width`, `edge-contrast` (0 or 1) |
 | `--neo-liquid-` optics | `renderer` (auto, webgl, css), `quality` (auto, standard, advanced), `bend`, `depth`, `zoom`, `dispersion`, `squircle` (optical curve). Auto uses the packed map for controls. Advanced adds dispersion. Disabling the glint retains displacement. A zero band width removes bending. |
 | `--neo-frosted-` | `color`, `tint`, `accent-tint`, `frost`, `saturation`, `rim`, `hover-tint`, `pressed-tint`, `fade` |
 | `--neo-sculpted-` | `color` and `pressed` brightness |

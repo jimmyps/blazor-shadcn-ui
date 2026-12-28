@@ -78,3 +78,35 @@ Linux cloud workspace, 1× density, Playwright Chromium 159 (SwiftShader) and We
 The direct Snell calculation initially raised the WebKit portrait batch statistic from 3.39 to 3.83ms. The final shader uses the fitted curve and skips interior work. The figures measure warm rendering of a moving crop, without a change in texture or focus. A stable animation callback interval does not prove frame presentation, 120Hz support, battery cost or performance on physical Safari. The large Chromium software-rendered surface still exceeds a 60Hz budget.
 
 The short WebKit bar run rose by 0.083ms. A longer check with `MATERIAL_CASE=bar MATERIAL_ROUNDS=15 MATERIAL_FRAMES=72 NEOUI_WEBKIT=1` measured 1.486ms per draw for both versions, with identical 16ms median and 17ms p95 frame intervals. The short-run difference did not repeat. Across all five optical fixtures, the isolated mean absolute difference from SVG was 0.020px in Chromium and 0.015px in WebKit. The worst individual error across all profiles was 2px. Both orientations and the Card path measured a 17px peak for the 12px profile.
+
+## Tapered crystal rim
+
+The [rim benchmark](../../tests/browser/materials-rim-bench.mjs) compares the checked-out material assets with the pre-taper version at `bd58f28`. It serves the real module graph and stylesheet directly to Playwright. The 520 × 400 CSS pixel fixture has a fixed 320 × 56 bar, a 56 px round button and a 240 × 156 rounded panel above a single scrolling image. The same artwork, viewport and optics are used for both versions.
+
+Run from the repository root with the browser test dependencies installed. Set `CHROMIUM` for an external Chromium binary. Set `NEOUI_WEBKIT=1` for the WebKit runs.
+
+```sh
+MATERIAL_FRAMES=120 node tests/browser/materials-rim-bench.mjs
+MATERIAL_CASE=press node tests/browser/materials-rim-bench.mjs
+NEOUI_WEBKIT=1 MATERIAL_FRAMES=120 node tests/browser/materials-rim-bench.mjs
+NEOUI_WEBKIT=1 MATERIAL_CASE=press node tests/browser/materials-rim-bench.mjs
+```
+
+The benchmark alternates order over four pairs. Each page warms up for 24 animation frames. The scroll case moves the image behind all three faces. The press case holds the button and sends one pointer move per frame. Frame intervals come from requestAnimationFrame. FPS is the number of measured intervals divided by elapsed time. Canvas counters check additional uploads, press redraws and activity during a 300 ms pause.
+
+### Results
+
+Headless Linux, software graphics, DPR 1, Chromium 159 and WebKit 27.2. Values run from `bd58f28` to the tapered default. The scroll rows cover 480 intervals per version, the press rows 240.
+
+| Workload | Mean FPS | Median interval (ms) | 95th percentile (ms) | Intervals over 20 ms |
+| --- | --- | --- | --- | --- |
+| Chromium SVG scroll | 59.4 → 59.8 | 16.7 → 16.7 | 16.8 → 16.8 | 4 → 2 |
+| WebKit WebGL 2 scroll | 55.3 → 60.6 | 17 → 16 | 23 → 21 | 51 → 26 |
+| Chromium SVG press | 59.8 → 59 | 16.7 → 16.7 | 16.8 → 16.8 | 1 → 2 |
+| WebKit WebGL 2 press | 60 → 60.3 | 16 → 16 | 17 → 17 | 6 → 3 |
+
+WebKit recorded 342 canvas draws per 120-frame scroll block in both versions. The two builds made zero additional texture uploads after warmup, zero canvas draws during press movement and zero idle draws. Chromium used native SVG with no picture canvas. The five affected library assets together grew by 1,368 bytes when individually gzip-compressed at level 9.
+
+An earlier prototype also painted the shader highlight under the CSS rim. A pixel comparison on the dark Play button showed the sides brightening in WebKit. Tapered faces now suppress that extra light in the renderer. The side pixels stay stable when Rim light changes, and the displaced image underneath stays active.
+
+Timing varied between runs. For example, the unchanged WebKit baseline ranged from 35.9 to 55.3 FPS in two 120-frame scroll runs. The measured rates reflect browser callback spacing, including timestamp rounding. They cannot establish a speedup on hardware or a particular display refresh rate. Physical Safari devices, 120 Hz displays, GPU power and battery consumption remain unmeasured.

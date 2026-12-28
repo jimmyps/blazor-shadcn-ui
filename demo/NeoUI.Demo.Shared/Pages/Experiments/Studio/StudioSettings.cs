@@ -148,6 +148,8 @@ internal sealed class StudioSettings
         fields.AddRange([
             new("frost", "Frost", card ? 9 : subtle ? 2 : 4, 0, 12, "px"),
             new("crystal-rim", "Crystal rim", 1, 0, 1, ""),
+            new("rim-taper", "Taper highlights", 1, 0, 1, ""),
+            new("rim-reach", "Highlight reach", 80, 20, 90, "°"),
             new("rim-width", "Rim width", notification ? 16 : card ? 12 : subtle ? 4 : 8, 0, card ? 32 : 14, "px"),
             new("rim", "Rim strength", subtle ? 18 : 35, Night: subtle ? 16 : 32),
             new("rim-light", "Rim light", subtle ? 75 : 120, 0, 200, "ratio"),
@@ -194,6 +196,8 @@ internal sealed class StudioSettings
                 new("accent-tint", "Selected tint", 70),
                 new("frost", "Frost", 4, 0, 12, "px"),
                 new("crystal-rim", "Crystal rim", 1, 0, 1, ""),
+                new("rim-taper", "Taper highlights", 1, 0, 1, ""),
+                new("rim-reach", "Highlight reach", 80, 20, 90, "°"),
                 new("rim-width", "Rim width", 8, 0, 14, "px"),
                 new("nav-zoom", "Navigation zoom", 100, 100, 200),
                 new("nav-rim-width", "Navigation rim width", 6, 0, 14, "px"),

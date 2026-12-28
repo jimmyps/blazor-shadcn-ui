@@ -53,6 +53,10 @@ function appearance(state, options) {
     state.scene = options.scene;
     state.panel = !!options.panel;
     state.rimWidth = options.rimWidth;
+    if (state.element.localName === 'neo-material-face') {
+        if (options.rimTaper) attribute(state.element,'data-rim-taper',options.rimTaper);
+        else state.element.removeAttribute('data-rim-taper');
+    }
     state.lift = options.lift;
     state.adaptivePalette = options.adaptivePalette;
     state.edgeContrast = options.edgeContrast || 0;
@@ -375,6 +379,12 @@ function render(state, geometry) {
             const px=parseFloat(corner)*(corner.endsWith('%') ? Math.min(w,h)/100 : 1);
             state.radius=Math.min(px || 0,w/2,h/2);
             state.rounding=state.radius+'px';
+            // Reuse the optical fit for CSS corners, including CSS-only fallback.
+            // A new scroll crop with unchanged geometry needs no style write.
+            if (element.localName==='neo-material-face' && state.rimRadius!==state.radius) {
+                state.rimRadius=state.radius;
+                element.style.setProperty('--neo-rim-radius',state.rounding);
+            }
         }
         const extent=state.control ? Math.min(w,h)/2 : state.radius;
         state.depth=2*Math.min(extent*.58,state.rimWidth)/Math.max(1,h);
@@ -638,6 +648,10 @@ export function cleanup(id) {
     for(const media of [state.transparency,state.contrast,state.forced])media.removeEventListener('change',state.changed);
     removePicture(state);removeOptics(state);
     state.element.style.removeProperty('--active-left');state.element.style.removeProperty('--active-width');
+    if (state.element.localName==='neo-material-face') {
+        state.element.removeAttribute('data-rim-taper');
+        state.element.style.removeProperty('--neo-rim-radius');
+    }
     state.element.removeAttribute('data-contrast-boost');
     state.element.dataset.glassMode='frost';delete state.element.dataset.glassReady;
     mounted.delete(state.element);

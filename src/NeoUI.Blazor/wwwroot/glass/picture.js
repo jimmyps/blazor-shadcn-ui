@@ -303,8 +303,10 @@ function createStage() {
     }
 }
 
-// The CSS overlay and the still-image shader share the same rim light.
+// The tapered face owns its full reflection in CSS. A second shader
+// highlight would brighten the sides and redraw a cached lens on light edits.
 export function rimLight(element) {
+    if (element.hasAttribute('data-rim-taper')) return 0;
     const css=getComputedStyle(element);
     if (element.localName==='neo-material-face' && css.getPropertyValue('--neo-liquid-crystal-rim').trim()==='0') return 0;
     const base=parseFloat(css.getPropertyValue('--glass-rim')) || 0;

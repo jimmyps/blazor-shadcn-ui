@@ -28,6 +28,7 @@ function optics(face, css = getComputedStyle(face), lifted = false) {
             zoom: number('lift-zoom', 122, 100, 160) / 100,
             rimWidth: number('lift-rim-width', 10, 1, 18)
         } : null,
+        rimTaper: number('rim-taper', 1, 0, 1) ? (dark ? 'dark' : 'light') : null,
         rimWidth: number('rim-width', 8, 0, 32),
         edgeContrast: number('edge-contrast', 1, 0, 1) * (dark ? -1 : 1),
         bend: number('bend', 170, -100, 300) / 100 * (depth / 55),
