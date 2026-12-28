@@ -18,6 +18,7 @@
             </a>
             <nav class="studio-examples" aria-label="Component lab">
                 <a href="/experiments/neoui" aria-current="@(!Selection && !Extended ? "page" : null)">Button &amp; Toggle</a>
+                <a href="/experiments/neoui?demo=floating" aria-current="@(Floating ? "page" : null)">Floating controls</a>
                 <a href="/experiments/neoui?demo=selection" aria-current="@(Selection ? "page" : null)">Nav &amp; segments</a>
                 <a href="/experiments/neoui?demo=fields" aria-current="@(Demo == "fields" ? "page" : null)">Sliders &amp; switch</a>
                 <a href="/experiments/neoui?demo=choices" aria-current="@(Demo == "choices" ? "page" : null)">Choices</a>
@@ -62,11 +63,15 @@
                 </span>
             </div>
             <AppProvider Material="@Preset">
-                <section class="studio-scene" aria-label="@(Extended ? Heading : Selection ? "Trip planner preview" : "Slideshow preview")" style="@(SceneVariables + Current.BackdropStyle)" data-material="@Preset"
+                <section class="studio-scene" aria-label="@(Extended ? Heading : Selection ? "Trip planner preview" : "Slideshow preview")" style="@(SceneVariables + (Floating ? null : Current.BackdropStyle))" data-material="@Preset"
                          data-preview-focus="@(Demo == "editors" && Preset == MaterialPreset.Liquid && EditorMode != "disabled" ? FocusPreview : null)"
-                         data-accent-label="@Flag(AccentLabel)" data-solid="@Flag(Current.Solid)" data-ink="@Current.Ink">
-                    <img data-glass-backdrop="local" src="@Current.Image" alt="@Current.Description" />
-                    @if (Containers) { <ContainerStudio /> }
+                         data-accent-label="@Flag(AccentLabel)" data-solid="@Flag(!Floating && Current.Solid)" data-ink="@(Floating ? null : Current.Ink)">
+                    @if (!Floating)
+                    {
+                        <img data-glass-backdrop="local" src="@Current.Image" alt="@Current.Description" />
+                    }
+                    @if (Floating) { <FloatingStudio /> }
+                    else if (Containers) { <ContainerStudio /> }
                     else if (Notification) { <NotificationStudio /> }
                     else if (Demo == "fields") { <FieldStudio /> }
                     else if (Demo == "editors") { <EditorStudio Readonly="@(EditorMode == "readonly")" Disabled="@(EditorMode == "disabled")" /> }
@@ -120,19 +125,26 @@
             {
                 <neo-selection-trace aria-label="Local drag trace"></neo-selection-trace>
             }
-            <div class="studio-film" role="group" aria-label="Backdrop">
-                @foreach (var scene in Scenes)
-                {
-                    <button data-solid="@Flag(scene.Solid)" title="@scene.Title" aria-label="@scene.Title" aria-pressed="@Flag(Current == scene)" @onclick="() => Select(scene)">
-                        <img src="@scene.Image" alt="" />
-                        @if (scene.Saved) { <LucideIcon Name="heart" Size="13" /> }
-                    </button>
-                }
-                @if (Preset == MaterialPreset.Liquid)
-                {
-                    <span><LucideIcon Name="pointer" Size="16" /> @(Notification ? "Expand the notification" : Containers ? "Edit the album" : Demo == "editors" ? "Edit the caption" : Demo == "overlays" ? "Open a menu" : Selection ? "Drag either selection" : "Press and drag a control")</span>
-                }
-            </div>
+            @if (Floating)
+            {
+                <p class="floating-hint"><LucideIcon Name="move-vertical" Size="16" /> Scroll inside the preview or press Play. Use the navigation pill to switch scenes.</p>
+            }
+            else
+            {
+                <div class="studio-film" role="group" aria-label="Backdrop">
+                    @foreach (var scene in Scenes)
+                    {
+                        <button data-solid="@Flag(scene.Solid)" title="@scene.Title" aria-label="@scene.Title" aria-pressed="@Flag(Current == scene)" @onclick="() => Select(scene)">
+                            <img src="@scene.Image" alt="" />
+                            @if (scene.Saved) { <LucideIcon Name="heart" Size="13" /> }
+                        </button>
+                    }
+                    @if (Preset == MaterialPreset.Liquid)
+                    {
+                        <span><LucideIcon Name="pointer" Size="16" /> @(Notification ? "Expand the notification" : Containers ? "Edit the album" : Demo == "editors" ? "Edit the caption" : Demo == "overlays" ? "Open a menu" : Selection ? "Drag either selection" : "Press and drag a control")</span>
+                    }
+                </div>
+            }
         </div>
         <aside class="studio-panel" aria-label="Material settings">
             <div class="studio-line">
@@ -166,7 +178,7 @@
                 </div>
                 <p class="studio-tip">@(EditCard ? "Card settings apply across all four treatments." : $"Editing {TreatmentLabel(Treatment)}. Each treatment keeps its own settings.")</p>
             }
-            else if (Extended && !Containers && !Notification)
+            else if (Extended && !Floating && !Containers && !Notification)
             {
                 <div class="studio-field">
                     <div class="studio-line">
@@ -191,7 +203,7 @@
                     </div>
                 </div>
             }
-            @if ((Selection || Demo == "choices") && Preset == MaterialPreset.Liquid)
+            @if ((HasNav || Demo == "choices") && Preset == MaterialPreset.Liquid)
             {
                 <div class="studio-field">
                     <div class="studio-line">
@@ -220,7 +232,7 @@
                         <summary><LucideIcon Name="@group.Icon" Size="18" /> @group.Name <LucideIcon Name="chevron-down" Size="16" /></summary>
                         @if (group.Name == "Lifted glass")
                         {
-                            <p class="studio-tip">@(Selection || Demo == "choices" || Containers
+                            <p class="studio-tip">@(HasNav || Demo == "choices" || Containers
                                 ? "Drag a selection to see the lifted lens. Label scale and the resting surface stay independent."
                                 : "Enable the lens to change the backdrop on press. Recessed buttons keep their resting optics.")</p>
                         }
@@ -237,7 +249,7 @@
                             if (Demo == "editors" && field.Key is "accent-tint" or "hover-tint" or "pressed-tint" or "fade") continue;
                             var value = Settings.Read(field, Dark);
                             var id = $"studio-{field.Key}";
-                            if ((field.Key is "nav-rim-width" or "nav-zoom") && !Selection) continue;
+                            if ((field.Key is "nav-rim-width" or "nav-zoom") && !HasNav) continue;
                             if ((field.Key is "panel-rim-width" or "panel-zoom") && Demo != "overlays") continue;
                             if (field.Key == "press-lens" && (Selection || Demo == "choices")) continue;
                             var blocked = Inactive(field);
@@ -387,7 +399,7 @@
     {
         int Get(string key) => Settings.Read(Settings.Groups.SelectMany(g => g.Fields).First(f => f.Key == key), Dark);
         bool NoLens() => Get("renderer") == 2 || (Get("rim-width") == 0 &&
-            (!Selection || Get("nav-rim-width") == 0) && (Demo != "overlays" || Get("panel-rim-width") == 0));
+            (!HasNav || Get("nav-rim-width") == 0) && (Demo != "overlays" || Get("panel-rim-width") == 0));
         return field.Key switch
         {
             "editor-focus-length" or "editor-focus-thickness" or "editor-focus-strength" or "editor-focus-bloom" => Get("editor-focus-line") == 0,
@@ -403,7 +415,7 @@
             "frost" or "bend" or "depth" or "quality" or "dispersion" or "squircle" when
                 Preset == MaterialPreset.Liquid && NoLens() => true,
             "lift-zoom" or "lift-rim-width" => Get("renderer") == 2 ||
-                (!Selection && Demo != "choices" && !Containers && (Get("press-lens") == 0 || Get("press-style") == 2)),
+                (!HasNav && Demo != "choices" && !Containers && (Get("press-lens") == 0 || Get("press-style") == 2)),
             "nav-zoom" => Get("renderer") == 2 || Get("nav-rim-width") == 0,
             "panel-zoom" => Get("renderer") == 2 || Get("panel-rim-width") == 0,
             "zoom" => Get("renderer") == 2 || Get("rim-width") == 0,
@@ -420,6 +432,8 @@
     [SupplyParameterFromQuery(Name = "demo")] public string? Demo { get; set; }
     [SupplyParameterFromQuery(Name = "trace")] public string? Trace { get; set; }
     private bool Selection => Demo == "selection";
+    private bool Floating => Demo == "floating";
+    private bool HasNav => Selection || Floating;
     private bool TraceLoaded;
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -428,9 +442,10 @@
         await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/studio/selection-trace.js");
     }
 
-    private bool Extended => Notification || Containers || Demo is "fields" or "choices" or "overlays" or "editors";
+    private bool Extended => Floating || Notification || Containers || Demo is "fields" or "choices" or "overlays" or "editors";
     private string Heading => Demo switch
     {
+        "floating" => "Floating controls",
         "notifications" => "Notifications", "containers" => "Containers", "editors" => "Text fields", "fields" => "Sliders & switch", "choices" => "Choices", "overlays" => "Overlays",
         "selection" => "Nav & segments", _ => "Button & Toggle"
     };
@@ -449,7 +464,7 @@
         "Track & thumb" => Demo == "fields",
         "Tabs & choices" => Demo == "choices",
         "Panel motion" => Demo == "overlays",
-        "Selection motion" => Selection || Demo == "choices",
+        "Selection motion" => HasNav || Demo == "choices",
         "Press & stretch" => !Selection && Demo is not ("fields" or "editors"),
         "Press" => Demo != "editors",
         _ => Demo != "fields" || Preset != MaterialPreset.Liquid

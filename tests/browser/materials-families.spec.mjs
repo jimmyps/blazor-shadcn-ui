@@ -21,7 +21,7 @@ async function lab(demo, run) {
             await page.getByRole('button',{name,exact:true}).click();
             await page.locator('.studio-scene[data-material='+name+']').waitFor();
         };
-        await scene.locator(['containers','notifications'].includes(demo) ? '[data-slot=card]' : demo === 'buttons' ? '.studio-play' : demo === 'selection' ? '.studio-nav' : '.studio-desk').waitFor();
+        await scene.locator(['containers','notifications'].includes(demo) ? '[data-slot=card]' : ['buttons','floating'].includes(demo) ? '.studio-play' : demo === 'selection' ? '.studio-nav' : '.studio-desk').waitFor();
         await run(page,scene,preset);
         await preset('Classic');
         await page.waitForFunction(()=>!document.querySelector('neo-field-face,neo-material-face,[data-neo-moving]'));
@@ -293,6 +293,67 @@ test('Adaptive rim mixes refracted color with the white glint and respects dark 
         assert.ok(await adaptive.isDisabled());
         await palette('Reset');
         assert.ok(!await adaptive.isChecked());
+    }));
+
+test('Floating controls stay pinned during scrolling and playback reuses WebGL textures',()=>
+    lab('floating',async (page,scene)=>{
+        const viewport=scene.locator('.floating-scroll');
+        const button=name=>scene.getByRole('button',{name,exact:true});
+        const top=()=>viewport.evaluate(el=>el.scrollTop);
+        const positions=()=>viewport.evaluate(el=>{
+            const y=el.getBoundingClientRect().top;
+            return [...el.querySelectorAll('.floating-tools button,.studio-nav')].map(node=>node.getBoundingClientRect().top-y);
+        });
+        const img=viewport.locator('img');
+        await img.evaluate(el=>el.decode());
+        await page.locator('#studio-adaptive-rim').check();
+        const faces=scene.locator('neo-material-face[data-chroma]');
+        await faces.nth(3).waitFor();
+        const pinned=await positions();
+        assert.equal(pinned.length,4);
+        const play=scene.locator('.studio-play neo-material-face');
+        const first=await play.screenshot();
+        await viewport.evaluate(el=>el.scrollTop=el.scrollHeight*.35);
+        await viewport.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        assert.ok(await top()>100);
+        assert.deepEqual(await positions(),pinned);
+        assert.ok(!first.equals(await play.screenshot()),'The backdrop should move inside the glass');
+        await button('Back to top').click();
+        await page.waitForFunction(()=>document.querySelector('.floating-scroll').scrollTop===0);
+        if (!wk) await pictureRenderer(page);
+        const lenses=scene.locator('[data-glass-renderer=webgl-picture][data-chroma] canvas');
+        await lenses.nth(3).waitFor();
+        const counters=()=>lenses.evaluateAll(nodes=>nodes.map(c=>[Number(c.dataset.draws),Number(c.dataset.textureUploads)]));
+        const initial=await counters();
+        await button('Play').click();
+        await page.waitForFunction(()=>document.querySelector('.floating-scroll').scrollTop>32);
+        await button('Pause').click();
+        await button('Play').waitFor();
+        const paused=await top();
+        await page.waitForTimeout(200);
+        assert.equal(await top(),paused);
+        const after=await counters();
+        assert.equal(after.length,4);
+        assert.ok(after.every(([draws,uploads],i)=>draws>initial[i][0] && uploads===initial[i][1]));
+        await page.setViewportSize({width:390,height:844});
+        await button('Lake').click();
+        await scene.locator('img[src$="stillwater.svg"]').evaluate(el=>el.decode());
+        assert.equal(await top(),0);
+        const mobile=await positions();
+        await viewport.focus();
+        await page.keyboard.press('End');
+        await page.waitForFunction(()=>{
+            const v=document.querySelector('.floating-scroll');
+            return v.scrollHeight-v.scrollTop-v.clientHeight<2;
+        });
+        assert.deepEqual(await positions(),mobile);
+        await button('Grid').click();
+        await scene.locator('img[src$="optics-grid.svg"]').evaluate(el=>el.decode());
+        assert.equal(await top(),0);
+        await button('Play').click();
+        await button('Pause').waitFor();
+        await viewport.dispatchEvent('wheel',{deltaY:60});
+        await button('Play').waitFor();
     }));
 
 test('Unlit navigation refracts independently of the segmented control',()=>

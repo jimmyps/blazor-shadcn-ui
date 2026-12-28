@@ -408,3 +408,32 @@ neo-selection-trace {
 .notice-meta { display:flex; justify-content:space-between; font-size:12px; font-weight:550; margin-bottom:3px; }
 #studio-notice-detail:not([hidden]) { display:flex; gap:6px; padding:0 18px 18px; }
 #studio-notice-detail img { width:0; flex:1; border-radius:13px; aspect-ratio:1.3; object-fit:cover; }
+
+/* One local picture moves below a sticky layer of real NeoUI controls.
+   Keep the glass inside the picture's scope for the WebGL crop. */
+.studio-scene:has(.floating-scroll) { min-height:276px; }
+.floating-scroll {
+    inset:0; overflow:auto; container-type:size; scrollbar-width:thin;
+    scrollbar-color:#72878788 transparent; overflow-anchor:none;
+}
+.neo-studio .floating-scroll:focus-visible { outline-offset:-4px; border-radius:inherit; }
+.floating-roll { display:grid; grid-template-columns:minmax(0,1fr); }
+.floating-roll > img,.floating-chrome { grid-area:1/1; }
+.floating-roll > img { display:block; width:100%; min-height:240cqh; object-fit:cover; user-select:none; }
+.floating-chrome {
+    /* Leave one pixel of room for fractional scroll ranges at the end. */
+    position:sticky; top:0; height:calc(100cqh - 1px); display:flex; flex-direction:column;
+    justify-content:space-between; padding:clamp(14px,4cqw,34px);
+    color:var(--foreground); pointer-events:none;
+}
+.floating-tools { display:flex; align-items:center; justify-content:space-between; }
+.floating-tools button,.floating-chrome .studio-nav { pointer-events:auto; }
+.floating-chrome .studio-nav { width:100%; align-self:center; }
+.studio-scene .floating-tools .studio-favorite { inset:auto; }
+.floating-hint { display:flex; gap:8px; margin:14px 2px; color:var(--muted-ink); font-size:13px; }
+.floating-hint svg { flex:none; margin-top:2px; }
+@container (max-width:420px) {
+    .floating-tools .studio-play { max-width:108px; }
+    .floating-chrome .studio-nav button { font-size:13px; padding:0 4px; gap:4px; }
+    .floating-chrome .studio-nav svg:not(.neo-glass-optics) { width:17px; height:17px; }
+}

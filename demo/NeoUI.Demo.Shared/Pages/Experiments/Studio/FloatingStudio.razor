@@ -1,0 +1,80 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div class="floating-scroll" role="region" aria-label="Scrollable artwork" tabindex="0" @ref="Viewport">
+    <div class="floating-roll">
+        <img data-glass-backdrop="local" src="@($"_content/NeoUI.Demo.Shared/studio/{Scene}.svg")"
+             alt="@Description" draggable="false" />
+        <div class="floating-chrome">
+            <div class="floating-tools">
+                <Button Class="studio-control" Variant="ButtonVariant.Secondary" AriaLabel="Back to top" OnClick="Restart">
+                    <LucideIcon Name="arrow-up" Size="22" />
+                </Button>
+                <Button Class="studio-control studio-play" Variant="ButtonVariant.Secondary" OnClick="Play">
+                    <LucideIcon Name="@(Playing ? "pause" : "play")" Size="18" /> @(Playing ? "Pause" : "Play")
+                </Button>
+                <Toggle Class="studio-control studio-favorite" @bind-Pressed="Saved" aria-label="Favorite" title="Favorite">
+                    <LucideIcon Name="heart" Size="23" />
+                </Toggle>
+            </div>
+            <div class="studio-nav">
+                <BottomNav Fixed="false" AriaLabel="Scrolling scene" ActiveTab="@Scene" ActiveTabChanged="ChangeScene">
+                    <BottomNavItem Value="poster" Icon="layers" Label="Poster" />
+                    <BottomNavItem Value="stillwater" Icon="mountain" Label="Lake" />
+                    <BottomNavItem Value="optics-grid" Icon="grid-2x2" Label="Grid" />
+                </BottomNav>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private ElementReference Viewport;
+    private IJSObjectReference? Playback;
+    private bool Playing;
+    private string Scene = "poster";
+    private readonly HashSet<string> Favorites = [];
+    private bool Saved
+    {
+        get => Favorites.Contains(Scene);
+        set { if (value) Favorites.Add(Scene); else Favorites.Remove(Scene); }
+    }
+    private string Description => Scene switch
+    {
+        "stillwater" => "Mountains reflected in an alpine lake at sunset",
+        "optics-grid" => "A fine square grid crossed by multicolored ribbons",
+        _ => "A series of graphic posters with bold type, color bands and fine lines"
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            Playback = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/studio/floating.js");
+    }
+
+    private async Task ChangeScene(string? scene)
+    {
+        if (scene is null || scene == Scene) return;
+        Scene = scene;
+        await Restart();
+    }
+
+    private async Task Restart()
+    {
+        if (Playback is not null) await Playback.InvokeVoidAsync("stop", Viewport, true);
+    }
+
+    private async Task Play()
+    {
+        if (Playback is null) return;
+        if (Playing) { await Playback.InvokeVoidAsync("stop", Viewport); return; }
+        Playing = true;
+        try { await Playback.InvokeVoidAsync("play", Viewport); }
+        finally { Playing = false; }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (Playback is not null) await Playback.DisposeAsync();
+    }
+}

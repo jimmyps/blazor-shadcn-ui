@@ -7,6 +7,7 @@ The branch integrates opt-in materials into NeoUI buttons, navigation, choices, 
 ## Entry points
 
 - `/experiments/neoui` opens **Component Lab** for real NeoUI Button and Toggle controls using a scoped material provider.
+- `/experiments/neoui?demo=floating` opens **Floating controls** over a scrollable illustration.
 - `/experiments/neoui?demo=selection` opens **Nav & segments** in the same lab.
 - Append `&trace=1` to that route to diagnose a missed drag. The readout below the preview shows pickup, last movement and release coordinates in CSS pixels, early capture loss or cancellation, button clicks and the committed selection. It keeps the last three gestures locally until you leave the page.
 - `/experiments/neoui?demo=containers` opens **Containers** with a Liquid Card, Input, ToggleGroup and Buttons.
@@ -27,6 +28,8 @@ The recovered v26 Site source at `72b5e3f0` records the original local `feat/neo
 Use the slideshow to try Button (previous, play/pause and next) and Toggle (favorite per scene). The controls sit inside an `AppProvider` with a local material selection. Their ordinary event handlers and pressed state survive material changes. The renderer indicator follows the active surface. Liquid uses the marked illustration as the local WebGL source on browsers without a native SVG backdrop.
 
 The backdrop strip has three illustrations and five solid colors (White, Ivory, Mist, Slate and Ink). Illustrations include their shading in the SVG so the native backdrop and WebGL sample the same colors. The solid samples omit the illustration shading and use a one-pixel SVG so the same renderer stays active. Under **Press & stretch**, adjust **Highlight fade in** and **Highlight fade out** to tune Liquid feedback.
+
+In **Floating controls**, scroll the artwork with a wheel, swipe or keyboard. **Play** moves the picture under the stationary Button, Toggle and BottomNav. Pause at a color boundary to compare **Surface → Adaptive rim** in light and dark modes. The up arrow returns to the start. Select Poster for type and sharp color boundaries, Lake for landscape detail or Grid for alignment. Each scene keeps its own favorite state. All three use a single registered image at a time so WebGL 2 can sample the moving backdrop.
 
 Choose **Nav & segments** to try the trip planner. Drag between Explore, Trails and Stays, then change the day. The title reflects both values. Try the four materials and change backdrops without losing the itinerary. Open **Selection motion** to tune the nav and segment scales independently or change the shared drag and release settings. The [provider contract](glass-material.md#selection-bars-in-the-provider) lists the CSS variables and keyboard behavior.
 

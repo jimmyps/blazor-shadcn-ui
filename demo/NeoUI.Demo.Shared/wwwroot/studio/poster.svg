@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="3240" viewBox="0 0 1080 3240">
+  <title>Field studies in light and color</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#ffe8c4"/><stop offset=".63" stop-color="#ffb691"/><stop offset="1" stop-color="#fc766a"/>
+    </linearGradient>
+    <linearGradient id="sun" x2=".3" y2="1">
+      <stop stop-color="#ff7138"/><stop offset="1" stop-color="#f22b28"/>
+    </linearGradient>
+    <linearGradient id="water" x2=".2" y2="1">
+      <stop stop-color="#27ded3"/><stop offset=".37" stop-color="#059395"/><stop offset="1" stop-color="#002e42"/>
+    </linearGradient>
+    <linearGradient id="moon" x2=".8" y2="1">
+      <stop stop-color="#faffff"/><stop offset=".45" stop-color="#85c6ff"/><stop offset="1" stop-color="#5a62ed"/>
+    </linearGradient>
+    <pattern id="mesh" width="54" height="54" patternUnits="userSpaceOnUse">
+      <path d="M0 54V0H54" stroke="#fff" stroke-opacity=".36" stroke-width="2" fill="none"/>
+    </pattern>
+    <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 0H8" stroke="#142646" stroke-width="2" opacity=".25"/>
+    </pattern>
+    <path id="wave" d="M-80 0C340 336 727 -273 1170 -30"/>
+    <g id="waves">
+      <use xlink:href="#wave"/><use xlink:href="#wave" y="20"/><use xlink:href="#wave" y="40"/>
+      <use xlink:href="#wave" y="60"/><use xlink:href="#wave" y="80"/>
+    </g>
+    <g id="bars">
+      <path d="M0 0v395M24 0v395M48 0v395M72 0v395M96 0v395M120 0v395"/>
+    </g>
+  </defs>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#132735">
+    <rect width="1080" height="1080" fill="url(#sky)"/>
+    <circle cx="906" cy="338" r="310" fill="url(#sun)"/>
+    <circle cx="906" cy="338" r="310" fill="url(#hatch)"/>
+    <text x="63" y="246" font-size="23" font-weight="bold" letter-spacing="6">COLOR STUDIES　 /　 01</text>
+    <text x="52" y="404" font-family="Georgia,serif" font-size="170" letter-spacing="-6" word-spacing="8">High tide</text>
+    <path d="M0 523L170 460 288 509 392 492 550 546 809 502 959 471 1080 497V770H0Z" fill="#b24841"/>
+    <path d="M0 548H1080V1080H0Z" fill="url(#water)"/>
+    <path d="M-50 556Q165 466 369 631T793 643T1150 546V1080H-50Z" fill="#096478"/>
+    <path d="M0 809Q273 898 527 737T1080 715V1080H0Z" fill="#003645"/>
+    <g fill="none" stroke="#7dfce4" stroke-width="2">
+      <use xlink:href="#waves" y="623"/><use xlink:href="#waves" y="723"/>
+      <use xlink:href="#waves" y="823"/><use xlink:href="#waves" y="923"/>
+    </g>
+    <path d="M0 1080H1080V2160H0Z" fill="#1050ff"/>
+    <rect y="1080" width="1080" height="1080" fill="url(#mesh)"/>
+    <path d="M0 1080H1080V1254H0Z" fill="#101625"/>
+    <g fill="#fff">
+      <text x="63" y="1180" font-weight="bold" font-size="23" letter-spacing="6">COLOR STUDIES　 /　 02</text>
+      <text x="1017" y="1180" font-size="26" text-anchor="end">19:42</text>
+      <text x="53" y="1446" font-size="178" letter-spacing="-7" word-spacing="10" font-weight="bold">Blue hour</text>
+    </g>
+    <circle cx="541" cy="1907" r="365" fill="url(#moon)"/>
+    <g fill="none" stroke="#0a1436" stroke-width="10">
+      <use xlink:href="#bars" x="46" y="1790"/><use xlink:href="#bars" x="190" y="1790"/>
+      <use xlink:href="#bars" x="334" y="1790"/><use xlink:href="#bars" x="478" y="1790"/>
+      <use xlink:href="#bars" x="622" y="1790"/><use xlink:href="#bars" x="766" y="1790"/>
+      <use xlink:href="#bars" x="910" y="1790"/>
+    </g>
+    <rect y="2160" width="1080" height="1080" fill="#f6f3ea"/>
+    <text x="63" y="2280" font-size="23" font-weight="bold" letter-spacing="6">COLOR STUDIES　 /　 03</text>
+    <path stroke="#132735" stroke-width="2" d="M63 2322H1017"/>
+    <text x="58" y="2460" font-family="Georgia,serif" font-size="124" letter-spacing="-4">After the rain</text>
+    <g fill="none" stroke-width="93" transform="rotate(-18 540 2880)">
+      <path d="M-160 2780H325a200 200 0 0 1 400 0H1250" stroke="#fb4f32"/>
+      <path d="M-160 2873H418V2780a107 107 0 0 1 214 0V2873H1250" stroke="#ffc442"/>
+      <path d="M-160 2966H511V2780a14 14 0 0 1 28 0V2966H1250" stroke="#009974"/>
+      <path d="M-160 3059H1250" stroke="#0a48ff"/>
+    </g>
+  </g>
+</svg>
