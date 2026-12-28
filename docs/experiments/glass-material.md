@@ -74,6 +74,9 @@ Use [the demo theme](../../demo/NeoUI.Demo.Shared/wwwroot/styles/theme.css) as a
     --neo-liquid-rim-taper: 1;
     --neo-liquid-rim-reach: 80deg;
     --neo-liquid-rim-bottom-reduction: 20%;
+    --neo-liquid-adaptive-rim: 0;
+    --neo-liquid-rim-chroma: 100%;
+    --neo-liquid-rim-white: 0.32;
     --neo-liquid-rim-width: 8px;
     --neo-liquid-nav-rim-width: 6px;
     --neo-liquid-panel-rim-width: 10px;
@@ -118,7 +121,18 @@ Directional lighting is off for Liquid in both palettes. Leave it off while tuni
 
 Find these controls under **Surface** in the Component Lab, or **Track & thumb** for Sliders & switch. Card and Notification surfaces use `--neo-liquid-card-rim-taper`, `--neo-liquid-card-rim-reach` and `--neo-liquid-card-rim-bottom-reduction`. The Full Liquid and Subtle glass treatments inside a card use the regular control tokens. Dark overrides inherit the light values until edited. The two flat treatments omit the rim controls.
 
-CSS paints the reflection using an elliptical mask and angular falloff at each corner. The radius comes from the existing renderer fit. No extra image sampling, rendering loop, or consumer markup is required. The effect is also available with CSS frost. See the [renderer comparison](glass-refraction.md#tapered-crystal-rim).
+By default, CSS paints the reflection using an elliptical mask and angular falloff at each corner. The radius comes from the existing renderer fit. No extra image sampling, rendering loop, or consumer markup is required. The effect is also available with CSS frost. See the [renderer comparison](glass-refraction.md#tapered-crystal-rim).
+
+#### Comparing the adaptive rim
+
+In **Component Lab → Surface**, turn on **Adaptive rim** over Quiet coast or Afterglow. Toggle it off to compare the same surface with the original white reflection. Keep **Crystal rim** and **Taper highlights** on and give the lens a positive width. **Boost edge contrast**, **Adaptive contrast** and **Lighting** are independent.
+
+- **Refracted color** scales the sampled color in the highlight from 0% to 200%. Start at 100%.
+- **White highlight** reserves a share of the glint for white. Start at 32%. At 100% NeoUI uses the original reflection and skips the adaptive pass.
+
+Try 10 px width, 30% strength and 160% rim light for the reference look. Edit Dark to override any value independently. Cards and notifications use the separate `--neo-liquid-card-adaptive-rim`, `--neo-liquid-card-rim-chroma` and `--neo-liquid-card-rim-white` tokens.
+
+Native SVG uses the displaced backdrop. WebGL 2 needs a registered picture covering the face. CSS frost, partial artwork, artwork-only SVG fallback and the separate track and selection thumb lenses keep their existing reflections.
 
 The **Optics grid** backdrop in the Component Lab makes the difference visible. Set Frost and Tint to zero to inspect the grid, then restore both to judge legibility. At 100% zoom the lines should stay registered through the center. Look for bending around the perimeter. Compare **Surface** and **Refraction** with **Lifted glass** while dragging. Changing zoom affects the backdrop. Glass scale changes geometry and content scale changes the label.
 
@@ -142,7 +156,7 @@ Each width applies to its own face. A panel inherits its setting through the por
 
 | Prefix | Settings |
 | --- | --- |
-| `--neo-liquid-` | `color`, `tint`, `accent-tint`, `pressed-tint`, `frost`, `fallback-frost`, `saturation`, `crystal-rim` (0 or 1), `rim-taper` (0 or 1), `rim-reach` (angle), `rim-bottom-reduction` (0–75%), `rim` (strength), `rim-light` (multiplier), `rim-width`, `edge-contrast` (0 or 1) |
+| `--neo-liquid-` | `color`, `tint`, `accent-tint`, `pressed-tint`, `frost`, `fallback-frost`, `saturation`, `crystal-rim` (0 or 1), `rim-taper` (0 or 1), `rim-reach` (angle), `rim-bottom-reduction` (0–75%), `adaptive-rim` (0 or 1), `rim-chroma` (0–200%), `rim-white` (0–1), `rim` (strength), `rim-light` (multiplier), `rim-width`, `edge-contrast` (0 or 1) |
 | `--neo-liquid-` optics | `renderer` (auto, webgl, css), `quality` (auto, standard, advanced), `bend`, `depth`, `zoom`, `dispersion`, `squircle` (optical curve). Auto uses the packed map for controls. Advanced adds dispersion. Disabling the glint retains displacement. A zero band width removes bending. |
 | `--neo-frosted-` | `color`, `tint`, `accent-tint`, `frost`, `saturation`, `rim`, `hover-tint`, `pressed-tint`, `fade` |
 | `--neo-sculpted-` | `color` and `pressed` brightness |

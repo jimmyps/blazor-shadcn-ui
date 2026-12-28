@@ -110,3 +110,24 @@ WebKit recorded 342 canvas draws per 120-frame scroll block in both versions. Th
 An earlier prototype also painted the shader highlight under the CSS rim. A pixel comparison on the dark Play button showed the sides brightening in WebKit. Tapered faces now suppress that extra light in the renderer. The side pixels stay stable when Rim light changes, and the displaced image underneath stays active.
 
 Timing varied between runs. For example, the unchanged WebKit baseline ranged from 35.9 to 55.3 FPS in two 120-frame scroll runs. The measured rates reflect browser callback spacing, including timestamp rounding. They cannot establish a speedup on hardware or a particular display refresh rate. Physical Safari devices, 120 Hz displays, GPU power and battery consumption remain unmeasured.
+
+### Adaptive rim
+
+When enabled, the native SVG backdrop runs displacement once, then optional edge contrast, then a masked reflection. Each filter consumes the previous result. The contrast stage references the same map image, and the reflection reuses the fitted mask across color and tint changes. WebGL 2 uses the refracted sample and edge normal already available in the picture shader. Both renderers resolve the control’s CSS fill before mixing the highlight, leaving the remaining white glint to CSS. This keeps selected controls and tinted panels consistent.
+
+Run the same benchmark against the original tapered rim at `4910002` with alternating light and dark palettes. The adaptive run checks for three active adaptive surfaces, texture reuse and zero idle draws.
+
+```sh
+MATERIAL_ADAPTIVE=1 node tests/browser/materials-rim-bench.mjs
+NEOUI_WEBKIT=1 MATERIAL_ADAPTIVE=1 node tests/browser/materials-rim-bench.mjs
+```
+
+Four rounds per variant in headless Linux, at device scale 1, gave these scroll results. Both variants used the same 10 px bezel, 30% strength and 160% rim light.
+
+| Renderer | Frames per round | Original FPS | Adaptive FPS | Original / adaptive p95 frame interval |
+| --- | ---: | ---: | ---: | ---: |
+| Chromium 159, SVG | 60 | 59.8 | 59.0 | 16.8 / 16.8 ms |
+| WebKit 27.2, WebGL 2 | 60 | 54.5 | 45.7 | 29 / 43 ms |
+| WebKit 27.2, WebGL 2, isolated repeat | 120 | 54.2 | 54.8 | 31 / 29 ms |
+
+The WebKit slowdown did not repeat in the longer run. Both versions made the same number of canvas draws with zero additional texture uploads and zero idle draws. Verify on physical iOS hardware before changing the default.

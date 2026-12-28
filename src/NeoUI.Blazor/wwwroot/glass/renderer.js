@@ -54,6 +54,8 @@ function appearance(state, options) {
     state.panel = !!options.panel;
     state.rimWidth = options.rimWidth;
     if (state.element.localName === 'neo-material-face') {
+        state.adaptiveRim=options.crystal;
+        state.rimDirty=true;
         if (options.rimTaper) attribute(state.element,'data-rim-taper',options.rimTaper);
         else state.element.removeAttribute('data-rim-taper');
     }
@@ -122,7 +124,11 @@ function rasterMaps(fields,w,h,bend,zoom,dispersion) {
     return result;
 }
 
-function status(state, mode, reason) {
+function status(state, mode, reason, adaptive=false) {
+    if (!!state.chroma!==adaptive) {
+        state.chroma=adaptive;
+        state.element.toggleAttribute('data-chroma',adaptive);
+    }
     // A fallback/enhanced switch changes the blur seen by a nested lens.
     // Re-sample after this frame's writes, without watching ordinary gestures.
     if (state.element.parentElement?.dataset.neoChrome==='card' && state.element.dataset.glassMode!==mode) {
@@ -147,12 +153,39 @@ function removePicture(state) {
 }
 function removeOptics(state) {
     state.registry?.remove();state.registry=null;
+    state.bandMap=null;
+    state.finish='';
     state.surface.style.removeProperty('backdrop-filter');
     state.element.removeAttribute('data-glass-renderer');
     state.optics?.remove(); state.optics=null; state.filter=null; state.size=''; state.tuning='';
     state.surface.style.removeProperty('clip-path');
     state.surface.style.removeProperty('border-radius');
 }
+// CSS resolves the actual material color, including selected and pressed tints.
+// Unsupported color spaces retain CSS paint instead of guessing a neutral fill.
+function readPaint(color) {
+    const srgb=color.startsWith('color(srgb ');
+    if (!srgb && !color.startsWith('rgb')) return null;
+    const channels=color.match(/-?[\d.]+(?:e[+-]?\d+)?/gi);
+    if (!channels || channels.length<3 || color.includes('none')) return null;
+    const [red,green,blue,alpha=1]=channels.map(Number);
+    const unit=srgb ? 1 : 255;
+    return [red/unit,green/unit,blue/unit,alpha];
+}
+
+// Only take over the tint when the renderer covers the entire face. Cache
+// the resolved color across scroll crops until the theme or contrast changes.
+function fitCrystal(state,covered) {
+    const active=!!state.adaptiveRim && covered;
+    if (!state.rimDirty && state.covered===active) return;
+    if (!active) state.mask=null;
+    state.covered=active;
+    state.rimDirty=false;
+    const paint=active && readPaint(getComputedStyle(state.surface).color);
+    state.crystal=paint ? {...state.adaptiveRim,paint} : null;
+    state.crystalKey=state.crystal ? JSON.stringify(state.crystal) : '';
+}
+
 // A registered picture is the bottom of a local scene. Reconstruct the
 // rounded fills between it and the control, in paint order. The trigger is
 // the scope anchor for a portal, but the panel has its own screen coordinates.
@@ -177,17 +210,14 @@ function panelLayers(element, scene, box) {
         // the unfiltered scene through an opaque or unsupported intermediate.
         const blur=paint ? parseFloat(paint.getPropertyValue(card.firstElementChild?.dataset.glassMode==='enhanced'
             ? '--neo-liquid-frost' : '--neo-liquid-fallback-frost')) : filter==='none' ? 0 : Number(/^blur\(([\d.]+)px\)$/.exec(filter)?.[1]);
-        const srgb=color.startsWith('color(srgb ');
-        if (css.backgroundImage!=='none' || !Number.isFinite(blur) ||
-            (!srgb && !color.startsWith('rgb')) || layers.length===4) return null;
-        const [red,green,blue,alpha=1]=color.match(/-?[\d.]+(?:e[+-]?\d+)?/gi).map(Number);
-        const unit=srgb ? 1 : 255;
+        const fill=readPaint(color);
+        if (css.backgroundImage!=='none' || !Number.isFinite(blur) || !fill || layers.length===4) return null;
         const corner=css.borderTopLeftRadius;
         const half=Math.min(r.width,r.height)/2;
         const radius=Math.min(half,parseFloat(corner)*(corner.endsWith('%') ? half/50 : 1));
         layers.unshift({
             bounds:[r.left-box.left+r.width/2,r.top-box.top+r.height/2,r.width/2,r.height/2],
-            paint:[red/unit,green/unit,blue/unit,alpha], radius, blur
+            paint:fill, radius, blur
         });
     }
     return layers;
@@ -238,6 +268,61 @@ function releaseContent(state) {
     state.contentLens=null;
     state.contentSource=null;
 }
+// Reuse the mask across fill, chroma and selection changes on the same face.
+// The straight spans and mirrored corners follow material.css and picture.js.
+function crystalMask(state,w,h,r,c) {
+    const d=Math.min(3,devicePixelRatio||1);
+    const key=[w,h,r,d,c.lip,c.power,c.bottom,c.reach,c.white,c.headroom].join(':');
+    if (state.mask?.key===key) return state.mask.url;
+    const cv=document.createElement('canvas');
+    const W=cv.width=Math.round(w*d),H=cv.height=Math.round(h*d);
+    const ctx=cv.getContext('2d'), image=ctx.createImageData(W,H);
+    // CSS paints white over the result. Compensate for that final alpha
+    // so neutral surfaces keep the original crystal brightness.
+    const weight=g=>255*Math.min(1,c.headroom*(1-c.white)*g/(1-c.white*g));
+    const stop=t=>t<.3?1-t*.4183:t<.67?.87451-(t-.3)*1.543:t<1?.302*(1-t)/.33:0;
+    for(let j=0;j<Math.min(H/2,Math.ceil(Math.max(r,c.lip)*d));j++) {
+        const y=r-(j+.5)/d;
+        const limit=j<c.lip*d ? W/2 : r*d;
+        for(let i=0;i<limit;i++) {
+            const x=Math.max(0,r-(i+.5)/d),len=Math.hypot(x,y);
+            const normal=x===0?1:y/Math.max(.01,len);
+            const dist=x===0?(j+.5)/d:r-len;
+            if(normal<=0)continue;
+            const u=dist/(c.lip*normal*normal);
+            if(dist<0 || u>1)continue;
+            const lip=u<=.34 ? 1 : u<.69 ? 1-(u-.34)*2.095 : .26667*(1-u)/.31;
+            const arc=stop(Math.acos(Math.min(1,normal))*180/Math.PI/c.reach);
+            const glint=lip*arc*Math.min(1,Math.max(0,(dist-.5)*d+.5))*c.power;
+
+            const t=j*W,b=(H-1-j)*W;
+            image.data[4*(t+i)+3]=image.data[4*(t+W-i-1)+3]=weight(glint);
+            image.data[4*(b+i)+3]=image.data[4*(b+W-i-1)+3]=weight(glint*c.bottom);
+        }
+    }
+    ctx.putImageData(image,0,0);
+    state.mask={key,url:cv.toDataURL()};
+    return state.mask.url;
+}
+
+function adaptiveBand(graph,w,h,state) {
+    const c=state.crystal;
+    const {headroom:m,gain:k,paint}=c;
+    const color=paint.slice(0,3), tint=paint[3];
+    const matrix=(name,coeff,bias)=>svg('feColorMatrix',{in:'SourceGraphic',type:'matrix',result:name,
+        values:[...color.flatMap((v,i)=>[...color.map((_,j)=>coeff(i,j)),0,bias(v)]),0,0,0,1,0].join(' ')});
+    // Preserve the weighted brightness of the specular return. Allow extra
+    // room in the dominant channel before clipping to the display gamut.
+    const weights=c.dark?[.16,.715,.125]:[1/3,1/3,1/3];
+    graph.append(
+        matrix('tinted',(i,j)=>i===j?1-tint:0,v=>v*tint),
+        matrix('shine',(i,j)=>(((i===j?1:0)-weights[j])*k+(i===j?(m-1)*(1-tint):0))/m,
+            v=>((c.dark?1:1.055)+(m-1)*v*tint)/m),
+        svg('feImage',{href:crystalMask(state,w,h,state.radius,c),x:0,y:0,width:w,height:h,preserveAspectRatio:'none',result:'shineMask'}),
+        svg('feComposite',{in:'shine',in2:'shineMask',operator:'in',result:'lit'}),
+        svg('feComposite',{in:'lit',in2:'tinted',operator:'over'}));
+}
+
 function makeOptics(state,w,h) {
     const exponent=2+2*state.squircle, id=`neo-glass-lens-${state.id}-${++state.revision}`;
     const optics=svg('svg',{viewBox:`0 0 ${w} ${h}`,width:'100%',height:'100%','aria-hidden':true,class:'neo-glass-optics'});
@@ -271,7 +356,29 @@ function makeOptics(state,w,h) {
         );
     }
     graph.append(svg('feColorMatrix',{in:'restored',type:'saturate',values:1.2,result:'saturated','data-saturation':''}));
-    contrastBand(graph,'saturated',state.packed?'xy':'raw-X-0',state.edgeContrast);
+    // Separate native filter references give each fan-out a resolved input.
+    // Reuse the original map URL so bend, dispersion and edge contrast stay aligned.
+    let finish='', bandMap=null;
+    const mapName=state.packed?'xy':'raw-X-0';
+    if (state.crystal && state.useNative) {
+        const stage=name=>svg('filter',{id:id+'-'+name,x:0,y:0,width:w,height:h,
+            filterUnits:'userSpaceOnUse','color-interpolation-filters':'sRGB'});
+        if (state.edgeContrast) {
+            const tone=stage('tone');
+            bandMap=graph.querySelector('[data-map]').cloneNode();
+            bandMap.removeAttribute('data-map');
+            tone.append(bandMap);
+            contrastBand(tone,'SourceGraphic',mapName,state.edgeContrast);
+            defs.append(tone);
+            finish=' url("#'+tone.id+'")';
+        }
+        const light=stage('light');
+        adaptiveBand(light,w,h,state);
+        defs.append(light);
+        finish+=' url("#'+light.id+'")';
+    } else {
+        contrastBand(graph,'saturated',mapName,state.edgeContrast);
+    }
     if(!state.renderer)graph.append(svg('feGaussianBlur',{in:'saturated',stdDeviation:0,'data-frost':''}));
     defs.append(graph); optics.append(defs);
     const group=svg('g',{filter:`url(#${id})`}), picture=svg('image',{preserveAspectRatio:'none'});
@@ -285,7 +392,7 @@ function makeOptics(state,w,h) {
         registry.style.cssText='position:absolute;pointer-events:none';registry.append(defs);document.body.append(registry);
         state.registry=registry;group.style.display='none';
     }
-    Object.assign(state,{optics,filter:graph,group,picture,rim,fields,mapTuning:"",size:`${w}:${h}:${state.depth}:${state.squircle}:${state.packed}:${state.edgeContrast}:${state.radius}`});
+    Object.assign(state,{finish,bandMap,crystalFit:state.crystalKey,optics,filter:graph,group,picture,rim,fields,mapTuning:"",size:`${w}:${h}:${state.depth}:${state.squircle}:${state.packed}:${state.edgeContrast}:${state.radius}`});
     state.surface.style.clipPath=state.inspector?`path('${shape}')`:`inset(0 round ${state.rounding})`;
     state.surface.style.borderRadius=state.inspector?'0':state.rounding;
 }
@@ -352,7 +459,9 @@ function render(state, geometry) {
         // Native SVG and CSS skip the picture renderer, but use the same local
         // illustration for contrast. Fixed scrolling scenery is never sampled.
         const local = artwork?.local ? artwork : hasArtwork && backdropFor(element,false,box,true);
-        element.toggleAttribute('data-contrast-boost', needsContrast(element, local, state.adaptivePalette));
+        const boost=needsContrast(element, local, state.adaptivePalette);
+        if (element.hasAttribute('data-contrast-boost')!==boost) state.rimDirty=true;
+        element.toggleAttribute('data-contrast-boost', boost);
     } else if (state.control) element.removeAttribute('data-contrast-boost');
     state.localBackdrop=artwork?.local || (state.renderer && state.useNative);
     if(!artwork && !state.scene && !state.inspector && !state.useNative && state.refract && !solid && !document.hidden){
@@ -398,6 +507,7 @@ function render(state, geometry) {
         status(state,solid?'solid':'frost',solid?'Solid surface · accessibility preference':state.enhanced?'CSS frost · move over the artwork to see the lens':'CSS frost · refraction off');
         return;
     }
+    if (state.adaptiveRim || state.crystal) fitCrystal(state,state.useNative || !!source?.contained);
     // Both inspection and fixed navigation sample still artwork with the same
     // GPU shader. Retain its texture while temporarily outside the artwork.
     if(source && !state.webglFailed) {
@@ -418,7 +528,7 @@ function render(state, geometry) {
             styleValue(canvas,'clipPath',`inset(${top}px ${right}px ${bottom}px ${left}px)`);
             styleValue(surface,'backdropFilter',source.contained?'none':'blur(var(--glass-frost-blur,14px)) saturate(var(--glass-saturation,120%))');
             attribute(element,'data-glass-renderer','webgl-picture');
-            status(state,'enhanced',source.contained?'WebGL picture lens · Glisse optics':'WebGL artwork + CSS frost outside the picture');return;
+            status(state,'enhanced',source.contained?'WebGL picture lens · Glisse optics':'WebGL artwork + CSS frost outside the picture',!!state.crystal);return;
         }
         state.webglFailed=true;removePicture(state);
     }
@@ -430,7 +540,7 @@ function render(state, geometry) {
         removeOptics(state);status(state,'frost','CSS frost · outside the artwork');return;
     }
     try {
-        if (state.size!==`${w}:${h}:${state.depth}:${state.squircle}:${state.packed}:${state.edgeContrast}:${state.radius}`) makeOptics(state,w,h);
+        if (state.crystalFit!==state.crystalKey || state.size!==`${w}:${h}:${state.depth}:${state.squircle}:${state.packed}:${state.edgeContrast}:${state.radius}`) makeOptics(state,w,h);
         const tuning=[state.bend,state.zoom,state.dispersion,state.lensBlur,state.saturation].join(':');
         if (state.tuning!==tuning) {
             const mapTuning=[state.bend,state.zoom,state.dispersion].join(':');
@@ -443,6 +553,7 @@ function render(state, geometry) {
                     const pictures=rasterMaps(state.fields,w,h,state.bend,state.zoom,state.dispersion);
                     state.filter.querySelectorAll('[data-map]').forEach((node,k)=>attribute(node,'href',pictures[k]));
                 }
+                if (state.bandMap) attribute(state.bandMap,'href',state.filter.querySelector('[data-map]').getAttribute('href'));
                 state.mapTuning=mapTuning;
             }
             state.filter.querySelector('[data-saturation]').setAttribute('values',state.saturation/100);
@@ -452,10 +563,10 @@ function render(state, geometry) {
             state.tuning=tuning;
         }
         if(state.useNative) {
-            styleValue(surface,'backdropFilter',`url("#${state.filter.id}")`);
+            styleValue(surface,'backdropFilter',`url("#${state.filter.id}")`+state.finish);
             attribute(element,'data-glass-renderer','native-svg-backdrop');
             attribute(state.rim,'stroke-opacity',Math.min(1,rimLight(element)));
-            status(state,'enhanced','Native SVG backdrop · browser-synchronised scrolling');
+            status(state,'enhanced','Native SVG backdrop · browser-synchronised scrolling',!!state.crystal);
             return;
         }
         attribute(element,'data-glass-renderer','svg-artwork');
@@ -650,6 +761,7 @@ export function cleanup(id) {
     state.element.style.removeProperty('--active-left');state.element.style.removeProperty('--active-width');
     if (state.element.localName==='neo-material-face') {
         state.element.removeAttribute('data-rim-taper');
+        state.element.removeAttribute('data-chroma');
         state.element.style.removeProperty('--neo-rim-radius');
     }
     state.element.removeAttribute('data-contrast-boost');

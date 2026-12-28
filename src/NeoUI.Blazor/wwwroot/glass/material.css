@@ -28,6 +28,9 @@
         --neo-liquid-rim-taper:1;
         --neo-liquid-rim-reach:80deg;
         --neo-liquid-rim-bottom-reduction:20%;
+        --neo-liquid-adaptive-rim:0;
+        --neo-liquid-rim-chroma:100%;
+        --neo-liquid-rim-white:.32;
         --neo-liquid-rim:35%;
         --neo-liquid-rim-light:1.2;
         --neo-liquid-rim-width:8px;
@@ -264,6 +267,8 @@ neo-material-face[data-glass-ready] { background:transparent;backdrop-filter:non
 }
 neo-material-face > .neo-glass-surface {
     overflow:hidden;transform:var(--press-transform,none);
+    /* Resolve theme, selection and press colors for the optics on this inert layer. */
+    color:color-mix(in srgb,var(--neo-fill) var(--glass-tint),transparent);
     background:color-mix(in srgb,var(--neo-fill) var(--glass-tint),transparent);
     -webkit-backdrop-filter:blur(var(--neo-liquid-fallback-frost)) saturate(var(--neo-liquid-saturation));backdrop-filter:blur(var(--neo-liquid-fallback-frost)) saturate(var(--neo-liquid-saturation));
     box-shadow:inset 0 1px 1px rgb(255 255 255 / calc(var(--glass-rim) * var(--neo-liquid-crystal-rim) * var(--rim-light))),inset 0 -1px 1px rgb(255 255 255 / calc(var(--glass-rim) * var(--neo-liquid-crystal-rim) * var(--rim-light) / 3));
@@ -297,6 +302,20 @@ neo-material-face[data-rim-taper] > .neo-glass-surface {
         inset 0 0 0 .5px rgb(var(--rim-ink) / var(--rim-line)),
         inset 0 7px 8px -4px rgb(var(--rim-ink) / var(--rim-shade)),
         inset 0 -7px 8px -4px rgb(var(--rim-ink) / var(--rim-shade));
+}
+/* The adaptive renderer has already composited the tint and colored return.
+   Retain the neutral part of the glint and the contour above the lens. */
+neo-material-face[data-chroma][data-rim-taper]::before {
+    opacity:calc(min(100%,var(--rim-glint)) * clamp(0,var(--neo-liquid-rim-white),1));
+}
+neo-material-face[data-chroma][data-rim-taper] > .neo-glass-surface::after { background:transparent; }
+neo-material-face[data-chroma][data-rim-taper=light] > .neo-glass-surface {
+    --rim-reflection:inset 0 0 0 .5px rgb(var(--rim-ink) / var(--rim-line));
+}
+neo-material-face[data-chroma][data-rim-taper=light] > .neo-glass-surface::after {
+    --shade:rgb(var(--rim-ink) / calc(var(--rim-shade)*.46));
+    background:linear-gradient(to bottom,transparent 1px,var(--shade) 2.6px,transparent 9px) top / 100% 50% no-repeat,
+        linear-gradient(to top,transparent 1px,var(--shade) 2.6px,transparent 9px) bottom / 100% 50% no-repeat;
 }
 /* Each corner has its own normal. The inner ellipse meets the outer arc
    at the sides, tapering the width as the conic gradient fades the light.
@@ -798,6 +817,9 @@ neo-material-face[data-panel] {
     --neo-liquid-rim-taper:var(--neo-liquid-card-rim-taper,1);
     --neo-liquid-rim-reach:var(--neo-liquid-card-rim-reach,80deg);
     --neo-liquid-rim-bottom-reduction:var(--neo-liquid-card-rim-bottom-reduction,20%);
+    --neo-liquid-adaptive-rim:var(--neo-liquid-card-adaptive-rim,0);
+    --neo-liquid-rim-chroma:var(--neo-liquid-card-rim-chroma,100%);
+    --neo-liquid-rim-white:var(--neo-liquid-card-rim-white,.32);
     --neo-liquid-rim-width:var(--neo-liquid-card-rim-width,12px);
     --neo-liquid-rim:var(--neo-liquid-card-rim,35%);
     --neo-liquid-rim-light:var(--neo-liquid-card-rim-light,1.2);

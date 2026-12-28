@@ -19,6 +19,10 @@ function optics(face, css = getComputedStyle(face), lifted = false) {
     const night = face.closest('[data-palette]')?.dataset.palette;
     const dark = night ? night === 'dark' : !!face.closest('.dark');
     const depth = number('depth', 55, 5, 100);
+    const taper = number('rim-taper', 1, 0, 1);
+    const rimWidth = number('rim-width', 8, 0, 32);
+    const adaptive = taper && rimWidth && engine !== 'css' && token('adaptive-rim') === '1' && number('crystal-rim', 1, 0, 1);
+    const white = adaptive ? number('rim-white', .32, 0, 1) : 1;
     return {
         control: true, interactive: true, enhanced: true, surfaceOnly: true,
         renderer: ['webgl', 'css'].includes(engine) ? engine : 'auto',
@@ -28,8 +32,19 @@ function optics(face, css = getComputedStyle(face), lifted = false) {
             zoom: number('lift-zoom', 122, 100, 160) / 100,
             rimWidth: number('lift-rim-width', 10, 1, 18)
         } : null,
-        rimTaper: number('rim-taper', 1, 0, 1) ? (dark ? 'dark' : 'light') : null,
-        rimWidth: number('rim-width', 8, 0, 32),
+        // Match the tapered CSS glint. Reserve part of its brightness for
+        // white, sharing the remaining color budget between both renderers.
+        crystal: white < 1 ? {
+            dark, white,
+            gain: number('rim-chroma', 100, 0, 200) / 100 * (dark ? .85 : .96) / (1 - white),
+            headroom: dark ? 2.05 : 1,
+            power: Math.min(1, number('rim', 35, 0, 100) / 100 * number('rim-light', 1.2, 0, 2) * (dark ? .89 : 1.62)),
+            reach: number('rim-reach', 80, 1, 90),
+            bottom: 1 - number('rim-bottom-reduction', 20, 0, 75) / 100,
+            lip: dark ? Math.min(3, Math.max(1.5, rimWidth * .26)) : Math.min(4, Math.max(1.75, rimWidth * .34))
+        } : null,
+        rimTaper: taper ? (dark ? 'dark' : 'light') : null,
+        rimWidth,
         edgeContrast: number('edge-contrast', 1, 0, 1) * (dark ? -1 : 1),
         bend: number('bend', 170, -100, 300) / 100 * (depth / 55),
         zoom: number('zoom', 105, 100, 200) / 100,
@@ -85,6 +100,8 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
                 this.pressLens = button && !recessed && css.getPropertyValue('--neo-liquid-press-lens').trim() === '1';
                 const pressed = this.pressLens && this.hasAttribute('data-pressed');
                 const settings = optics(this, css, bar || pressed);
+                this.adaptive = !!settings.crystal;
+                this.pressTint = this.adaptive && !!css.getPropertyValue('--neo-liquid-pressed-tint').trim();
                 if (pressed && settings.rimWidth > 0 && settings.renderer !== 'css')
                     Object.assign(settings, settings.lift);
                 // Use the panel size budget without portal or morph behavior.
@@ -110,14 +127,20 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
             });
             // Restrict invalidation to this inheritance chain. In particular,
             // pointer animation writes --press-transform on the button itself.
+            const scope = ['style','class','data-palette'];
             this.theme = new MutationObserver(records => {
-                if (records.some(r => r.target === this ? this.pressLens : r.target !== owner || r.attributeName !== 'style' ||
-                    (!owner.style.getPropertyValue('--press-transform') && !r.oldValue?.includes('--press-transform'))))
-                    this.task.wake();
+                const changed = records.some(({target,attributeName,oldValue}) => {
+                    if (target === this) return this.pressLens || this.pressTint;
+                    if (target !== owner) return true;
+                    if (attributeName !== 'style') return this.adaptive || scope.includes(attributeName);
+                    return !owner.style.getPropertyValue('--press-transform') && !oldValue?.includes('--press-transform');
+                });
+                if (changed) this.task.wake();
             });
             if (button && !grouped) this.theme.observe(this,{attributeFilter:['data-pressed']});
-            for (let el = owner; el; el = el.parentElement) {
-                this.theme.observe(el, {attributeFilter:['style','class','data-palette'], attributeOldValue:el === owner});
+            this.theme.observe(owner, {attributeFilter:[...scope,'aria-pressed','aria-checked','data-neo-variant'], attributeOldValue:true});
+            for (let el = owner.parentElement; el; el = el.parentElement) {
+                this.theme.observe(el, {attributeFilter:scope});
             }
             if (ready) task.wake();
         }

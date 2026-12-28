@@ -200,6 +200,101 @@ test('Crystal highlights taper independently of the lamp, theme and refractive l
         assert.ok(await taper.isChecked());
     }));
 
+test('Adaptive rim mixes refracted color with the white glint and respects dark overrides',()=>
+    lab('buttons',async (page,scene)=>{
+        const face = scene.locator('.studio-play neo-material-face');
+        const field = key=>page.locator('#studio-'+key);
+        const adaptive = field('adaptive-rim'), chroma = field('rim-chroma'), white = field('rim-white');
+        const palette = name=>page.getByRole('button',{name,exact:true}).click();
+        const theme = page.getByLabel('Theme CSS');
+        const waitRim = enabled=>page.waitForFunction(on=>
+            document.querySelector('.studio-play neo-material-face')?.hasAttribute('data-chroma')===on,enabled);
+        const render = async value=>{
+            await chroma.fill(value);
+            await page.waitForFunction(n=>getComputedStyle(document.querySelector('.studio-play'))
+                .getPropertyValue('--neo-liquid-rim-chroma').trim()===n+'%',value);
+            await page.mouse.move(1,1);
+            await face.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+            return (await face.screenshot()).toString('base64');
+        };
+        await palette('Afterglow');
+        await scene.locator('img[data-glass-backdrop]').evaluate(img=>img.decode());
+        await scene.locator('.studio-play [data-glass-mode=enhanced]').waitFor();
+        assert.ok(!await adaptive.isChecked() && await chroma.isDisabled() && await white.isDisabled());
+        await adaptive.check();
+        await waitRim(true);
+        assert.equal(await face.getAttribute('data-glass-renderer'),wk?'webgl-picture':'native-svg-backdrop');
+        assert.equal(await chroma.inputValue(),'100');
+        assert.equal(await white.inputValue(),'32');
+        for (const dark of [false,true]) {
+            if (dark) {
+                await palette('Dark');
+                await scene.locator('.studio-play [data-rim-taper=dark][data-chroma]').waitFor();
+                assert.equal(await chroma.inputValue(),'150');
+                await white.fill('48');
+                assert.match(await theme.inputValue(),/:root.dark \{[^}]*--neo-liquid-rim-white: 0.48;/);
+            }
+            const [rim,center] = await page.evaluate(async sources=>{
+                const [a,b]=await Promise.all(sources.map(async src=>{
+                    const img=new Image();
+                    img.src='data:image/png;base64,'+src;
+                    await img.decode();
+                    const canvas=document.createElement('canvas');
+                    canvas.width=img.width;
+                    canvas.height=img.height;
+                    const ctx=canvas.getContext('2d');
+                    ctx.drawImage(img,0,0);
+                    return ctx.getImageData(0,0,img.width,img.height);
+                }));
+                const delta=(y,h)=>{
+                    let max=0;
+                    for (let i=y*a.width*4;i<(y+h)*a.width*4;i++)
+                        max=Math.max(max,Math.abs(a.data[i]-b.data[i]));
+                    return max;
+                };
+                return [Math.max(delta(0,5),delta(a.height-5,5)),delta((a.height>>1)-1,3)];
+            },[await render('0'),await render('150')]);
+            assert.ok(rim>5 && center<3,JSON.stringify({dark,rim,center}));
+            await adaptive.uncheck();
+            await waitRim(false);
+            assert.ok(await chroma.isDisabled());
+            if (!dark) await adaptive.check();
+        }
+        await palette('Light');
+        await waitRim(true);
+        assert.equal(await white.inputValue(),'32');
+        await white.fill('100');
+        await waitRim(false);
+        assert.ok(await chroma.isDisabled());
+        await white.fill('32');
+        await waitRim(true);
+        await field('edge-contrast').uncheck();
+        await pictureRenderer(page);
+        await scene.locator('.studio-play [data-glass-renderer=webgl-picture][data-chroma]').waitFor();
+        const canvas=face.locator('canvas');
+        const uploads=await canvas.getAttribute('data-texture-uploads');
+        await render('60');
+        assert.equal(await canvas.getAttribute('data-texture-uploads'),uploads);
+        // The shader now owns tint. Selecting the Toggle must change the fill
+        // even though the registered artwork and lens geometry stay fixed.
+        const favorite=scene.locator('.studio-favorite');
+        const sample=()=>favorite.locator('canvas').evaluate(el=>
+            [...el.getContext('2d').getImageData(el.width>>1,el.height>>1,1,1).data].slice(0,3));
+        const before=await sample();
+        await favorite.click();
+        await scene.locator('.studio-favorite[aria-pressed=true] [data-chroma]').waitFor();
+        await page.waitForFunction(rgb=>{
+            const el=document.querySelector('.studio-favorite canvas');
+            const next=el.getContext('2d').getImageData(el.width>>1,el.height>>1,1,1).data;
+            return rgb.some((n,i)=>Math.abs(n-next[i])>20);
+        },before);
+        await field('rim-taper').uncheck();
+        await waitRim(false);
+        assert.ok(await adaptive.isDisabled());
+        await palette('Reset');
+        assert.ok(!await adaptive.isChecked());
+    }));
+
 test('Unlit navigation refracts independently of the segmented control',()=>
     lab('selection',async (page,scene)=>{
         const nav = scene.locator('.studio-nav [data-neo-selection=nav] > neo-material-face');
@@ -761,9 +856,14 @@ test('Liquid Card isolates parent, treatment and palette edits without replacing
         const original = await title.elementHandle();
         await page.locator('#studio-rim-reach').fill('56');
         await page.locator('#studio-rim-bottom-reduction').fill('34');
+        await page.locator('#studio-adaptive-rim').check();
+        await page.locator('#studio-rim-chroma').fill('125');
+        await scene.locator('[data-neo-chrome=card] > neo-material-face[data-chroma]').waitFor();
         await tint(84);
         await button('Controls').click();
         assert.equal(await page.locator('#studio-rim-reach').inputValue(),'80');
+        assert.ok(!await page.locator('#studio-adaptive-rim').isChecked());
+        assert.match(await theme.inputValue(),/--neo-liquid-card-rim-chroma: 125%;/);
         assert.match(await theme.inputValue(),/--neo-liquid-card-rim-reach: 56deg;/);
         assert.equal(await page.locator('#studio-rim-bottom-reduction').inputValue(),'20');
         assert.match(await theme.inputValue(),/--neo-liquid-card-rim-bottom-reduction: 34%;/);

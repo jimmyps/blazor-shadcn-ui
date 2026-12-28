@@ -53,6 +53,10 @@ uniform vec2 span;
 uniform float saturation;
 uniform float edgeContrast;
 uniform vec3 light;
+uniform float pixelDensity;
+uniform vec4 crystal; // power, lip width, bottom scale, reach
+uniform vec3 rimMix; // white share, chroma gain, headroom
+uniform vec4 glassFill;
 uniform int count;
 uniform vec4 boxes[4];
 uniform float rounds[4];
@@ -140,7 +144,7 @@ void main() {
   vec2 spread = vec2(0.0), out_ = vec2(0.0);
   float daylight = 0.0, x = 1.0;
   // Interior pixels only need the magnified backdrop and its color treatment.
-  bool rim = edge > -max(depth, max(light.x, light.z));
+  bool rim = edge > -max(max(depth, crystal.y), max(light.x, light.z));
   if (rim) {
     // The way in from the rim, turned smoothly round each corner.
     vec2 round = abs(from) - size * 0.5 + radius;
@@ -214,6 +218,29 @@ void main() {
     float lit = light.y * (0.3 + 0.7 * max(key, 0.6 * fill)) * max(line * line, 0.45 * glow * glow);
     shown = mix(shown, vec4(1.0), min(lit, 1.0));
   }
+  // Reuse the refracted sample and corner normal. Match adaptiveBand in
+  // renderer.js, including the neutral highlight painted above the canvas.
+  if (crystal.x >= 0.0) {
+    vec3 src = shown.rgb;
+    shown.rgb = mix(src, glassFill.rgb, glassFill.a);
+    if (rim && -edge <= crystal.y && edge <= 0.0) {
+      float n = abs(out_.y);
+      float u = -edge / max(0.001, crystal.y * n * n);
+      if (u < 1.0) {
+        float t = degrees(acos(min(n, 1.0))) / crystal.w;
+        float arc = t < 0.3 ? 1.0 - t * 0.4183 : t < 0.67 ? 0.87451 - (t - 0.3) * 1.543 : max(0.0, 0.302 * (1.0 - t) / 0.33);
+        float lip = u <= 0.34 ? 1.0 : u < 0.69 ? 1.0 - (u - 0.34) * 2.095 : 0.26667 * (1.0 - u) / 0.31;
+        float g = lip * arc * crystal.x * (from.y > 0.0 ? crystal.z : 1.0);
+        g *= clamp(-edge - 0.5 * pixelDensity + 0.5, 0.0, 1.0);
+        float m = rimMix.z;
+        bool dark = m > 1.0;
+        float grey = dot(src, dark ? vec3(0.16, 0.715, 0.125) : vec3(1.0 / 3.0));
+        vec3 shine = (vec3(dark ? 1.0 : 1.055) + (m - 1.0) * shown.rgb + rimMix.y * (src - grey)) / m;
+        float weight = min(1.0, m * (1.0 - rimMix.x) * g / (1.0 - rimMix.x * g));
+        shown.rgb = mix(shown.rgb, clamp(shine, 0.0, 1.0), weight);
+      }
+    }
+  }
   colour = shown * clamp(0.5 - edge, 0.0, 1.0);
 }`;
 
@@ -254,7 +281,7 @@ function createStage() {
         gl.useProgram(program);gl.uniform1i(gl.getUniformLocation(program,'under'),0);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
         const uniform=name=>gl.getUniformLocation(program,name);
-        const at=Object.fromEntries(['size','radius','curve','depth','bend','split','zoom','soft','finest','origin','span','saturation','edgeContrast','light','count','boxes[0]','paints[0]','rounds[0]','blurs[0]'].map(n=>[n,uniform(n)]));
+        const at=Object.fromEntries(['size','radius','curve','depth','bend','split','zoom','soft','finest','origin','span','saturation','edgeContrast','pixelDensity','crystal','rimMix','glassFill','light','count','boxes[0]','paints[0]','rounds[0]','blurs[0]'].map(n=>[n,uniform(n)]));
 
         stage.addEventListener('webglcontextlost',lost);
         const maximum=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),8192);
@@ -303,8 +330,8 @@ function createStage() {
     }
 }
 
-// The tapered face owns its full reflection in CSS. A second shader
-// highlight would brighten the sides and redraw a cached lens on light edits.
+// Tapered faces have their own reflection. Skip the untapered shader light
+// so it cannot brighten the sides or invalidate cached CSS-only light edits.
 export function rimLight(element) {
     if (element.hasAttribute('data-rim-taper')) return 0;
     const css=getComputedStyle(element);
@@ -352,7 +379,7 @@ export function createPictureLens(surface,image,changed) {
             const position=rasterKey ? [0,0] : css.objectPosition.split(' ').map(v=>parseFloat(v)/100);
             const x=scene.left+(scene.width-iw)*(position[0]??.5),y=scene.top+(scene.height-ih)*(position[1]??.5);
             const rim=rasterKey ? 0 : rimLight(surface.parentElement);
-            const key=[textureKey,layers.length && JSON.stringify(layers),width,height,(box.left-x).toFixed(3),(box.top-y).toFixed(3),iw,ih,options.depth,options.bend,options.dispersion,options.zoom,options.lensBlur,options.squircle,options.saturation,rim,options.radius,options.edgeContrast].join('|');
+            const key=[textureKey,layers.length && JSON.stringify(layers),width,height,(box.left-x).toFixed(3),(box.top-y).toFixed(3),iw,ih,options.depth,options.bend,options.dispersion,options.zoom,options.lensBlur,options.squircle,options.saturation,rim,options.radius,options.edgeContrast,options.crystalKey].join('|');
             if(last===key)return true;
 
             try {
@@ -382,8 +409,14 @@ export function createPictureLens(surface,image,changed) {
                 gl.uniform1f(at.soft,Math.log2(Math.max(1,2.5*options.lensBlur*density)));
                 gl.uniform1f(at.saturation,options.saturation/100);
                 gl.uniform1f(at.edgeContrast,options.edgeContrast || 0);
+                const c=options.crystal;
+                if(c) {
+                    gl.uniform1f(at.pixelDensity,density);
+                    gl.uniform4f(at.crystal,c.power,c.lip*density,c.bottom,c.reach);
+                    gl.uniform3f(at.rimMix,c.white,c.gain,c.headroom);
+                    gl.uniform4fv(at.glassFill,c.paint);
+                } else gl.uniform4f(at.crystal,-1,0,0,0);
                 gl.uniform3f(at.light,1.5*density,rim,Math.max(1.5*density,.07*short));
-                // NeoUI's independent CSS tint plate sits above this canvas.
                 gl.uniform1i(at.count,layers.length);
                 if (layers.length) {
                     gl.uniform4fv(at['boxes[0]'],layers.flatMap(l=>l.bounds.map(v=>v*density)));

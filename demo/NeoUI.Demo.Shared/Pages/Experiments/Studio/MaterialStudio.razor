@@ -285,6 +285,10 @@
                                         style="--progress:@((value-field.Min)*100/(field.Max-field.Min))%" @oninput="e => SetValue(field, e)" />
                                 }
                             </div>
+                            @if (field.Key == "adaptive-rim")
+                            {
+                                <p class="studio-tip">Blend refracted color into the tapered highlights. CSS frost keeps the original rim.</p>
+                            }
                             @if (field.Key == "editor-focus-enabled")
                             {
                                 @if (value == 0)
@@ -382,17 +386,22 @@
     private bool Inactive(StudioSetting field)
     {
         int Get(string key) => Settings.Read(Settings.Groups.SelectMany(g => g.Fields).First(f => f.Key == key), Dark);
+        bool NoLens() => Get("renderer") == 2 || (Get("rim-width") == 0 &&
+            (!Selection || Get("nav-rim-width") == 0) && (Demo != "overlays" || Get("panel-rim-width") == 0));
         return field.Key switch
         {
             "editor-focus-length" or "editor-focus-thickness" or "editor-focus-strength" or "editor-focus-bloom" => Get("editor-focus-line") == 0,
             "editor-focus-width" or "editor-focus-offset" or "editor-focus-opacity" => Get("editor-focus-ring") == 0,
             "editor-focus-blur" => Get("editor-focus-glow") == 0,
             "light-direction" or "light-intensity" or "light-bevel" or "shadow-offset" or "shadow-depth" or "shadow-intensity" => Get("lighting") == 0,
+            "adaptive-rim" or "rim-chroma" or "rim-white" =>
+                Get("crystal-rim") == 0 || Get("rim-taper") == 0 || NoLens() ||
+                (field.Key != "adaptive-rim" && Get("adaptive-rim") == 0) ||
+                (field.Key == "rim-chroma" && Get("rim-white") == 100),
             "rim-reach" or "rim-bottom-reduction" => Get("crystal-rim") == 0 || Get("rim-taper") == 0,
             "rim-light" or "rim" or "rim-taper" when Preset == MaterialPreset.Liquid => Get("crystal-rim") == 0,
             "frost" or "bend" or "depth" or "quality" or "dispersion" or "squircle" when
-                Preset == MaterialPreset.Liquid && (Get("renderer") == 2 || (Get("rim-width") == 0 &&
-                    (!Selection || Get("nav-rim-width") == 0) && (Demo != "overlays" || Get("panel-rim-width") == 0))) => true,
+                Preset == MaterialPreset.Liquid && NoLens() => true,
             "lift-zoom" or "lift-rim-width" => Get("renderer") == 2 ||
                 (!Selection && Demo != "choices" && !Containers && (Get("press-lens") == 0 || Get("press-style") == 2)),
             "nav-zoom" => Get("renderer") == 2 || Get("nav-rim-width") == 0,
