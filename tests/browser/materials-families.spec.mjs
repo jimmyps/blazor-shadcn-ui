@@ -220,7 +220,11 @@ test('Adaptive rim mixes refracted color with the white glint and respects dark 
         await palette('Afterglow');
         await scene.locator('img[data-glass-backdrop]').evaluate(img=>img.decode());
         await scene.locator('.studio-play [data-glass-mode=enhanced]').waitFor();
-        assert.ok(!await adaptive.isChecked() && await chroma.isDisabled() && await white.isDisabled());
+        assert.ok(await adaptive.isChecked());
+        await waitRim(true);
+        await adaptive.uncheck();
+        await waitRim(false);
+        assert.ok(await chroma.isDisabled() && await white.isDisabled());
         await adaptive.check();
         await waitRim(true);
         assert.equal(await face.getAttribute('data-glass-renderer'),wk?'webgl-picture':'native-svg-backdrop');
@@ -292,7 +296,49 @@ test('Adaptive rim mixes refracted color with the white glint and respects dark 
         await waitRim(false);
         assert.ok(await adaptive.isDisabled());
         await palette('Reset');
-        assert.ok(!await adaptive.isChecked());
+        assert.ok(await adaptive.isChecked());
+    }));
+
+test('Pale backdrop contrast deepens ivory without raising opacity or washing out darker pixels',()=>
+    lab('floating',async (page,scene)=>{
+        const scroll=scene.locator('.floating-scroll');
+        const play=scene.locator('.studio-play neo-material-face');
+        const contrast=page.locator('#studio-tint-contrast');
+        await scene.locator('img').evaluate(el=>el.decode());
+        await scene.locator('.studio-play [data-chroma]').waitFor();
+        assert.equal(await contrast.inputValue(),'75');
+        const capture=async (y,strength)=>{
+            await contrast.fill(String(strength));
+            await scroll.evaluate((el,y)=>el.scrollTop=el.querySelector('img').clientWidth*y/1080,y);
+            await page.mouse.move(1,1);
+            await page.waitForFunction(n=>getComputedStyle(document.querySelector('.studio-play'))
+                .getPropertyValue('--neo-liquid-tint-contrast').trim()===n+'%',strength);
+            await play.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+            return page.evaluate(async data=>{
+                const img=new Image();
+                img.src='data:image/png;base64,'+data;
+                await img.decode();
+                const ctx=document.createElement('canvas').getContext('2d');
+                ctx.drawImage(img,0,0);
+                return [...ctx.getImageData(15,img.height>>1,1,1).data].slice(0,3);
+            },(await play.screenshot()).toString('base64'));
+        };
+        // The third poster is #f6f3ea. Avoid the glyphs, contour and highlight.
+        const flat=await capture(2132,0), rich=await capture(2132,75);
+        assert.ok(flat[1]>=244 && rich[1]<239 && rich[0]-rich[2]>12,JSON.stringify({flat,rich}));
+        assert.equal(await page.locator('#studio-tint').inputValue(),'35');
+        assert.match(await page.getByLabel('Theme CSS').inputValue(),/--neo-liquid-tint-contrast: 75%;/);
+        await page.locator('#studio-adaptive-rim').uncheck();
+        await page.waitForFunction(()=>!document.querySelector('.studio-play [data-chroma]'));
+        const plain=await capture(2132,75);
+        assert.ok(plain.every((v,i)=>Math.abs(v-rich[i])<=2),JSON.stringify({plain,rich}));
+        await page.locator('#studio-adaptive-rim').check();
+        for (const y of [1110,1358]) {
+            const original=await capture(y,0), adjusted=await capture(y,75);
+            assert.ok(original.every((v,i)=>Math.abs(v-adjusted[i])<=2),JSON.stringify({y,original,adjusted}));
+        }
+        await page.getByRole('button',{name:'Dark',exact:true}).click();
+        assert.ok(await contrast.isDisabled());
     }));
 
 test('Floating controls stay pinned during scrolling and playback reuses WebGL textures',()=>
@@ -486,7 +532,10 @@ test('WebGL lenses sample the panel above the registered picture and reuse the t
         const canvases = desk.locator('neo-material-face[data-glass-renderer=webgl-picture] canvas');
         await canvases.nth(5).waitFor({state:'attached'});
         await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-        // Sample the WebGL output before the control's own CSS tint.
+        // Isolate the underlying panel. The adaptive renderer normally
+        // includes each control's own semantic fill in its canvas.
+        await page.locator('#studio-adaptive-rim').uncheck();
+        await page.locator('#studio-tint-contrast').fill('0');
         const opacity = page.getByRole('slider',{name:'Card background opacity'});
         const exported = page.getByLabel('Theme CSS');
         const theme = await exported.inputValue();
@@ -923,7 +972,8 @@ test('Liquid Card isolates parent, treatment and palette edits without replacing
         await tint(84);
         await button('Controls').click();
         assert.equal(await page.locator('#studio-rim-reach').inputValue(),'80');
-        assert.ok(!await page.locator('#studio-adaptive-rim').isChecked());
+        assert.ok(await page.locator('#studio-adaptive-rim').isChecked());
+        assert.equal(await page.locator('#studio-rim-chroma').inputValue(),'100');
         assert.match(await theme.inputValue(),/--neo-liquid-card-rim-chroma: 125%;/);
         assert.match(await theme.inputValue(),/--neo-liquid-card-rim-reach: 56deg;/);
         assert.equal(await page.locator('#studio-rim-bottom-reduction').inputValue(),'20');
@@ -986,6 +1036,9 @@ test('WebGL child lenses sample the Card fill and release their canvases indepen
         const parent = scene.locator('[data-neo-chrome=card] canvas.neo-glass-webgl');
         await parent.waitFor();
         await button('Controls').click();
+        // Inspect the card beneath the child tint.
+        await page.locator('#studio-adaptive-rim').uncheck();
+        await page.locator('#studio-tint-contrast').fill('0');
         await forceWebGL();
         await scene.locator('[data-slot=card-content] canvas.neo-glass-webgl').nth(3).waitFor();
         const canvas = await parent.elementHandle();

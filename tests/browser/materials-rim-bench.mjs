@@ -6,8 +6,9 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 
 const root = new URL('../../',import.meta.url);
-const adaptive = process.env.MATERIAL_ADAPTIVE === '1';
-const base = process.env.NEOUI_BASE || (adaptive ? '4910002' : 'bd58f28');
+const tint = process.env.MATERIAL_TINT === '1';
+const adaptive = tint || process.env.MATERIAL_ADAPTIVE === '1';
+const base = process.env.NEOUI_BASE || (tint ? 'bf5a45e' : adaptive ? '4910002' : 'bd58f28');
 const frames = Number(process.env.MATERIAL_FRAMES || 60);
 const rounds = Number(process.env.MATERIAL_ROUNDS || 4);
 const task = process.env.MATERIAL_CASE || 'scroll';
@@ -33,15 +34,18 @@ article {border-radius:26px;width:240px;height:156px}
 <script type="module" src="/material.js"></script>`;
 const stats = {before:[],current:[]};
 try {
-    console.log(JSON.stringify({base,adaptive,engine:engine.name(),version:browser.version(),task,frames,rounds,dpr}));
+    console.log(JSON.stringify({base,adaptive,tint,engine:engine.name(),version:browser.version(),task,frames,rounds,dpr}));
     for (let i=0;i<rounds;i++) for (const name of i%2 ? ['current','before'] : ['before','current']) {
         const page = await browser.newPage({viewport:{width:520,height:400},deviceScaleFactor:dpr});
         await page.route('http://rim.test/**',route=>{
             const key = new URL(route.request().url()).pathname.slice(1);
             if (!key) {
                 const dark=i%2===1;
-                const css=`:root{--background:${dark?'#131517':'#fff'};--neo-liquid-rim:30%;--neo-liquid-rim-light:1.6;--neo-liquid-rim-width:10px;--neo-liquid-adaptive-rim:${name==='current'?1:0}}`;
-                const fixture=adaptive ? html.replace('<link',`<html class="${dark?'dark':'light'}"><link`).replace('<style>','<style>'+css) : html;
+                const enabled=tint || (adaptive && name==='current');
+                const contrast=tint && name==='current' ? '75%' : '0%';
+                const flags=`--neo-liquid-adaptive-rim:${+enabled};--neo-liquid-card-adaptive-rim:${+enabled};--neo-liquid-tint-contrast:${contrast};--neo-liquid-card-tint-contrast:${contrast}`;
+                const css=adaptive ? `:root{--background:${dark?'#131517':'#fff'};--neo-liquid-rim:30%;--neo-liquid-rim-light:1.6;--neo-liquid-rim-width:10px;${flags}}` : `:root{${flags}}`;
+                const fixture=(adaptive ? html.replace('<link',`<html class="${dark?'dark':'light'}"><link`) : html).replace('<style>','<style>'+css);
                 return route.fulfill({body:fixture,contentType:'text/html'});
             }
             if (key==='coast.svg') return route.fulfill({body:readFileSync(new URL(
@@ -55,7 +59,7 @@ try {
         await page.goto('http://rim.test/');
         const renderer = wk ? 'webgl-picture' : 'native-svg-backdrop';
         await page.waitForFunction(r=>document.querySelectorAll('[data-glass-renderer="'+r+'"]').length===3,renderer);
-        if (adaptive) assert.equal(await page.locator('[data-chroma]').count(),name==='current'?3:0);
+        if (adaptive) assert.equal(await page.locator('[data-chroma]').count(),(tint || name==='current')?3:0);
         if (task==='press') {
             const button=page.locator('button');
             const {x,y,width,height}=await button.boundingBox();

@@ -145,13 +145,14 @@ internal sealed class StudioSettings
             fields.Add(new("embedded-highlight", "Lower highlight", inset ? 48 : 0));
             return [new("Surface", "layers", fields.ToArray()), Press];
         }
+        fields.Insert(1, new("tint-contrast", "Pale backdrop contrast", 75));
         fields.AddRange([
             new("frost", "Frost", card ? 9 : subtle ? 2 : 4, 0, 12, "px"),
             new("crystal-rim", "Crystal rim", 1, 0, 1, ""),
             new("rim-taper", "Taper highlights", 1, 0, 1, ""),
             new("rim-reach", "Highlight reach", 80, 20, 90, "°"),
             new("rim-bottom-reduction", "Bottom rim reduction", 20, 0, 75),
-            new("adaptive-rim", "Adaptive rim", 0, 0, 1, ""),
+            new("adaptive-rim", "Adaptive rim", 1, 0, 1, ""),
             new("rim-chroma", "Refracted color", 100, 0, 200),
             new("rim-white", "White highlight", 32, 0, 100, "ratio"),
             new("rim-width", "Rim width", notification ? 16 : card ? 12 : subtle ? 4 : 8, 0, card ? 32 : 14, "px"),
@@ -197,13 +198,14 @@ internal sealed class StudioSettings
         MaterialPreset.Liquid => [
             Focus, new("Surface", "layers",
                 new("tint", "Tint", 35, Night: 58),
+                new("tint-contrast", "Pale backdrop contrast", 75),
                 new("accent-tint", "Selected tint", 70),
                 new("frost", "Frost", 4, 0, 12, "px"),
                 new("crystal-rim", "Crystal rim", 1, 0, 1, ""),
                 new("rim-taper", "Taper highlights", 1, 0, 1, ""),
                 new("rim-reach", "Highlight reach", 80, 20, 90, "°"),
                 new("rim-bottom-reduction", "Bottom rim reduction", 20, 0, 75),
-                new("adaptive-rim", "Adaptive rim", 0, 0, 1, ""),
+                new("adaptive-rim", "Adaptive rim", 1, 0, 1, ""),
                 new("rim-chroma", "Refracted color", 100, 0, 200),
                 new("rim-white", "White highlight", 32, 0, 100, "ratio"),
                 new("rim-width", "Rim width", 8, 0, 14, "px"),

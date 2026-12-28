@@ -55,7 +55,8 @@ function appearance(state, options) {
     state.rimWidth = options.rimWidth;
     if (state.element.localName === 'neo-material-face') {
         state.adaptiveRim=options.crystal;
-        state.rimDirty=true;
+        state.tintContrast=options.tintContrast;
+        state.paintDirty=true;
         if (options.rimTaper) attribute(state.element,'data-rim-taper',options.rimTaper);
         else state.element.removeAttribute('data-rim-taper');
     }
@@ -175,15 +176,22 @@ function readPaint(color) {
 
 // Only take over the tint when the renderer covers the entire face. Cache
 // the resolved color across scroll crops until the theme or contrast changes.
-function fitCrystal(state,covered) {
-    const active=!!state.adaptiveRim && covered;
-    if (!state.rimDirty && state.covered===active) return;
-    if (!active) state.mask=null;
-    state.covered=active;
-    state.rimDirty=false;
-    const paint=active && readPaint(getComputedStyle(state.surface).color);
-    state.crystal=paint ? {...state.adaptiveRim,paint} : null;
-    state.crystalKey=state.crystal ? JSON.stringify(state.crystal) : '';
+function fitMaterial(state,covered) {
+    if (!state.paintDirty && state.covered===covered) return;
+    state.covered=covered;
+    state.paintDirty=false;
+    const paint=covered && (state.adaptiveRim || state.tintContrast) && readPaint(getComputedStyle(state.surface).color);
+    state.crystal=paint && state.adaptiveRim ? {...state.adaptiveRim,paint} : null;
+    if (!state.crystal) state.mask=null;
+
+    // A pale neutral fill can wash out an already bright backdrop. Keep the
+    // actual tint alpha and leave accent colors and fully clear faces alone.
+    state.tintGain=0;
+    if (paint && state.tintContrast && paint[3]<1) {
+        const neutral=bounded((Math.min(paint[0],paint[1],paint[2])-.85)/.1,0,0,1);
+        state.tintGain=1.8*state.tintContrast*neutral*Math.min(1,paint[3]/.35);
+    }
+    state.finishKey=state.crystal || state.tintGain ? JSON.stringify([state.crystal,state.tintGain]) : '';
 }
 
 // A registered picture is the bottom of a local scene. Reconstruct the
@@ -305,18 +313,37 @@ function crystalMask(state,w,h,r,c) {
     return state.mask.url;
 }
 
+// Gate the adjustment per displaced pixel, fading from 75% to 95% mean
+// brightness. Deepen the original hue and reserve some room for the white
+// glint. The unmodified sample still feeds the highlight. See picture.js.
+function paleBackdrop(graph,gain) {
+    if (!gain) return 'SourceGraphic';
+    const diagonal=1+gain*(.72-.46/3), cross=-gain*.46/3, bias=-gain*.30;
+    graph.append(
+        svg('feColorMatrix',{in:'SourceGraphic',result:'pale',values:[
+            diagonal,cross,cross,0,bias,
+            cross,diagonal,cross,0,bias,
+            cross,cross,diagonal,0,bias,
+            5/3,5/3,5/3,0,-3.75
+        ].join(' ')}),
+        svg('feComposite',{in:'pale',in2:'SourceGraphic',operator:'over',result:'body'}));
+    return 'body';
+}
+
 function adaptiveBand(graph,w,h,state) {
+    const body=paleBackdrop(graph,state.tintGain);
+    if (!state.crystal) return;
     const c=state.crystal;
     const {headroom:m,gain:k,paint}=c;
     const color=paint.slice(0,3), tint=paint[3];
-    const matrix=(name,coeff,bias)=>svg('feColorMatrix',{in:'SourceGraphic',type:'matrix',result:name,
+    const matrix=(input,name,coeff,bias)=>svg('feColorMatrix',{in:input,type:'matrix',result:name,
         values:[...color.flatMap((v,i)=>[...color.map((_,j)=>coeff(i,j)),0,bias(v)]),0,0,0,1,0].join(' ')});
     // Preserve the weighted brightness of the specular return. Allow extra
     // room in the dominant channel before clipping to the display gamut.
     const weights=c.dark?[.16,.715,.125]:[1/3,1/3,1/3];
     graph.append(
-        matrix('tinted',(i,j)=>i===j?1-tint:0,v=>v*tint),
-        matrix('shine',(i,j)=>(((i===j?1:0)-weights[j])*k+(i===j?(m-1)*(1-tint):0))/m,
+        matrix(body,'tinted',(i,j)=>i===j?1-tint:0,v=>v*tint),
+        matrix('SourceGraphic','shine',(i,j)=>(((i===j?1:0)-weights[j])*k+(i===j?(m-1)*(1-tint):0))/m,
             v=>((c.dark?1:1.055)+(m-1)*v*tint)/m),
         svg('feImage',{href:crystalMask(state,w,h,state.radius,c),x:0,y:0,width:w,height:h,preserveAspectRatio:'none',result:'shineMask'}),
         svg('feComposite',{in:'shine',in2:'shineMask',operator:'in',result:'lit'}),
@@ -360,7 +387,7 @@ function makeOptics(state,w,h) {
     // Reuse the original map URL so bend, dispersion and edge contrast stay aligned.
     let finish='', bandMap=null;
     const mapName=state.packed?'xy':'raw-X-0';
-    if (state.crystal && state.useNative) {
+    if (state.finishKey && state.useNative) {
         const stage=name=>svg('filter',{id:id+'-'+name,x:0,y:0,width:w,height:h,
             filterUnits:'userSpaceOnUse','color-interpolation-filters':'sRGB'});
         if (state.edgeContrast) {
@@ -392,7 +419,7 @@ function makeOptics(state,w,h) {
         registry.style.cssText='position:absolute;pointer-events:none';registry.append(defs);document.body.append(registry);
         state.registry=registry;group.style.display='none';
     }
-    Object.assign(state,{finish,bandMap,crystalFit:state.crystalKey,optics,filter:graph,group,picture,rim,fields,mapTuning:"",size:`${w}:${h}:${state.depth}:${state.squircle}:${state.packed}:${state.edgeContrast}:${state.radius}`});
+    Object.assign(state,{finish,bandMap,finishFit:state.finishKey,optics,filter:graph,group,picture,rim,fields,mapTuning:"",size:`${w}:${h}:${state.depth}:${state.squircle}:${state.packed}:${state.edgeContrast}:${state.radius}`});
     state.surface.style.clipPath=state.inspector?`path('${shape}')`:`inset(0 round ${state.rounding})`;
     state.surface.style.borderRadius=state.inspector?'0':state.rounding;
 }
@@ -460,7 +487,7 @@ function render(state, geometry) {
         // illustration for contrast. Fixed scrolling scenery is never sampled.
         const local = artwork?.local ? artwork : hasArtwork && backdropFor(element,false,box,true);
         const boost=needsContrast(element, local, state.adaptivePalette);
-        if (element.hasAttribute('data-contrast-boost')!==boost) state.rimDirty=true;
+        if (element.hasAttribute('data-contrast-boost')!==boost) state.paintDirty=true;
         element.toggleAttribute('data-contrast-boost', boost);
     } else if (state.control) element.removeAttribute('data-contrast-boost');
     state.localBackdrop=artwork?.local || (state.renderer && state.useNative);
@@ -507,7 +534,8 @@ function render(state, geometry) {
         status(state,solid?'solid':'frost',solid?'Solid surface · accessibility preference':state.enhanced?'CSS frost · move over the artwork to see the lens':'CSS frost · refraction off');
         return;
     }
-    if (state.adaptiveRim || state.crystal) fitCrystal(state,state.useNative || !!source?.contained);
+    if (state.control && (state.paintDirty || state.finishKey || state.adaptiveRim || state.tintContrast))
+        fitMaterial(state,state.useNative || !!source?.contained);
     // Both inspection and fixed navigation sample still artwork with the same
     // GPU shader. Retain its texture while temporarily outside the artwork.
     if(source && !state.webglFailed) {
@@ -540,7 +568,7 @@ function render(state, geometry) {
         removeOptics(state);status(state,'frost','CSS frost · outside the artwork');return;
     }
     try {
-        if (state.crystalFit!==state.crystalKey || state.size!==`${w}:${h}:${state.depth}:${state.squircle}:${state.packed}:${state.edgeContrast}:${state.radius}`) makeOptics(state,w,h);
+        if (state.finishFit!==state.finishKey || state.size!==`${w}:${h}:${state.depth}:${state.squircle}:${state.packed}:${state.edgeContrast}:${state.radius}`) makeOptics(state,w,h);
         const tuning=[state.bend,state.zoom,state.dispersion,state.lensBlur,state.saturation].join(':');
         if (state.tuning!==tuning) {
             const mapTuning=[state.bend,state.zoom,state.dispersion].join(':');

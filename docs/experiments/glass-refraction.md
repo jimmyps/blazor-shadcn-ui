@@ -130,4 +130,24 @@ Four rounds per variant in headless Linux, at device scale 1, gave these scroll 
 | WebKit 27.2, WebGL 2 | 60 | 54.5 | 45.7 | 29 / 43 ms |
 | WebKit 27.2, WebGL 2, isolated repeat | 120 | 54.2 | 54.8 | 31 / 29 ms |
 
-The WebKit slowdown did not repeat in the longer run. Both versions made the same number of canvas draws with zero additional texture uploads and zero idle draws. Verify on physical iOS hardware before changing the default.
+The WebKit slowdown did not repeat in the longer run. Both versions made the same number of canvas draws with zero additional texture uploads and zero idle draws. Physical iOS measurements are still pending.
+
+### Pale backdrop contrast
+
+The light palette deepens pale pixels after displacement and edge contrast, before the translucent fill. The weight rises from zero at a mean sRGB channel value of 75% to full strength at 95%. The original sample still supplies the rim highlight. SVG adds a color matrix and composite to the existing final filter. WebGL 2 reuses the sample in the fragment shader. Neither renderer needs a CPU pixel readback.
+
+Compare the default 75% setting with `bf5a45e` using the adaptive rim on both sides. The fixture alternates light and dark palettes over four rounds per variant.
+
+```sh
+MATERIAL_TINT=1 node tests/browser/materials-rim-bench.mjs
+MATERIAL_TINT=1 MATERIAL_FRAMES=120 node tests/browser/materials-rim-bench.mjs
+NEOUI_WEBKIT=1 MATERIAL_TINT=1 node tests/browser/materials-rim-bench.mjs
+```
+
+| Headless Linux, device scale 1 | Frames per round | Original FPS | Adjusted FPS | Original / adjusted p95 interval |
+| --- | ---: | ---: | ---: | ---: |
+| Chromium 159, SVG | 60 | 57.6 | 55.4 | 16.8 / 16.8 ms |
+| Chromium 159, SVG, longer repeat | 120 | 58.3 | 57.4 | 16.8 / 16.8 ms |
+| WebKit 27.2, WebGL 2 | 60 | 37.3 | 41.8 | 47 / 41 ms |
+
+Chromium recorded 7 versus 9 intervals over 20 ms in the longer repeat. WebKit made 168 canvas draws per round on both versions. Both engines recorded zero idle draws and zero additional uploads after warmup. These results measure callback timing on this host. Device performance on iOS remains unverified.

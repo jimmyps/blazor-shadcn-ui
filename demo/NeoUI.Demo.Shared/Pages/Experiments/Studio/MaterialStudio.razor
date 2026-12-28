@@ -297,6 +297,10 @@
                                         style="--progress:@((value-field.Min)*100/(field.Max-field.Min))%" @oninput="e => SetValue(field, e)" />
                                 }
                             </div>
+                            @if (field.Key == "tint-contrast")
+                            {
+                                <p class="studio-tip">Give pale colors more depth under light glass. Set to 0% for the original tint.</p>
+                            }
                             @if (field.Key == "adaptive-rim")
                             {
                                 <p class="studio-tip">Blend refracted color into the tapered highlights. CSS frost keeps the original rim.</p>
@@ -406,6 +410,7 @@
             "editor-focus-width" or "editor-focus-offset" or "editor-focus-opacity" => Get("editor-focus-ring") == 0,
             "editor-focus-blur" => Get("editor-focus-glow") == 0,
             "light-direction" or "light-intensity" or "light-bevel" or "shadow-offset" or "shadow-depth" or "shadow-intensity" => Get("lighting") == 0,
+            "tint-contrast" => Dark || NoLens() || Get("tint") is 0 or 100,
             "adaptive-rim" or "rim-chroma" or "rim-white" =>
                 Get("crystal-rim") == 0 || Get("rim-taper") == 0 || NoLens() ||
                 (field.Key != "adaptive-rim" && Get("adaptive-rim") == 0) ||

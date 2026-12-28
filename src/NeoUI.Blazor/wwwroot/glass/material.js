@@ -27,6 +27,7 @@ function optics(face, css = getComputedStyle(face), lifted = false) {
         control: true, interactive: true, enhanced: true, surfaceOnly: true,
         renderer: ['webgl', 'css'].includes(engine) ? engine : 'auto',
         quality: token('quality') === 'advanced' ? 'advanced' : 'standard',
+        tintContrast: dark || !rimWidth || engine === 'css' ? 0 : number('tint-contrast', 75, 0, 100) / 100,
         adaptivePalette: number('adaptive-contrast', 0, 0, 1) ? (dark ? 'dark' : 'light') : null,
         lift: lifted ? {
             zoom: number('lift-zoom', 122, 100, 160) / 100,
@@ -100,7 +101,7 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
                 this.pressLens = button && !recessed && css.getPropertyValue('--neo-liquid-press-lens').trim() === '1';
                 const pressed = this.pressLens && this.hasAttribute('data-pressed');
                 const settings = optics(this, css, bar || pressed);
-                this.adaptive = !!settings.crystal;
+                this.adaptive = !!settings.crystal || settings.tintContrast > 0;
                 this.pressTint = this.adaptive && !!css.getPropertyValue('--neo-liquid-pressed-tint').trim();
                 if (pressed && settings.rimWidth > 0 && settings.renderer !== 'css')
                     Object.assign(settings, settings.lift);

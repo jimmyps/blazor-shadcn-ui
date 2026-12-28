@@ -17,6 +17,7 @@
         --neo-liquid-light-bevel:3px;
         --neo-liquid-shadow-intensity:.53;
         --neo-liquid-tint:35%;
+        --neo-liquid-tint-contrast:75%;
         --neo-liquid-accent-tint:70%;
         --neo-liquid-adaptive-contrast:0;
         --neo-liquid-contrast-tint:52%;
@@ -28,7 +29,7 @@
         --neo-liquid-rim-taper:1;
         --neo-liquid-rim-reach:80deg;
         --neo-liquid-rim-bottom-reduction:20%;
-        --neo-liquid-adaptive-rim:0;
+        --neo-liquid-adaptive-rim:1;
         --neo-liquid-rim-chroma:100%;
         --neo-liquid-rim-white:.32;
         --neo-liquid-rim:35%;
@@ -812,12 +813,13 @@ neo-material-face[data-panel] {
     border-radius:inherit; pointer-events:none;
     --neo-liquid-color:var(--neo-liquid-card-color,var(--card,var(--background,#fff)));
     --neo-liquid-tint:var(--neo-liquid-card-tint,60%);
+    --neo-liquid-tint-contrast:var(--neo-liquid-card-tint-contrast,75%);
     --neo-liquid-frost:var(--neo-liquid-card-frost,9px);
     --neo-liquid-crystal-rim:var(--neo-liquid-card-crystal-rim,1);
     --neo-liquid-rim-taper:var(--neo-liquid-card-rim-taper,1);
     --neo-liquid-rim-reach:var(--neo-liquid-card-rim-reach,80deg);
     --neo-liquid-rim-bottom-reduction:var(--neo-liquid-card-rim-bottom-reduction,20%);
-    --neo-liquid-adaptive-rim:var(--neo-liquid-card-adaptive-rim,0);
+    --neo-liquid-adaptive-rim:var(--neo-liquid-card-adaptive-rim,1);
     --neo-liquid-rim-chroma:var(--neo-liquid-card-rim-chroma,100%);
     --neo-liquid-rim-white:var(--neo-liquid-card-rim-white,.32);
     --neo-liquid-rim-width:var(--neo-liquid-card-rim-width,12px);

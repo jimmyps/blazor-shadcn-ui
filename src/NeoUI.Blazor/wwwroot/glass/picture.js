@@ -57,6 +57,7 @@ uniform float pixelDensity;
 uniform vec4 crystal; // power, lip width, bottom scale, reach
 uniform vec3 rimMix; // white share, chroma gain, headroom
 uniform vec4 glassFill;
+uniform float tintGain;
 uniform int count;
 uniform vec4 boxes[4];
 uniform float rounds[4];
@@ -218,11 +219,19 @@ void main() {
     float lit = light.y * (0.3 + 0.7 * max(key, 0.6 * fill)) * max(line * line, 0.45 * glow * glow);
     shown = mix(shown, vec4(1.0), min(lit, 1.0));
   }
+  // Match paleBackdrop in renderer.js. Adjust only the refracted color
+  // before tinting, so the lens and the highlight keep their original inputs.
+  vec3 src = shown.rgb;
+  if (tintGain > 0.0) {
+    float mean = dot(src, vec3(1.0 / 3.0));
+    float pale = clamp(5.0 * mean - 3.75, 0.0, 1.0);
+    vec3 rich = src + tintGain * (0.72 * src - 0.46 * mean - 0.30);
+    shown.rgb = mix(src, clamp(rich, 0.0, 1.0), pale);
+  }
   // Reuse the refracted sample and corner normal. Match adaptiveBand in
   // renderer.js, including the neutral highlight painted above the canvas.
   if (crystal.x >= 0.0) {
-    vec3 src = shown.rgb;
-    shown.rgb = mix(src, glassFill.rgb, glassFill.a);
+    shown.rgb = mix(shown.rgb, glassFill.rgb, glassFill.a);
     if (rim && -edge <= crystal.y && edge <= 0.0) {
       float n = abs(out_.y);
       float u = -edge / max(0.001, crystal.y * n * n);
@@ -281,7 +290,7 @@ function createStage() {
         gl.useProgram(program);gl.uniform1i(gl.getUniformLocation(program,'under'),0);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
         const uniform=name=>gl.getUniformLocation(program,name);
-        const at=Object.fromEntries(['size','radius','curve','depth','bend','split','zoom','soft','finest','origin','span','saturation','edgeContrast','pixelDensity','crystal','rimMix','glassFill','light','count','boxes[0]','paints[0]','rounds[0]','blurs[0]'].map(n=>[n,uniform(n)]));
+        const at=Object.fromEntries(['size','radius','curve','depth','bend','split','zoom','soft','finest','origin','span','saturation','edgeContrast','pixelDensity','crystal','rimMix','glassFill','tintGain','light','count','boxes[0]','paints[0]','rounds[0]','blurs[0]'].map(n=>[n,uniform(n)]));
 
         stage.addEventListener('webglcontextlost',lost);
         const maximum=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),8192);
@@ -379,7 +388,7 @@ export function createPictureLens(surface,image,changed) {
             const position=rasterKey ? [0,0] : css.objectPosition.split(' ').map(v=>parseFloat(v)/100);
             const x=scene.left+(scene.width-iw)*(position[0]??.5),y=scene.top+(scene.height-ih)*(position[1]??.5);
             const rim=rasterKey ? 0 : rimLight(surface.parentElement);
-            const key=[textureKey,layers.length && JSON.stringify(layers),width,height,(box.left-x).toFixed(3),(box.top-y).toFixed(3),iw,ih,options.depth,options.bend,options.dispersion,options.zoom,options.lensBlur,options.squircle,options.saturation,rim,options.radius,options.edgeContrast,options.crystalKey].join('|');
+            const key=[textureKey,layers.length && JSON.stringify(layers),width,height,(box.left-x).toFixed(3),(box.top-y).toFixed(3),iw,ih,options.depth,options.bend,options.dispersion,options.zoom,options.lensBlur,options.squircle,options.saturation,rim,options.radius,options.edgeContrast,options.finishKey].join('|');
             if(last===key)return true;
 
             try {
@@ -409,6 +418,7 @@ export function createPictureLens(surface,image,changed) {
                 gl.uniform1f(at.soft,Math.log2(Math.max(1,2.5*options.lensBlur*density)));
                 gl.uniform1f(at.saturation,options.saturation/100);
                 gl.uniform1f(at.edgeContrast,options.edgeContrast || 0);
+                gl.uniform1f(at.tintGain,options.tintGain || 0);
                 const c=options.crystal;
                 if(c) {
                     gl.uniform1f(at.pixelDensity,density);
