@@ -19,6 +19,8 @@ Use the Component Lab to test capability. Choose the default treatment by the su
 
 **Implemented in the Component Lab.** Liquid starts unlit in both palettes. The [bezel settings](glass-material.md#choosing-a-liquid-bezel) are independent for navigation, controls, panels and Liquid Cards. Directional lighting stays available for experiments and remains the default for Sculpted.
 
+**Optical validation.** The [refraction benchmark](glass-refraction.md) found a portrait WebGL width error and tested a matching curve in isolation. Compare the width correction and curve separately on device. Check resting navigation at 100% zoom before choosing defaults.
+
 **Next design check.** Build a provider-backed Application Lab with scrolling content, a floating bar, search and a notification. Compare the hierarchy above with the full-glass experiment. Check text contrast, keyboard focus, nested backdrops, live lens count and frame pacing on both renderers before changing app-wide defaults. Keep existing material opt-ins working.
 
 ## Component Lab rollout
