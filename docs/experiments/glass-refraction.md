@@ -136,7 +136,7 @@ The WebKit slowdown did not repeat in the longer run. Both versions made the sam
 
 The light palette deepens pale pixels after displacement and edge contrast, before the translucent fill. The weight rises from zero at a mean sRGB channel value of 75% to full strength at 95%. The original sample still supplies the rim highlight. SVG adds a color matrix and composite to the existing final filter. WebGL 2 reuses the sample in the fragment shader. Neither renderer needs a CPU pixel readback.
 
-Compare the default 75% setting with `bf5a45e` using the adaptive rim on both sides. The fixture alternates light and dark palettes over four rounds per variant.
+Compare the original 75% benchmark setting with `bf5a45e` using the adaptive rim on both sides. The fixture alternates light and dark palettes over four rounds per variant. The Component Lab now starts at 90% for standard controls.
 
 ```sh
 MATERIAL_TINT=1 node tests/browser/materials-rim-bench.mjs

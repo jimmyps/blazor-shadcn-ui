@@ -20,14 +20,14 @@ function optics(face, css = getComputedStyle(face), lifted = false) {
     const dark = night ? night === 'dark' : !!face.closest('.dark');
     const depth = number('depth', 55, 5, 100);
     const taper = number('rim-taper', 1, 0, 1);
-    const rimWidth = number('rim-width', 8, 0, 32);
+    const rimWidth = number('rim-width', 10, 0, 32);
     const adaptive = taper && rimWidth && engine !== 'css' && token('adaptive-rim') === '1' && number('crystal-rim', 1, 0, 1);
     const white = adaptive ? number('rim-white', .32, 0, 1) : 1;
     return {
         control: true, interactive: true, enhanced: true, surfaceOnly: true,
         renderer: ['webgl', 'css'].includes(engine) ? engine : 'auto',
         quality: token('quality') === 'advanced' ? 'advanced' : 'standard',
-        tintContrast: dark || !rimWidth || engine === 'css' ? 0 : number('tint-contrast', 75, 0, 100) / 100,
+        tintContrast: dark || !rimWidth || engine === 'css' ? 0 : number('tint-contrast', 90, 0, 100) / 100,
         adaptivePalette: number('adaptive-contrast', 0, 0, 1) ? (dark ? 'dark' : 'light') : null,
         lift: lifted ? {
             zoom: number('lift-zoom', 122, 100, 160) / 100,
@@ -39,16 +39,16 @@ function optics(face, css = getComputedStyle(face), lifted = false) {
             dark, white,
             gain: number('rim-chroma', 100, 0, 200) / 100 * (dark ? .85 : .96) / (1 - white),
             headroom: dark ? 2.05 : 1,
-            power: Math.min(1, number('rim', 35, 0, 100) / 100 * number('rim-light', 1.2, 0, 2) * (dark ? .89 : 1.62)),
-            reach: number('rim-reach', 80, 1, 90),
+            power: Math.min(1, number('rim', 35, 0, 100) / 100 * number('rim-light', 1.4, 0, 2) * (dark ? .89 : 1.62)),
+            reach: number('rim-reach', 90, 1, 90),
             bottom: 1 - number('rim-bottom-reduction', 20, 0, 75) / 100,
             lip: dark ? Math.min(3, Math.max(1.5, rimWidth * .26)) : Math.min(4, Math.max(1.75, rimWidth * .34))
         } : null,
         rimTaper: taper ? (dark ? 'dark' : 'light') : null,
         rimWidth,
         edgeContrast: number('edge-contrast', 1, 0, 1) * (dark ? -1 : 1),
-        bend: number('bend', 170, -100, 300) / 100 * (depth / 55),
-        zoom: number('zoom', 105, 100, 200) / 100,
+        bend: number('bend', 200, -100, 300) / 100 * (depth / 55),
+        zoom: number('zoom', 150, 100, 200) / 100,
         saturation: number('saturation', 120, 50, 180),
         dispersion: number('dispersion', 140, 0, 300) / 100,
         squircle: number('squircle', 0, 0, 100) / 100,

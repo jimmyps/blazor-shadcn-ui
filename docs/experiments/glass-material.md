@@ -69,21 +69,26 @@ Use [the demo theme](../../demo/NeoUI.Demo.Shared/wwwroot/styles/theme.css) as a
     --neo-liquid-light-bevel: 3px;
     --neo-liquid-shadow-intensity: 0.53;
     --neo-liquid-tint: 35%;
-    --neo-liquid-tint-contrast: 75%;
+    --neo-liquid-tint-contrast: 90%;
     --neo-liquid-accent-tint: 70%;
     --neo-liquid-frost: 4px;
     --neo-liquid-rim-taper: 1;
-    --neo-liquid-rim-reach: 80deg;
+    --neo-liquid-rim-reach: 90deg;
     --neo-liquid-rim-bottom-reduction: 20%;
     --neo-liquid-adaptive-rim: 1;
     --neo-liquid-rim-chroma: 100%;
     --neo-liquid-rim-white: 0.32;
-    --neo-liquid-rim-width: 8px;
-    --neo-liquid-nav-rim-width: 6px;
+    --neo-liquid-rim-width: 10px;
+    --neo-liquid-bend: 200%;
+    --neo-liquid-zoom: 150%;
+    --neo-liquid-nav-rim-width: 10px;
+    --neo-liquid-nav-zoom: 110%;
     --neo-liquid-panel-rim-width: 10px;
+    --neo-liquid-panel-zoom: 100%;
+    --neo-liquid-panel-tint: 70%;
     --neo-liquid-card-rim-width: 12px;
     --neo-liquid-rim: 35%;
-    --neo-liquid-rim-light: 1.2;
+    --neo-liquid-rim-light: 1.4;
     --neo-liquid-edge-contrast: 1;
     --neo-liquid-press-touch-grow: 15;
     --neo-liquid-press-intensity: 72%;
@@ -97,6 +102,7 @@ Use [the demo theme](../../demo/NeoUI.Demo.Shared/wwwroot/styles/theme.css) as a
     --neo-liquid-edge-contrast: 1;
     --neo-liquid-light-intensity: 0.5;
     --neo-liquid-tint: 58%;
+    --neo-liquid-panel-tint: 80%;
     --neo-liquid-rim: 32%;
     --neo-liquid-press-intensity: 30%;
     --neo-liquid-contrast-tint: 80%;
@@ -116,7 +122,7 @@ Both controls in the toolbar use the same quieter motion and 6 px rim in either 
 
 Directional lighting is off for Liquid in both palettes. Leave it off while tuning the glass. Start on a detailed backdrop to judge refraction, then try white and ink to judge the edge on a uniform surface. The bright lip grows with the width of the curved band, within limits for small controls and large panels. BottomNav and Liquid Card also have a soft contact shadow. These cues remain when the optional lamp is off. A flat color has no detail to bend.
 
-**Taper highlights** is on by default. The same reflection follows a circle, a capsule or the four corners of a rectangular panel. A thin contour remains at the sides. **Highlight reach** sets the angular extent from the top and bottom of each corner (20°–90°, initially 80°). Smaller angles shorten the arcs. Rim strength and Rim light scale the reflection, which is softer on dark surfaces. Turning off taper restores the previous continuous rim. Turning off Crystal rim removes the reflection while retaining the selected lens width.
+**Taper highlights** is on by default. The same reflection follows a circle, a capsule or the four corners of a rectangular panel. A thin contour remains at the sides. **Highlight reach** sets the angular extent from the top and bottom of each corner (20°–90°, initially 90° for standard controls). Smaller angles shorten the arcs. Rim strength and Rim light scale the reflection, which is softer on dark surfaces. Turning off taper restores the previous continuous rim. Turning off Crystal rim removes the reflection while retaining the selected lens width.
 
 **Bottom rim reduction** dims only the lower reflection, including both rounded corners. It defaults to 20%, so the bottom receives 80% of the top highlight. Set it to 0% for matching reflections. The maximum reduction of 75% leaves a quarter of the top intensity. This relative minimum still lets Rim light, Rim strength or Crystal rim turn off the reflection completely. The adjustment leaves the contour, shading and refraction unchanged.
 
@@ -128,7 +134,7 @@ With the adaptive rim disabled, CSS paints the reflection using an elliptical ma
 
 **Tint** sets the opacity of the surface color. Moving a sample across a uniform area returns the same color, so increasing lens bend alone has no visible effect there. **Pale backdrop contrast** deepens bright refracted colors before applying the light tint. The highlight uses the original sample.
 
-In **Floating controls**, pause over the ivory section of Poster. Leave Tint at 35% and compare 0% (original tint) with 75% (default). On a boundary, the adjustment follows each pixel, so darker areas stay unchanged. This setting is independent of Adaptive rim and Adaptive contrast.
+In **Floating controls**, pause over the ivory section of Poster. Leave Tint at 35% and compare 0% (original tint) with 90% (default). On a boundary, the adjustment follows each pixel, so darker areas stay unchanged. This setting is independent of Adaptive rim and Adaptive contrast.
 
 Use `--neo-liquid-tint-contrast` on controls and `--neo-liquid-card-tint-contrast` on cards and notifications. The adjustment applies to pale translucent fills in light mode with native SVG or a fully covered WebGL 2 lens. Dark mode, clear and opaque fills, and CSS frost retain their original tint.
 
@@ -145,12 +151,12 @@ Native SVG uses the displaced backdrop. WebGL 2 needs a registered picture cover
 
 The **Optics grid** backdrop in the Component Lab makes the difference visible. Set Frost and Tint to zero to inspect the grid, then restore both to judge legibility. At 100% zoom the lines should stay registered through the center. Look for bending around the perimeter. Compare **Surface** and **Refraction** with **Lifted glass** while dragging. Changing zoom affects the backdrop. Glass scale changes geometry and content scale changes the label.
 
-These are starting values for experimentation. Each token in the table takes the `--neo-liquid-` prefix.
+Standard controls and the Full Liquid treatment use 200% bend, 55% depth and 140% rim light. Cards, notifications and Subtle glass retain their own profiles. Each token in the table takes the `--neo-liquid-` prefix.
 
 | Surface | Width | Zoom |
 | --- | --- | --- |
-| BottomNav in Nav & segments | `nav-rim-width` 6px | `nav-zoom` 100% |
-| Standard controls, including segmented bars and popup triggers | `rim-width` 8px | `zoom` 105% |
+| BottomNav in Nav & segments | `nav-rim-width` 10px | `nav-zoom` 110% |
+| Standard controls, including segmented bars and popup triggers | `rim-width` 10px | `zoom` 150% |
 | Floating panels, including nested menus | `panel-rim-width` 10px | `panel-zoom` 100% |
 | Liquid Card in Containers | `card-rim-width` 12px | `card-zoom` 100% |
 | Notifications example, scoped to `.neo-notification` | `card-rim-width` 16px | `card-zoom` 100% |
@@ -241,9 +247,9 @@ The Component Lab sample at `/experiments/neoui?demo=editors` uses browser inter
 
 ### Selection bars in the provider
 
-`BottomNav` and a single-select `ToggleGroup` share one base surface per bar. Existing `@bind-ActiveTab`, `@bind-Value`, item events and disabled states remain authoritative. Multiple selection and scrollable groups keep their original interaction and layout. Classic uses the original markup. Sculpted and Frosted have a static selection. Liquid adds a draggable lens. No extra Razor wrapper, script tag or consumer event handler is required.
+`BottomNav`, horizontal `TabsList` and single-select `ToggleGroup` each use one base surface per bar. Existing `@bind-ActiveTab`, `@bind-Value`, item events and disabled states remain authoritative. Multiple selection and scrollable groups keep their original interaction and layout. Classic uses the original markup. Sculpted and Frosted have a static selection. Liquid adds a draggable lens. No extra Razor wrapper, script tag or consumer event handler is required.
 
-Keep any existing `SelectionIndicator` in the markup. When its immediate parent is a Liquid selection bar, it suspends positioning, hover, focus tracking and animation. Switching back restores the indicator at the current selection. Tabs, other containers and nested indicators keep their own behavior.
+Keep any existing `SelectionIndicator` in the markup. The Liquid selection overlay takes over the visible highlight. Navigation and segmented bars suspend indicator tracking, while horizontal tabs hide the indicator with CSS. Switching back restores the indicator at the current selection. Vertical tabs, other containers and nested indicators keep their own behavior.
 
 The decorative face owns the moving lens and clipped, inert text and icon copies. Dragging previews the enabled item under the pointer. The pickup offset eases out as the lens moves. Release clicks the target once, even if the lens is still catching up. In gaps or beyond the ends, the nearest available item wins. Taps, keyboard activation and optional deselection keep their native behavior. In Liquid, Left and Right move focus on the nav pill and Home and End reach the edges. Enter or Space activates. Browser-mode ToggleGroup retains its own arrow navigation. The selection follows the committed `aria-current` or `aria-checked` state. A missing selection hides the indicator.
 

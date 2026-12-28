@@ -44,9 +44,9 @@ internal sealed class StudioSettings
         new("renderer", "Renderer", 0, Options: ["auto","webgl","css"]),
         new("fallback-frost", "CSS fallback frost", 14, 0, 30, "px"),
         new("quality", "Quality", 0, Options: ["auto","standard","advanced"]),
-        new("bend", "Bend", 170, -100, 300),
+        new("bend", "Bend", 200, -100, 300),
         new("depth", "Depth", 55, 5, 100),
-        new("zoom", "Resting zoom", 105, 100, 200),
+        new("zoom", "Resting zoom", 150, 100, 200),
         new("dispersion", "Dispersion", 140, 0, 300),
         new("saturation", "Saturation", 120, 50, 180),
         new("squircle", "Squircle", 0));
@@ -119,6 +119,7 @@ internal sealed class StudioSettings
         var notification = surface == StudioSurface.Notification;
         var card = notification || surface == StudioSurface.Card;
         var subtle = surface == StudioSurface.Subtle;
+        var full = surface == StudioSurface.Full;
         var flat = surface is StudioSurface.Translucent or StudioSurface.Recessed;
         var inset = surface == StudioSurface.Recessed;
         var (day, night) = surface switch
@@ -145,25 +146,25 @@ internal sealed class StudioSettings
             fields.Add(new("embedded-highlight", "Lower highlight", inset ? 48 : 0));
             return [new("Surface", "layers", fields.ToArray()), Press];
         }
-        fields.Insert(1, new("tint-contrast", "Pale backdrop contrast", 75));
+        fields.Insert(1, new("tint-contrast", "Pale backdrop contrast", full ? 90 : 75));
         fields.AddRange([
             new("frost", "Frost", card ? 9 : subtle ? 2 : 4, 0, 12, "px"),
             new("crystal-rim", "Crystal rim", 1, 0, 1, ""),
             new("rim-taper", "Taper highlights", 1, 0, 1, ""),
-            new("rim-reach", "Highlight reach", 80, 20, 90, "°"),
+            new("rim-reach", "Highlight reach", full ? 90 : 80, 20, 90, "°"),
             new("rim-bottom-reduction", "Bottom rim reduction", 20, 0, 75),
             new("adaptive-rim", "Adaptive rim", 1, 0, 1, ""),
             new("rim-chroma", "Refracted color", 100, 0, 200),
             new("rim-white", "White highlight", 32, 0, 100, "ratio"),
-            new("rim-width", "Rim width", notification ? 16 : card ? 12 : subtle ? 4 : 8, 0, card ? 32 : 14, "px"),
+            new("rim-width", "Rim width", notification ? 16 : card ? 12 : subtle ? 4 : 10, 0, card ? 32 : 14, "px"),
             new("rim", "Rim strength", subtle ? 18 : 35, Night: subtle ? 16 : 32),
-            new("rim-light", "Rim light", subtle ? 75 : 120, 0, 200, "ratio"),
+            new("rim-light", "Rim light", subtle ? 75 : full ? 140 : 120, 0, 200, "ratio"),
             new("edge-contrast", "Boost edge contrast", 1, 0, 1, "")
         ]);
         var lighting = Lighting(false, liquid: true);
         var optics = Optics with { Fields = Optics.Fields.Select(f => f.Key switch
         {
-            "bend" when subtle => f with { Initial = 85 },
+            "bend" when !full => f with { Initial = subtle ? 85 : 170 },
             "zoom" when card || subtle => f with { Initial = 100 },
             _ => f
         }).ToArray() };
@@ -198,23 +199,23 @@ internal sealed class StudioSettings
         MaterialPreset.Liquid => [
             Focus, new("Surface", "layers",
                 new("tint", "Tint", 35, Night: 58),
-                new("tint-contrast", "Pale backdrop contrast", 75),
+                new("tint-contrast", "Pale backdrop contrast", 90),
                 new("accent-tint", "Selected tint", 70),
                 new("frost", "Frost", 4, 0, 12, "px"),
                 new("crystal-rim", "Crystal rim", 1, 0, 1, ""),
                 new("rim-taper", "Taper highlights", 1, 0, 1, ""),
-                new("rim-reach", "Highlight reach", 80, 20, 90, "°"),
+                new("rim-reach", "Highlight reach", 90, 20, 90, "°"),
                 new("rim-bottom-reduction", "Bottom rim reduction", 20, 0, 75),
                 new("adaptive-rim", "Adaptive rim", 1, 0, 1, ""),
                 new("rim-chroma", "Refracted color", 100, 0, 200),
                 new("rim-white", "White highlight", 32, 0, 100, "ratio"),
-                new("rim-width", "Rim width", 8, 0, 14, "px"),
-                new("nav-zoom", "Navigation zoom", 100, 100, 200),
-                new("nav-rim-width", "Navigation rim width", 6, 0, 14, "px"),
+                new("rim-width", "Rim width", 10, 0, 14, "px"),
+                new("nav-zoom", "Navigation zoom", 110, 100, 200),
+                new("nav-rim-width", "Navigation rim width", 10, 0, 14, "px"),
                 new("panel-zoom", "Panel zoom", 100, 100, 200),
                 new("panel-rim-width", "Panel rim width", 10, 0, 24, "px"),
                 new("rim", "Rim strength", 35, Night: 32),
-                new("rim-light", "Rim light", 120, 0, 200, "ratio"),
+                new("rim-light", "Rim light", 140, 0, 200, "ratio"),
                 new("edge-contrast", "Boost edge contrast", 1, 0, 1, "", Night: 1),
                 new("adaptive-contrast", "Adaptive contrast", 0, 0, 1, "")),
             new("Contrast limits", "contrast",

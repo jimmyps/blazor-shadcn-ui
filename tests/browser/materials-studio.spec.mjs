@@ -45,8 +45,14 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
         await token('liquid-tint','35%');
         await token('liquid-accent-tint','70%');
         await token('liquid-lighting','0');
-        await token('liquid-rim-width','8px');
-        await token('liquid-rim-light','1.2');
+        await token('liquid-tint-contrast','90%');
+        await token('liquid-rim-reach','90deg');
+        await token('liquid-rim-width','10px');
+        await token('liquid-rim-light','1.4');
+        await token('liquid-bend','200%');
+        await token('liquid-zoom','150%');
+        await token('liquid-nav-zoom','110%');
+        await token('liquid-nav-rim-width','10px');
         await token('liquid-frost','4px');
         await token('liquid-light-bevel','3px');
         await token('liquid-shadow-intensity','0.53');

@@ -56,11 +56,12 @@ test('ordinary gallery controls follow the theme, preserve state and release Liq
             const css = getComputedStyle(el);
             return ['tint','rim','rim-width','frost','press-intensity'].map(k=>css.getPropertyValue('--neo-liquid-'+k).trim());
         });
-        assert.deepEqual(await profile(),['35%','35%','8px','4px','72%']);
+        assert.deepEqual(await profile(),['35%','35%','10px','4px','72%']);
         assert.equal(await lamp(),'0');
         await mode.click();
         await page.waitForSelector('html.dark');
-        assert.deepEqual(await profile(),['58%','32%','8px','4px','30%']);
+        assert.equal(await face.evaluate(el=>getComputedStyle(el).getPropertyValue('--neo-liquid-panel-tint').trim()),'80%');
+        assert.deepEqual(await profile(),['58%','32%','10px','4px','30%']);
         assert.equal(await lamp(),'0');
         await mode.click();
         await page.waitForSelector('html:not(.dark)');
@@ -166,7 +167,7 @@ test('unmodified galleries use a single face per eligible bar, including optiona
     } finally { await browser.close(); }
 });
 
-test('SelectionIndicator yields to Liquid segments and resumes on a live material change', async () => {
+test('SelectionIndicator yields to Liquid segments and tabs and resumes on a live material change', async () => {
     const browser = await launch();
     try {
         const page = await browser.newPage({viewport:{width:1360,height:960}});
@@ -188,13 +189,16 @@ test('SelectionIndicator yields to Liquid segments and resumes on a live materia
             await group.locator('.neo-glass-active').waitFor();
             await indicator.waitFor({state:'hidden'});
             assert.equal(await indicator.evaluate(el=>el.hidden),true);
-            assert.equal(await tabs.isVisible(),true);
+            await page.locator('[role=tablist][data-neo-selection=tabs] .neo-glass-active').first().waitFor();
+            assert.equal(await tabs.evaluate(el=>getComputedStyle(el).display),'none');
             const index = restore==='Frosted' ? 2 : 1;
             const next = group.getByRole('radio').nth(index);
             await next.evaluate(el=>el.click());
             await page.waitForFunction(el=>el.getAttribute('aria-checked')==='true',await next.elementHandle());
             assert.equal(await indicator.evaluate(el=>el.style.opacity),'0');
             await select(restore);
+            await tabs.waitFor();
+            assert.equal(await page.locator('[role=tablist] .neo-glass-active').count(),0);
             await indicator.waitFor();
             await page.waitForFunction(el=>el.style.opacity==='1' &&
                 el.offsetLeft===el.parentElement.querySelector('[aria-checked=true]').offsetLeft,await indicator.elementHandle());

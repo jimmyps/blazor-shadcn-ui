@@ -17,7 +17,7 @@
         --neo-liquid-light-bevel:3px;
         --neo-liquid-shadow-intensity:.53;
         --neo-liquid-tint:35%;
-        --neo-liquid-tint-contrast:75%;
+        --neo-liquid-tint-contrast:90%;
         --neo-liquid-accent-tint:70%;
         --neo-liquid-adaptive-contrast:0;
         --neo-liquid-contrast-tint:52%;
@@ -27,20 +27,20 @@
         --neo-liquid-saturation:120%;
         --neo-liquid-crystal-rim:1;
         --neo-liquid-rim-taper:1;
-        --neo-liquid-rim-reach:80deg;
+        --neo-liquid-rim-reach:90deg;
         --neo-liquid-rim-bottom-reduction:20%;
         --neo-liquid-adaptive-rim:1;
         --neo-liquid-rim-chroma:100%;
         --neo-liquid-rim-white:.32;
         --neo-liquid-rim:35%;
-        --neo-liquid-rim-light:1.2;
-        --neo-liquid-rim-width:8px;
+        --neo-liquid-rim-light:1.4;
+        --neo-liquid-rim-width:10px;
         --neo-liquid-edge-contrast:1;
         --neo-liquid-renderer:auto;
         --neo-liquid-quality:auto;
-        --neo-liquid-bend:170%;
+        --neo-liquid-bend:200%;
         --neo-liquid-depth:55%;
-        --neo-liquid-zoom:105%;
+        --neo-liquid-zoom:150%;
         --neo-liquid-lift-zoom:122%;
         --neo-liquid-lift-rim-width:10px;
         --neo-liquid-press-lens:0;
@@ -115,6 +115,7 @@
         --neo-liquid-lighting:0;
         --neo-liquid-edge-contrast:1;
         --neo-liquid-tint:58%;
+        --neo-liquid-panel-tint:80%;
         --neo-liquid-rim:32%;
         --neo-liquid-light-intensity:.5;
         --neo-liquid-press-intensity:30%;
@@ -235,8 +236,8 @@ neo-material-face {
 /* Set the width on the lens itself so its trigger and children keep their
    own optics. Both the renderer and the inner falloff read this value. */
 :where([data-neo-selection=nav] > neo-material-face) {
-    --neo-liquid-rim-width:var(--neo-liquid-nav-rim-width,6px);
-    --neo-liquid-zoom:var(--neo-liquid-nav-zoom,100%);
+    --neo-liquid-rim-width:var(--neo-liquid-nav-rim-width,10px);
+    --neo-liquid-zoom:var(--neo-liquid-nav-zoom,110%);
 }
 :where(neo-material-face[data-panel]) {
     --neo-liquid-rim-width:var(--neo-liquid-panel-rim-width,10px);

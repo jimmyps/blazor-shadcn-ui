@@ -44,7 +44,7 @@ test('Switch previews before commit, Slider and RangeSlider retain native values
     lab('fields',async (page,scene)=>{
         await page.waitForFunction(()=>document.querySelectorAll('neo-field-face[data-ready]').length===3);
         await page.waitForFunction(()=>document.querySelectorAll('neo-field-face[data-rim-taper=light]').length===3);
-        assert.equal(await page.locator('#studio-rim-reach').inputValue(),'80');
+        assert.equal(await page.locator('#studio-rim-reach').inputValue(),'90');
         assert.equal(await page.locator('#studio-rim-bottom-reduction').inputValue(),'20');
         const toggle = scene.getByRole('switch');
         await drag(page,toggle,.7,.08,async()=>{
@@ -131,7 +131,7 @@ test('Crystal highlights taper independently of the lamp, theme and refractive l
         const initial = await reflection();
         assert.match(initial[0],/conic-gradient/);
         assert.match(initial[1],/radial-gradient/);
-        assert.equal(await reach.inputValue(),'80');
+        assert.equal(await reach.inputValue(),'90');
         await reach.fill('51');
         await page.waitForFunction(()=>getComputedStyle(document.querySelector('.studio-play neo-material-face'))
             .getPropertyValue('--neo-liquid-rim-reach').trim()==='51deg');
@@ -196,7 +196,7 @@ test('Crystal highlights taper independently of the lamp, theme and refractive l
         assert.ok(await reach.isDisabled() && await taper.isDisabled() && await reduction.isDisabled());
         assert.equal(await face.getAttribute('data-glass-renderer'),engine);
         await palette('Reset');
-        assert.equal(await reach.inputValue(),'80');
+        assert.equal(await reach.inputValue(),'90');
         assert.ok(await taper.isChecked());
     }));
 
@@ -306,7 +306,7 @@ test('Pale backdrop contrast deepens ivory without raising opacity or washing ou
         const contrast=page.locator('#studio-tint-contrast');
         await scene.locator('img').evaluate(el=>el.decode());
         await scene.locator('.studio-play [data-chroma]').waitFor();
-        assert.equal(await contrast.inputValue(),'75');
+        assert.equal(await contrast.inputValue(),'90');
         const capture=async (y,strength)=>{
             await contrast.fill(String(strength));
             await scroll.evaluate((el,y)=>el.scrollTop=el.querySelector('img').clientWidth*y/1080,y);
@@ -324,17 +324,20 @@ test('Pale backdrop contrast deepens ivory without raising opacity or washing ou
             },(await play.screenshot()).toString('base64'));
         };
         // The third poster is #f6f3ea. Avoid the glyphs, contour and highlight.
-        const flat=await capture(2132,0), rich=await capture(2132,75);
+        const flat=await capture(2132,0), rich=await capture(2132,90);
         assert.ok(flat[1]>=244 && rich[1]<239 && rich[0]-rich[2]>12,JSON.stringify({flat,rich}));
         assert.equal(await page.locator('#studio-tint').inputValue(),'35');
-        assert.match(await page.getByLabel('Theme CSS').inputValue(),/--neo-liquid-tint-contrast: 75%;/);
+        assert.match(await page.getByLabel('Theme CSS').inputValue(),/--neo-liquid-tint-contrast: 90%;/);
         await page.locator('#studio-adaptive-rim').uncheck();
         await page.waitForFunction(()=>!document.querySelector('.studio-play [data-chroma]'));
-        const plain=await capture(2132,75);
+        const plain=await capture(2132,90);
         assert.ok(plain.every((v,i)=>Math.abs(v-rich[i])<=2),JSON.stringify({plain,rich}));
         await page.locator('#studio-adaptive-rim').check();
-        for (const y of [1110,1358]) {
-            const original=await capture(y,0), adjusted=await capture(y,75);
+        // At 150% zoom, sample blue between the enlarged white title and the moon.
+        for (const y of [1110,1410]) {
+            const original=await capture(y,0), adjusted=await capture(y,90);
+            assert.ok(y===1110 ? Math.max(...original)<150 : original[2]-original[0]>100,
+                JSON.stringify({y,original}));
             assert.ok(original.every((v,i)=>Math.abs(v-adjusted[i])<=2),JSON.stringify({y,original,adjusted}));
         }
         await page.getByRole('button',{name:'Dark',exact:true}).click();
@@ -408,15 +411,15 @@ test('Unlit navigation refracts independently of the segmented control',()=>
         const segments = scene.locator('.studio-days [data-neo-selection=segments] > neo-material-face');
         const width = page.locator('#studio-nav-rim-width');
         await scene.locator('.studio-nav neo-material-face[data-glass-mode=enhanced]').waitFor();
-        assert.deepEqual(await bezel(nav),['6px','0']);
-        assert.deepEqual(await bezel(segments),['8px','0']);
+        assert.deepEqual(await bezel(nav),['10px','0']);
+        assert.deepEqual(await bezel(segments),['10px','0']);
         await width.fill('0');
         await scene.locator('.studio-nav neo-material-face[data-glass-mode=frost]').waitFor();
         assert.equal(await segments.getAttribute('data-glass-mode'),'enhanced');
         await width.fill('12');
         await scene.locator('.studio-nav neo-material-face[data-glass-mode=enhanced]').waitFor();
         assert.deepEqual(await bezel(nav),['12px','0']);
-        assert.deepEqual(await bezel(segments),['8px','0']);
+        assert.deepEqual(await bezel(segments),['10px','0']);
         await page.getByRole('button',{name:'Dark',exact:true}).click();
         await page.locator('.neo-studio.dark').waitFor();
         assert.deepEqual(await bezel(nav),['12px','0']);
@@ -984,6 +987,11 @@ test('Liquid Card isolates parent, treatment and palette edits without replacing
         await button('Light').click();
         await button('Full Liquid').click();
         assert.equal(await page.locator('#studio-tint').inputValue(),'35');
+        assert.equal(await page.locator('#studio-tint-contrast').inputValue(),'90');
+        assert.equal(await page.locator('#studio-rim-reach').inputValue(),'90');
+        assert.equal(await page.locator('#studio-rim-width').inputValue(),'10');
+        assert.equal(await page.locator('#studio-zoom').inputValue(),'150');
+        assert.equal(await page.locator('#studio-bend').inputValue(),'200');
         await button('Subtle glass').click();
         assert.equal(await page.locator('#studio-tint').inputValue(),'17');
         assert.match(await theme.inputValue(),/--neo-liquid-card-tint: 84%;/);
@@ -1127,7 +1135,7 @@ test('Lifted navigation zoom and width refit the lens without replacing the rest
         assert.ok(before!==after);
         await page.locator('#studio-lift-rim-width').fill('4');
         assert.ok(after!==await read());
-        assert.equal(await face.evaluate(el=>getComputedStyle(el).getPropertyValue('--neo-liquid-zoom').trim()),'100%');
+        assert.equal(await face.evaluate(el=>getComputedStyle(el).getPropertyValue('--neo-liquid-zoom').trim()),'110%');
         assert.ok(await original.evaluate(c=>c.isConnected));
         assert.equal(await uploads(),1);
     }));
