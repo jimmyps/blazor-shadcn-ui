@@ -27,7 +27,7 @@ Use the Component Lab to test capability. Choose the default treatment by the su
 
 ## Component Lab rollout
 
-The accepted foundation at `1241607` covers Button, Toggle, BottomNav and single-select non-scrollable ToggleGroup. The first three waves below are integrated in the provider-backed [Component Lab](glass.md#component-lab). Keep the raw experiments as visual references. Tune light and dark defaults independently of the rollout. Wave 4 starts with [Input and Textarea](glass-material.md#text-fields). The [Liquid Card study](glass-material.md#liquid-card) brings the first Wave 5 container forward to compare embedded treatments before combining field and floating surfaces in Combobox and pickers. Check both palettes, nested sampling and physical Safari scrolling before choosing defaults for other containers. Preserve one editing target and one lens per field when composing these controls.
+The first three waves are integrated in the provider-backed [Component Lab](glass.md#component-lab). The [Text fields sample](glass-material.md#text-fields) now uses the same [Liquid Card](glass-material.md#liquid-card) as Containers. Keep these samples and the raw experiments as visual references. The next comparison revisits the floating panels from Wave 3 and brings dialogs forward from Wave 5.
 
 | Wave | Component order | What to verify |
 | --- | --- | --- |
@@ -35,10 +35,34 @@ The accepted foundation at `1241607` covers Button, Toggle, BottomNav and single
 | 2 · Choices | Tabs → ButtonGroup → RadioGroup → Checkbox | One moving selection or shared group surface, visible focus, mixed and disabled states |
 | 3 · Floating surfaces | Popover → DropdownMenu → ContextMenu → Select | Trigger handoff, placement, independent dismissal, scoped theme and keyboard focus across portals |
 | 4 · Fields | Input, Textarea, Combobox and pickers | Caret, selection, validation, IME and mobile keyboards |
-| 5 · Larger surfaces | Card (lab) → AppBar, Sidebar, Dialog, Sheet and Drawer | Contrast and frame pacing with text moving underneath |
+| 5 · Larger surfaces | Card (lab) → Dialog and AlertDialog → Sheet and Drawer → AppBar and Sidebar | Contrast and frame pacing with text moving underneath |
 | 6 · Composite controls | Pagination, Calendar, grids and editors | Reuse action, field and panel treatments. Adding data rows should add no lenses. |
 
 Keep the public Razor API, bindings and Classic rendering stable. Add each family to the provider-backed Component Lab with live presets, inheritable dark overrides and CSS export. Reuse browser primitives for movement and keep per-frame work out of Blazor. Compare held and resting frames, drag intervals, map fits, uploads and cleanup in Chromium and WebKit. Physical Safari scrolling, high-refresh displays, screen readers and power measurements remain parallel release checks.
+
+### Next milestone — floating panels and dialogs
+
+**1. Compare the existing popups.** In `/experiments/neoui?demo=overlays`, put the Select, DropdownMenu, ContextMenu and Popover examples on the shared Liquid Card. Compare the same open panel over bare artwork and over the Card in both palettes. Keep the current compact panel as the baseline (19px radius, 10px rim, 100% zoom, 70% light and 80% dark tint). Let the Lab adjust the panel separately from its trigger and the Card. Start with the Info popover and the Actions submenu so both a single panel and a nested branch are visible during review.
+
+- Reuse [panel.js](../../src/NeoUI.Blazor/wwwroot/glass/panel.js) for anchored placement handoff, inherited theme and motion. Preserve synchronized label reveal, keyboard access during motion and the in-place fade of nested menus.
+- Check the actual layers behind each portal. A popup crossing the edge of a Card should sample the Card only where it overlaps. Check a submenu over its parent, flipped placement near a viewport edge, and scrolling while open. Use CSS frost where WebGL cannot reconstruct the visible backdrop.
+- Exercise Combobox and DatePicker as Popover consumers before changing shared defaults.
+
+**2. Add Dialog and AlertDialog.** Start a Dialogs sample with an editable album, a popover inside the form and a discard confirmation. Cover both Default and Form dialog variants and the service-driven DialogHost. Use the Card optics as a starting point (28px radius, 12px rim, 9px frost, 60% light and 68% dark tint, lighting in light mode only). Compare the dialog, its embedded controls and the dimming backdrop independently. Keep the backdrop a simple scrim and give the dialog content one decorative glass face.
+
+- Carry the scoped material, palette and CSS variables across the portal, including when the dialog opens from a menu that immediately unmounts. Keep consumer Razor markup unchanged.
+- Keep the existing DialogPortal, DialogOverlay and DialogContentPrimitive responsible for stacking, focus, scroll locking and dismissal. Preserve the alert's default protection against outside clicks. Escape should dismiss only the top eligible layer, returning focus to the right control without losing draft text or selection.
+- Review a restrained fade and scale for centered dialogs. Respect reduced motion, reduced transparency and forced colors. Exercise the current CSS fallback above 800px width, 640px height or 180,000 CSS square pixels before considering a larger lens budget.
+
+**3. Extend to Sheet and Drawer.** Reuse the modal appearance after the dialog comparison. Preserve edge entry, drag, snap points and cancellation. Test resizing, mobile keyboards and scrolling content. Keep Tooltip and HoverCard as a separate compact-surface review.
+
+**Acceptance checks.** Capture matching light and dark frames over ivory, an image and moving text. Compare Chromium SVG and WebKit WebGL 2 with the current implementation on the same device. Record median and p95 frame intervals, texture uploads and idle draws during open, movement and close. Verify repeated open/close cycles leave no active lenses, listeners or scroll locks. Run the existing portal, trigger and menu checks before and after each change, then add coverage for nested modal focus and cleanup. Include physical Safari and touch review before settling the defaults.
+
+```sh
+NEOUI_DEMO_URL=http://127.0.0.1:3000 node --test --test-name-pattern='Portals inherit|Liquid press style|Liquid menu branches' tests/browser/materials-families.spec.mjs
+```
+
+Repeat with `NEOUI_WEBKIT=1`. At `3f2aaf8` all three checks passed in both Chromium and Playwright WebKit against the WebAssembly demo. This establishes the existing popup behavior. Dialog coverage, visual comparisons and hardware performance measurements are still pending.
 
 ### Rollout checks
 
@@ -268,7 +292,7 @@ Use the device results and both component integrations to decide whether to offe
 
 ## After milestone 4 — component rollout
 
-Follow the [Component Lab waves](#component-lab-rollout) above. Follow-on candidates include QuantityStepper and Rating for small controls, Menubar, SplitButton, Tooltip, HoverCard and Toast for overlays, InputGroup, MultiSelect and TagInput for fields and NavigationMenu, ResponsiveNav and AlertDialog for app surfaces. Let labels, separators and layout helpers inherit foreground and spacing without creating more renderers. Release decisions remain separate from opt-in feature-branch integration. Record whether each family owns a surface, shares a parent or uses CSS. Label, Typography, Separator and layout helpers inherit the surrounding material. Evaluate a scrolling application with a header, actions and bottom bar together before broad release.
+Follow the [Component Lab waves](#component-lab-rollout) above. Follow-on candidates include QuantityStepper and Rating for small controls, Menubar, SplitButton, Tooltip, HoverCard and Toast for overlays, InputGroup, MultiSelect and TagInput for fields and the app surfaces NavigationMenu and ResponsiveNav. Let labels, separators and layout helpers inherit foreground and spacing without creating more renderers. Release decisions remain separate from opt-in feature-branch integration. Record whether each family owns a surface, shares a parent or uses CSS. Label, Typography, Separator and layout helpers inherit the surrounding material. Evaluate a scrolling application with a header, actions and bottom bar together before broad release.
 
 ## Accepted experiment — directional lighting on larger surfaces
 
