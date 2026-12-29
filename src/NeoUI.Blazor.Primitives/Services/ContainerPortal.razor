@@ -1,0 +1,37 @@
+@namespace NeoUI.Blazor.Primitives.Services
+@implements IDisposable
+@inject IPortalService Portals
+
+@* Mount only while open. Keep the same fragment and element references across edits. *@
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = null!;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public Func<Task>? OnRendered { get; set; }
+    [CascadingParameter] private PortalRenderContext? Host { get; set; }
+    private bool registered;
+
+    protected override void OnParametersSet()
+    {
+        if (!registered)
+        {
+            registered = true;
+            if (OnRendered != null) Portals.OnPortalRendered += Rendered;
+            Portals.RegisterPortal(Id, PortalCategory.Container, builder => builder.AddContent(0, ChildContent));
+        }
+        else if (Host is not { Category: PortalCategory.Container, IsRendering: true })
+        {
+            Portals.RefreshPortal(Id);
+        }
+    }
+
+    private void Rendered(string id)
+    {
+        if (id == Id && OnRendered != null) _ = InvokeAsync(OnRendered);
+    }
+
+    public void Dispose()
+    {
+        Portals.OnPortalRendered -= Rendered;
+        if (registered) Portals.UnregisterPortal(Id);
+    }
+}

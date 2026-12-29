@@ -137,19 +137,8 @@
         }
     }
 
-    private void HandleContextStateChanged()
-    {
-        if (!Context.IsOpen && _isInitialized)
-        {
-            // SheetPrimitive closed, clean up
-            _ = Task.Run(async () =>
-            {
-                await CleanupAsync();
-            });
-        }
-
-        StateHasChanged();
-    }
+    // The rendered close path (or disposal when the portal unmounts) owns cleanup.
+    private void HandleContextStateChanged() => StateHasChanged();
 
     private async Task HandleKeyDown(KeyboardEventArgs args)
     {
@@ -189,6 +178,7 @@
             {
                 // Cleanup may already be disposed
             }
+            await _scrollLockCleanup.DisposeAsync();
             _scrollLockCleanup = null;
         }
 

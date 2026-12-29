@@ -8,17 +8,24 @@ export function bindDialog(face) {
     const scope = document.querySelector('[data-neo-dialog-scope="' + CSS.escape(face.dataset.dialog) + '"]');
     const portal = dialog.closest('[data-portal-id]');
     if (!scope || !portal) return;
-    face.neoAnchor = scope;
-    const alert = dialog.getAttribute('role') === 'alertdialog';
+    const edge = dialog.dataset.neoModal;
+    const id = CSS.escape(face.dataset.dialog);
+    const trigger = edge === 'drawer' ? document.querySelector(`[data-neo-drawer-trigger="${id}"]`) : null;
+    // A drawer can be declared beside its launch Card. Include that Card in
+    // WebGL's backdrop stack while keeping tokens at the declaration site.
+    face.neoAnchor = trigger && scope.parentElement.contains(trigger) ? trigger : scope;
+    const profile = edge || (dialog.getAttribute('role') === 'alertdialog' ? 'alert' : null);
+    const prefix = profile && `--neo-liquid-${profile}-`;
+    const interior = edge ? dialog.querySelector(':scope > [data-neo-panel-body]') : dialog;
     let inherited = new Map(), surface = new Map(), controls = new Map();
 
     function update() {
         const tokens = portalTokens(scope);
         const nextSurface = new Map(), nextControls = new Map();
-        // AlertDialog inherits the dialog profile unless overridden.
-        if (alert) for (const [name, value] of tokens) {
-            if (name.startsWith('--neo-liquid-alert-'))
-                tokens.set(name.replace('--neo-liquid-alert-', '--neo-liquid-dialog-'), value);
+        // Modal variants override only the tokens they specify.
+        if (prefix) for (const [name, value] of tokens) {
+            if (name.startsWith(prefix))
+                tokens.set(name.replace(prefix, '--neo-liquid-dialog-'), value);
         }
         for (const [name, value] of tokens) {
             if (name.startsWith('--neo-liquid-dialog-control-'))
@@ -28,26 +35,53 @@ export function bindDialog(face) {
         }
         inherited = applyTokens(portal.style, inherited, tokens);
         surface = applyTokens(chrome.style, surface, nextSurface);
-        controls = applyTokens(dialog.style, controls, nextControls);
+        controls = applyTokens(interior.style, controls, nextControls);
         portal.dataset.palette = palette(scope);
     }
     const theme = new MutationObserver(update);
     for (let el = scope.parentElement; el; el = el.parentElement)
         theme.observe(el, {attributeFilter:['style','class','data-palette']});
     update();
-    // The entry scale changes screen bounds without firing ResizeObserver.
+    const releaseEdge = edge && bindEdge(dialog, portal,
+        trigger?.querySelector('button') ?? document.querySelector(`[aria-controls="${id}"]`));
+    // Entry transforms change screen bounds without firing ResizeObserver.
     // Refit once at rest instead of updating the filter every frame.
     const settled = event => {
-        if (event.target === dialog && event.animationName === 'neo-dialog-enter') face.binding?.refresh();
+        if (event.target === dialog && ['neo-dialog-enter','neo-edge-enter'].includes(event.animationName)) face.binding?.refresh();
     };
     dialog.addEventListener('animationend', settled);
     return () => {
         dialog.removeEventListener('animationend', settled);
+        releaseEdge?.();
         theme.disconnect();
         delete face.neoAnchor;
         delete portal.dataset.palette;
         applyTokens(portal.style, inherited, new Map());
         applyTokens(chrome.style, surface, new Map());
-        applyTokens(dialog.style, controls, new Map());
+        applyTokens(interior.style, controls, new Map());
+    };
+}
+
+// Keep both ends of a fixed panel inside the keyboard-reduced viewport.
+// Updating the portal leaves the drawer's own snap height under drag control.
+function bindEdge(dialog, portal, opener) {
+    const viewport = window.visualViewport;
+    function fit() {
+        if (!viewport || viewport.scale !== 1) return;
+        portal.style.setProperty('--neo-view-height', viewport.height + 'px');
+        portal.style.setProperty('--neo-view-top', viewport.offsetTop + 'px');
+        portal.style.setProperty('--neo-view-bottom', Math.max(0, innerHeight - viewport.height - viewport.offsetTop) + 'px');
+        const field = document.activeElement;
+        if (dialog.contains(field) && field.matches('input,textarea,[contenteditable=true]'))
+            field.scrollIntoView({block:'nearest', inline:'nearest'});
+    }
+    fit();
+    viewport?.addEventListener('resize', fit);
+    viewport?.addEventListener('scroll', fit);
+    return () => {
+        viewport?.removeEventListener('resize', fit);
+        viewport?.removeEventListener('scroll', fit);
+        if (opener?.isConnected && (document.activeElement === document.body || dialog.contains(document.activeElement)))
+            opener.focus({preventScroll:true});
     };
 }

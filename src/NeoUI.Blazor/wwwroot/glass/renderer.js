@@ -747,6 +747,7 @@ export function mount(element, options={}, features) {
     state.visibility=()=>paint(state);document.addEventListener('visibilitychange',state.visibility);
     // A changed label can move its siblings without changing their sizes.
     state.resize=new ResizeObserver(()=>{
+        if (state.panel && element.parentElement?.parentElement?.hasAttribute('data-neo-resizing')) return;
         if (!state.selectionController && state.localBackdrop && !(state.control && state.useNative)) invalidateScene();
         else state.changed();
     });

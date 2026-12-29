@@ -931,6 +931,58 @@ neo-material-face[data-panel] {
 [data-neo-scrim=Liquid]:not(:has(+ [data-neo-custom-motion])) {
     animation:neo-scrim-enter var(--neo-liquid-dialog-open,200ms) ease-out;
 }
+/* Edge panels use the same face and control tokens as Dialog. Keep the
+   decorative face outside the scrolling content and move the panel as a unit. */
+[data-neo-dialog=Liquid][data-neo-edge] {
+    --edge-inset:var(--neo-liquid-dialog-inset,10px);
+    --edge-height:calc(var(--neo-view-height,100dvh) - 2 * var(--edge-inset));
+    position:fixed;
+    inset:auto var(--edge-inset);
+    display:flex; flex-direction:column; gap:0;
+    max-width:calc(100vw - 2 * var(--edge-inset));
+    max-height:var(--edge-height);
+    transition:none;
+    animation:neo-edge-enter var(--neo-liquid-dialog-open,280ms) cubic-bezier(.22,.78,.22,1);
+}
+[data-neo-modal=sheet][data-neo-dialog=Liquid] { padding:0; }
+[data-neo-modal=sheet] > [data-neo-panel-body] { padding:1.5rem; }
+[data-neo-edge] > [data-neo-panel-body] {
+    overflow:auto; min-height:0; overscroll-behavior:contain;
+    border-radius:inherit; scroll-padding-block:1rem;
+}
+[data-neo-dialog=Liquid]:is([data-neo-edge=left],[data-neo-edge=right]) {
+    top:calc(var(--edge-inset) + var(--neo-view-top,0px));
+    height:var(--edge-height); width:min(90vw,24rem);
+}
+[data-neo-dialog=Liquid][data-neo-edge=left] { right:auto; --edge-x:calc(-100% - var(--edge-inset)); }
+[data-neo-dialog=Liquid][data-neo-edge=right] { left:auto; --edge-x:calc(100% + var(--edge-inset)); }
+[data-neo-dialog=Liquid][data-neo-edge=top] {
+    top:calc(var(--edge-inset) + var(--neo-view-top,0px)); --edge-y:calc(-100% - var(--edge-inset));
+}
+[data-neo-dialog=Liquid][data-neo-edge=bottom] {
+    bottom:calc(var(--edge-inset) + var(--neo-view-bottom,0px)); --edge-y:calc(100% + var(--edge-inset));
+}
+[data-neo-modal=drawer][data-neo-edge=bottom] {
+    height:var(--neo-drag-height,calc(var(--neo-view-height,100dvh) * var(--neo-snap) / 100));
+}
+[data-neo-modal=drawer] > [data-drawer-handle] {
+    display:grid; place-items:center; padding:13px 0; background:transparent;
+    touch-action:none; user-select:none; -webkit-user-select:none;
+}
+[data-neo-modal=drawer] > [data-drawer-handle] > div {
+    width:var(--neo-liquid-drawer-handle-width,42px); height:var(--neo-liquid-drawer-handle-height,5px);
+    background:color-mix(in srgb,currentColor 30%,transparent); border-radius:999px;
+}
+/* During a continuous height change use live frost and retain the rim.
+   The final snap refreshes the displacement map once at its settled size. */
+[data-neo-modal=drawer][data-neo-resizing] > [data-neo-chrome=card] .neo-glass-surface {
+    background:currentColor;
+    -webkit-backdrop-filter:blur(var(--neo-liquid-frost)) saturate(var(--neo-liquid-saturation)) !important;
+    backdrop-filter:blur(var(--neo-liquid-frost)) saturate(var(--neo-liquid-saturation)) !important;
+}
+[data-neo-modal=drawer][data-neo-resizing] > [data-neo-chrome=card] .neo-glass-surface::after { background:transparent; }
+[data-neo-modal=drawer][data-neo-resizing] > [data-neo-chrome=card] canvas { visibility:hidden; }
+@keyframes neo-edge-enter { from { translate:var(--edge-x,0px) var(--edge-y,0px); } }
 @keyframes neo-dialog-enter {
     from { opacity:0; scale:var(--neo-liquid-dialog-scale,96%); }
 }

@@ -1,23 +1,46 @@
 @namespace NeoUI.Blazor
 @using NeoUI.Icons.Lucide
 @inject ILocalizer Localizer
+@inject IPortalService Portals
 
 @*
     Styled SheetContent component with shadcn/ui classes and side-specific animations.
     Includes overlay, sheet panel, and close button.
 *@
 
+@if (Liquid)
+{
+    <span hidden data-neo-dialog-scope="@(Context!.ContentId)"></span>
+}
 <SheetPortal>
-    <SheetOverlay data-slot="overlay" class="fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+    <SheetOverlay style="@(Liquid ? $"z-index:{OverlayZIndex}" : null)" data-neo-scrim="@(Liquid ? "Liquid" : null)" data-slot="overlay" class="fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
 
     <SheetContentPrimitive
+        style="@(Liquid ? $"z-index:{OverlayZIndex + 1}" : null)"
+        data-neo-dialog="@(Liquid ? "Liquid" : null)"
+        data-neo-modal="@(Liquid ? "sheet" : null)"
+        data-neo-edge="@(Liquid ? (Side ?? Context!.Side).ToString().ToLowerInvariant() : null)"
         class="@GetClassNames()"
         CloseOnEscape="@CloseOnEscape"
         TrapFocus="@TrapFocus"
         LockScroll="@LockScroll"
         OnEscapeKeyDown="@OnEscapeKeyDown"
         @attributes="AdditionalAttributes">
-        @ChildContent
+        @if (Liquid)
+        {
+            <div data-neo-chrome="card" data-neo-material="Liquid" inert aria-hidden="true">
+                <neo-material-face data-dialog="@(Context!.ContentId)" aria-hidden="true" inert></neo-material-face>
+            </div>
+            <div data-neo-panel-body>
+                <CascadingValue Name="StyleVariant" Value="_styleVariant">
+                    <CascadingValue Value="Material">@ChildContent</CascadingValue>
+                </CascadingValue>
+            </div>
+        }
+        else
+        {
+            @ChildContent
+        }
 
         @if (ShowClose)
         {
@@ -30,6 +53,10 @@
 </SheetPortal>
 
 @code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private int OverlayZIndex => Portals.ModalOverlayZIndex($"{Context!.Id}-portal");
+    private bool Liquid => Material == MaterialPreset.Liquid;
+
     [CascadingParameter]
     private SheetContext? Context { get; set; }
 

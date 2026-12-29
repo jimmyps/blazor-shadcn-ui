@@ -27,7 +27,7 @@ internal sealed record StudioSetting(string Key, string Label, int Initial, int 
 
 internal sealed record StudioGroup(string Name, string Icon, params StudioSetting[] Fields);
 
-internal enum StudioSurface { Standalone, Card, Notification, CompactPopup, ContainerPopup, OverlayTriggers, EmbeddedTriggers, EmbeddedEditors, Dialog, Alert, DialogControls, Backdrop, Full, Subtle, Translucent, Recessed }
+internal enum StudioSurface { Standalone, Card, Notification, CompactPopup, ContainerPopup, OverlayTriggers, EmbeddedTriggers, EmbeddedEditors, Dialog, Alert, DialogControls, Backdrop, Sheet, SheetControls, SheetBackdrop, Drawer, DrawerControls, DrawerBackdrop, Full, Subtle, Translucent, Recessed }
 
 internal sealed class StudioSettings
 {
@@ -245,7 +245,7 @@ internal sealed class StudioSettings
         return [..groups, Focus with { Fields = focus.ToArray() }];
     }
 
-    private static StudioGroup[] DialogGroups()
+    private static StudioGroup[] DialogGroups(StudioSurface surface)
     {
         var groups = ContainerGroups(StudioSurface.Card);
         groups[0] = groups[0] with { Fields = groups[0].Fields.Select(f => f.Key switch
@@ -254,6 +254,20 @@ internal sealed class StudioSettings
             "radius" => f with { Label = "Corner radius" },
             _ => f
         }).ToArray() };
+        if (surface is StudioSurface.Sheet or StudioSurface.Drawer)
+        {
+            var motion = new List<StudioSetting> {
+                new("inset", "Edge inset", 10, 0, 32, "px"),
+                new("open", "Slide duration", 280, 0, 600, "ms")
+            };
+            if (surface == StudioSurface.Drawer)
+            {
+                motion.Add(new("snap", "Snap duration", 300, 0, 600, "ms"));
+                motion.Add(new("handle-width", "Handle width", 42, 16, 120, "px"));
+                motion.Add(new("handle-height", "Handle thickness", 5, 2, 10, "px"));
+            }
+            return [new("Layout & motion", "panels-top-left", motion.ToArray()), ..groups];
+        }
         return [..groups, new("Entry motion", "panels-top-left",
             new("open", "Open duration", 200, 0, 500, "ms"),
             new("scale", "Starting scale", 96, 85, 100))];
@@ -270,11 +284,11 @@ internal sealed class StudioSettings
         Groups = surface switch
         {
             StudioSurface.Standalone => CreateGroups(preset),
-            StudioSurface.Dialog or StudioSurface.Alert => DialogGroups(),
-            StudioSurface.DialogControls => DialogControlGroups(),
+            StudioSurface.Dialog or StudioSurface.Alert or StudioSurface.Sheet or StudioSurface.Drawer => DialogGroups(surface),
+            StudioSurface.DialogControls or StudioSurface.SheetControls or StudioSurface.DrawerControls => DialogControlGroups(),
             StudioSurface.EmbeddedEditors => WithSubtleNight(CreateGroups(preset)),
             StudioSurface.EmbeddedTriggers => WithSubtleNight(OverlayGroups(StudioSurface.OverlayTriggers)),
-            StudioSurface.Backdrop => [new("Backdrop", "layers",
+            StudioSurface.Backdrop or StudioSurface.SheetBackdrop or StudioSurface.DrawerBackdrop => [new("Backdrop", "layers",
                 new("scrim", "Dimming", 28, 0, 90, Night: 40),
                 new("blur", "Backdrop blur", 2, 0, 20, "px"))],
             StudioSurface.CompactPopup or StudioSurface.ContainerPopup or StudioSurface.OverlayTriggers => OverlayGroups(surface),
@@ -385,6 +399,10 @@ internal sealed class StudioSettings
             StudioSurface.CompactPopup or StudioSurface.ContainerPopup => "liquid-panel",
             StudioSurface.Dialog or StudioSurface.Backdrop => "liquid-dialog",
             StudioSurface.Alert => "liquid-alert",
+            StudioSurface.Sheet or StudioSurface.SheetBackdrop => "liquid-sheet",
+            StudioSurface.Drawer or StudioSurface.DrawerBackdrop => "liquid-drawer",
+            StudioSurface.SheetControls => "liquid-sheet-control",
+            StudioSurface.DrawerControls => "liquid-drawer-control",
             StudioSurface.DialogControls => "liquid-dialog-control",
             _ => _preset.ToString().ToLowerInvariant()
         };

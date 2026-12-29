@@ -142,6 +142,8 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
             this.theme = new MutationObserver(records => {
                 const changed = records.some(({target,attributeName,oldValue}) => {
                     if (target === this) return this.pressLens || this.pressTint;
+                    // A drawer height write changes geometry only. Refit the face once at rest.
+                    if (attributeName === 'style' && target.hasAttribute('data-neo-resizing')) return false;
                     if (target !== owner) return true;
                     if (attributeName !== 'style') return this.adaptive || scope.includes(attributeName);
                     return !owner.style.getPropertyValue('--press-transform') && !oldValue?.includes('--press-transform');

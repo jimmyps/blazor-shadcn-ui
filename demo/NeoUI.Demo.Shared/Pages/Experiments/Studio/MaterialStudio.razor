@@ -24,6 +24,7 @@
                 <a href="/experiments/neoui?demo=choices" aria-current="@(Demo == "choices" ? "page" : null)">Choices</a>
                 <a href="/experiments/neoui?demo=overlays" aria-current="@(Demo == "overlays" ? "page" : null)">Overlays</a>
                 <a href="/experiments/neoui?demo=dialogs" aria-current="@(Dialogs ? "page" : null)">Dialogs</a>
+                <a href="/experiments/neoui?demo=sheets" aria-current="@(Sheets ? "page" : null)">Sheet &amp; Drawer</a>
                 <a href="/experiments/neoui?demo=containers" aria-current="@(Containers ? "page" : null)">Containers</a>
                 <a href="/experiments/neoui?demo=notifications" aria-current="@(Notification ? "page" : null)">Notifications</a>
                 <a href="/experiments/neoui?demo=editors" aria-current="@(Demo == "editors" ? "page" : null)">Text fields</a>
@@ -46,7 +47,7 @@
                 <span class="studio-engine" aria-label="Active renderer">
                     @if (LiquidDialogs)
                     {
-                        <span class="dialog-engine">Dialog <b></b></span>
+                        <span class="dialog-engine">@(Sheets ? "Panel" : "Dialog") <b></b></span>
                     }
                     else if (LiquidCard || LiquidEditors || (LiquidOverlays && ShowOverlayCard))
                     {
@@ -81,6 +82,7 @@
                     }
                     @if (Floating) { <FloatingStudio /> }
                     else if (Dialogs) { <DialogStudio /> }
+                    else if (Sheets) { <SheetStudio Side="SheetEdge" Direction="DrawerEdge" InitialSnap="InitialSnap" Compact="@(LiquidDialogs && CompactSheet)" /> }
                     else if (Containers) { <ContainerStudio /> }
                     else if (Notification) { <NotificationStudio /> }
                     else if (Demo == "fields") { <FieldStudio /> }
@@ -151,7 +153,7 @@
                     }
                     @if (Preset == MaterialPreset.Liquid)
                     {
-                        <span><LucideIcon Name="pointer" Size="16" /> @(Notification ? "Expand the notification" : Containers ? "Edit the album" : Demo == "editors" ? "Edit the caption" : Dialogs ? "Open a dialog" : Demo == "overlays" ? "Open a menu" : Selection ? "Drag either selection" : "Press and drag a control")</span>
+                        <span><LucideIcon Name="pointer" Size="16" /> @(Notification ? "Expand the notification" : Containers ? "Edit the album" : Demo == "editors" ? "Edit the caption" : Sheets ? "Open a panel" : Dialogs ? "Open a dialog" : Demo == "overlays" ? "Open a menu" : Selection ? "Drag either selection" : "Press and drag a control")</span>
                     }
                 </div>
             }
@@ -171,7 +173,62 @@
                     </button>
                 }
             </div>
-            @if (LiquidDialogs)
+            @if (Sheets)
+            {
+                <h3 class="container-label">Customize</h3>
+                <div class="container-target" role="group" aria-label="Panel">
+                    <button aria-pressed="@Flag(!EditDrawer)" @onclick="() => EditDrawer = false">Sheet</button>
+                    <button aria-pressed="@Flag(EditDrawer)" @onclick="() => EditDrawer = true">Drawer</button>
+                </div>
+                <div class="studio-line edge-choice">
+                    <label for="studio-edge">Open from</label>
+                    @if (EditDrawer)
+                    {
+                        <select id="studio-edge" @bind="DrawerEdge">
+                            @foreach (var edge in Enum.GetValues<DrawerDirection>()) { <option value="@edge">@edge</option> }
+                        </select>
+                    }
+                    else
+                    {
+                        <select id="studio-edge" @bind="SheetEdge">
+                            @foreach (var edge in Enum.GetValues<SheetSide>()) { <option value="@edge">@edge</option> }
+                        </select>
+                    }
+                </div>
+                @if (LiquidDialogs && !EditDrawer)
+                {
+                    <div class="studio-line edge-choice">
+                        <label for="studio-compact-sheet">Compact preview</label>
+                        <input type="checkbox" id="studio-compact-sheet" @bind="CompactSheet" />
+                    </div>
+                }
+                @if (EditDrawer && DrawerEdge == DrawerDirection.Bottom)
+                {
+                    <div class="studio-line edge-choice">
+                        <label for="studio-snap-index">Initial snap</label>
+                        <select id="studio-snap-index" @bind="InitialSnap">
+                            <option value="0">40%</option><option value="1">65%</option><option value="2">90%</option>
+                        </select>
+                    </div>
+                }
+                @if (LiquidDialogs)
+                {
+                    <div class="container-target overlay-target" role="group" aria-label="Customize">
+                        @foreach (var target in Enum.GetValues<EdgeTarget>())
+                        {
+                            <button aria-pressed="@Flag(EdgeLayer == target)" @onclick="() => EdgeLayer = target">@target</button>
+                        }
+                    </div>
+                    <p class="studio-tip dialog-tip">@(EdgeLayer switch
+                    {
+                        EdgeTarget.Controls => "Adjust button fills, text fields and focus inside this panel.",
+                        EdgeTarget.Backdrop => "Set the dimming and blur behind this panel.",
+                        _ when EditDrawer && DrawerEdge == DrawerDirection.Bottom => "Drag the handle to change height. Scroll the photos independently.",
+                        _ => "Adjust the edge inset, entry motion and glass. Large panels use CSS frost."
+                    })</p>
+                }
+            }
+            else if (LiquidDialogs)
             {
                 <h3 class="container-label">Customize</h3>
                 <div class="container-choices" role="group" aria-label="Customize">
@@ -233,7 +290,7 @@
                 </div>
                 <p class="studio-tip">@(EditCard ? "Card settings apply across all four treatments." : $"Editing {TreatmentLabel(Treatment)}. Each treatment keeps its own settings.")</p>
             }
-            else if (Extended && !Floating && !Containers && !Notification && !Dialogs)
+            else if (Extended && !Floating && !Containers && !Notification && !Dialogs && !Sheets)
             {
                 <div class="studio-field">
                     <div class="studio-line">
@@ -401,7 +458,7 @@
         </aside>
     </main>
     @* The context backdrop is attached to body. Keep portals outside the sticky preview's stacking context. *@
-    @if (Dialogs) { <ContainerPortalHost /> }
+    @if (Dialogs || Sheets) { <ContainerPortalHost /> }
     <div style="@(LiquidCard || LiquidOverlays || LiquidDialogs ? null : Settings.Variables(Dark))"><OverlayPortalHost /></div>
 </div>
 
@@ -447,7 +504,18 @@
         return settings;
     }
     private bool Dialogs => Demo == "dialogs";
-    private bool LiquidDialogs => Dialogs && Preset == MaterialPreset.Liquid;
+    private bool Sheets => Demo == "sheets";
+    private bool LiquidDialogs => (Dialogs || Sheets) && Preset == MaterialPreset.Liquid;
+    private enum EdgeTarget { Surface, Controls, Backdrop }
+    private EdgeTarget EdgeLayer;
+    private bool EditDrawer;
+    private bool CompactSheet = true;
+    private SheetSide SheetEdge = SheetSide.Left;
+    private DrawerDirection DrawerEdge = DrawerDirection.Bottom;
+    private int InitialSnap;
+    private static readonly StudioSurface[] SheetLayers = [StudioSurface.Sheet, StudioSurface.SheetControls, StudioSurface.SheetBackdrop];
+    private static readonly StudioSurface[] DrawerLayers = [StudioSurface.Drawer, StudioSurface.DrawerControls, StudioSurface.DrawerBackdrop];
+    private IEnumerable<StudioSurface> ModalLayers => Sheets ? SheetLayers.Concat(DrawerLayers) : DialogLayers;
     private static readonly StudioSurface[] DialogLayers = [StudioSurface.Dialog, StudioSurface.Alert, StudioSurface.DialogControls, StudioSurface.Backdrop];
     private StudioSurface DialogLayer = StudioSurface.Dialog;
     private bool Notification => Demo == "notifications";
@@ -487,6 +555,7 @@
     private StudioSettings Settings => Preset != MaterialPreset.Liquid ? Profiles[Preset] : Demo switch
     {
         "dialogs" => Layer(DialogLayer),
+        "sheets" => Layer((EditDrawer ? DrawerLayers : SheetLayers)[(int)EdgeLayer]),
         "editors" => Layer(StudioSurface.EmbeddedEditors),
         "overlays" => OverlaySettings,
         "notifications" => Layer(StudioSurface.Notification),
@@ -498,7 +567,7 @@
     {
         get
         {
-            if (LiquidDialogs) return CardSettings.Variables(Dark) + string.Concat(DialogLayers.Select(l => Layer(l).Variables(Dark)));
+            if (LiquidDialogs) return CardSettings.Variables(Dark) + string.Concat(ModalLayers.Select(l => Layer(l).Variables(Dark)));
             if (LiquidOverlays) return CardSettings.Variables(Dark) + TriggerSettings.Variables(Dark) + PopupSettings.Variables(Dark);
             return (LiquidCard || LiquidEditors ? CardSettings.Variables(Dark) : "") +
                 (LiquidCard ? Layer(Treatment) : Settings).Variables(Dark);
@@ -560,10 +629,11 @@
         await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/studio/selection-trace.js");
     }
 
-    private bool Extended => Dialogs || Floating || Notification || Containers || Demo is "fields" or "choices" or "overlays" or "editors";
+    private bool Extended => Sheets || Dialogs || Floating || Notification || Containers || Demo is "fields" or "choices" or "overlays" or "editors";
     private string Heading => Demo switch
     {
         "dialogs" => "Dialogs",
+        "sheets" => "Sheet & Drawer",
         "floating" => "Floating controls",
         "notifications" => "Notifications", "containers" => "Containers", "editors" => "Text fields", "fields" => "Sliders & switch", "choices" => "Choices", "overlays" => "Overlays",
         "selection" => "Nav & segments", _ => "Button & Toggle"
@@ -640,7 +710,7 @@
     {
         get
         {
-            if (LiquidDialogs) return Export("", DialogLayers.Select(Layer).ToArray());
+            if (LiquidDialogs) return Export("", ModalLayers.Select(Layer).ToArray());
             if (LiquidOverlays) return ShowOverlayCard
                 ? Export("", CardSettings, PopupSettings) + "\n" + Export(" [data-neo-card=Liquid]", TriggerSettings)
                 : Export("", CardSettings, PopupSettings, TriggerSettings);

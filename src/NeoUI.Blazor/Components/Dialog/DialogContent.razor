@@ -130,42 +130,8 @@
     [Parameter]
     public EventCallback<KeyboardEventArgs> OnEscapeKeyDown { get; set; }
 
-    /// <summary>
-    /// Gets the nesting depth of this dialog based on portal registration order.
-    /// Returns 0 for the first dialog, 1 for a dialog nested within it, etc.
-    /// </summary>
-    private int GetDialogDepth()
-    {
-        if (Context == null) return 0;
-
-        var portalId = $"{Context.Id}-portal";
-        var depth = PortalService.GetPortalDepth(portalId);
-        return Math.Max(0, depth);
-    }
-
-    /// <summary>
-    /// Calculates the z-index for the dialog overlay based on nesting depth.
-    /// Formula: Max(Base overlay z-index, previous content z-index) + (depth * 2)
-    /// For depth 0: Max(DialogOverlay, DialogContent - 2) + 0
-    /// For depth 1: Max(DialogOverlay, DialogContent) + 2
-    /// This ensures each nested dialog's overlay appears above the previous dialog's content.
-    /// </summary>
-    private int GetEffectiveOverlayZIndex()
-    {
-        var depth = GetDialogDepth();
-        var lastContentZIndex = ZIndexLevels.DialogContent + ((depth - 1) * 2);
-        return Math.Max(ZIndexLevels.DialogOverlay, lastContentZIndex) + (depth * 2);
-    }
-
-    /// <summary>
-    /// Calculates the z-index for the dialog content based on nesting depth.
-    /// Formula: Base content z-index + (depth * 2)
-    /// Content is always overlay z-index + 1 to appear above its overlay.
-    /// </summary>
-    private int GetEffectiveContentZIndex()
-    {
-        return GetEffectiveOverlayZIndex() + 1;
-    }
+    private int GetEffectiveOverlayZIndex() => PortalService.ModalOverlayZIndex($"{Context.Id}-portal");
+    private int GetEffectiveContentZIndex() => GetEffectiveOverlayZIndex() + 1;
 
     /// <summary>
     /// Gets the computed CSS classes for the dialog content.

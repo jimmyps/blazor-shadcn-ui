@@ -3,29 +3,66 @@
 @using Microsoft.JSInterop
 @using System.Globalization
 @inject IFocusManager FocusManager
+@inject IPortalService Portals
 @inject IJSRuntime JS
 @inject ILogger<DrawerContent> Logger
 @implements IAsyncDisposable
 
 @if (Context?.IsOpen == true)
 {
-    @* Overlay *@
-    <div class="fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
-         data-slot="overlay"
+    @if (Liquid)
+    {
+        <span hidden data-neo-dialog-scope="@Context.Id"></span>
+        <ContainerPortal Id="@Context.Id" OnRendered="InitializeAsync">
+            <CascadingValue Value="Context">
+                <CascadingValue Name="StyleVariant" Value="_styleVariant">
+                    <CascadingValue Value="Material">
+                        @Overlay
+                        @Panel
+                    </CascadingValue>
+                </CascadingValue>
+            </CascadingValue>
+        </ContainerPortal>
+    }
+    else
+    {
+        @Overlay
+        @Panel
+    }
+}
+
+@code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private int OverlayZIndex => Portals.ModalOverlayZIndex(Context!.Id);
+    private bool Liquid => Material == MaterialPreset.Liquid;
+
+    private RenderFragment Overlay => @<div class="fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
+         style="@(Liquid ? $"z-index:{OverlayZIndex}" : null)"
+         data-slot="overlay" data-neo-scrim="@(Liquid ? "Liquid" : null)"
          data-state="open"
          @onclick="HandleOverlayClick">
-    </div>
+    </div>;
 
-    @* Drawer Content *@
-    <div @ref="_contentRef"
+    private RenderFragment Panel => @<div @ref="_contentRef"
          class="@CssClass"
-         style="@InitialSnapStyle"
+         style="@(Liquid ? $"z-index:{OverlayZIndex + 1};{InitialSnapStyle}" : InitialSnapStyle)"
+         aria-labelledby="@(Liquid ? $"{Context!.Id}-title" : null)"
+         aria-describedby="@(Liquid ? $"{Context!.Id}-description" : null)"
          data-state="open"
          data-direction="@Context?.Direction.ToString().ToLower()"
+         data-neo-dialog="@(Liquid ? "Liquid" : null)"
+         data-neo-modal="@(Liquid ? "drawer" : null)"
+         data-neo-edge="@(Liquid ? Context!.Direction.ToString().ToLowerInvariant() : null)"
          role="dialog"
          aria-modal="true"
          tabindex="-1"
          @onkeydown="HandleKeyDown">
+        @if (Liquid)
+        {
+            <div data-neo-chrome="card" data-neo-material="Liquid" inert aria-hidden="true">
+                <neo-material-face data-dialog="@(Context!.Id)" aria-hidden="true" inert></neo-material-face>
+            </div>
+        }
         @if (ShowHandle)
         {
             <div class="sticky top-0 z-10 flex justify-center pt-4 pb-2 bg-background shrink-0 cursor-grab active:cursor-grabbing"
@@ -33,13 +70,11 @@
                 <div class="h-2 w-[100px] rounded-full bg-muted pointer-events-none"></div>
             </div>
         }
-        <div class="overflow-y-auto flex-1 min-h-0">
+        <div data-neo-panel-body="@(Liquid ? "true" : null)" class="overflow-y-auto flex-1 min-h-0">
             @ChildContent
         </div>
-    </div>
-}
+    </div>;
 
-@code {
     private static readonly Action<ILogger, string, Exception?> LogFocusTrapFailed =
         LoggerMessage.Define<string>(LogLevel.Warning, new EventId(1, "FocusTrapFailed"),
             "Failed to set up focus trap: {ErrorMessage}");
@@ -115,6 +150,13 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // The Liquid portal supplies its element reference after the host renders.
+        if (Context?.IsOpen != true && _isInitialized) await CleanupAsync();
+        else if (!Liquid) await InitializeAsync();
+    }
+
+    private async Task InitializeAsync()
+    {
         if (Context?.IsOpen == true && !_isInitialized)
         {
             _isInitialized = true;
@@ -135,7 +177,7 @@
             {
                 try
                 {
-                    _portalModule = await JS.InvokeAsync<IJSObjectReference>(
+                    _portalModule ??= await JS.InvokeAsync<IJSObjectReference>(
                         "import", "./_content/NeoUI.Blazor.Primitives/js/primitives/portal.js");
                     _scrollLockCleanup = await _portalModule.InvokeAsync<IJSObjectReference>("lockBodyScroll");
                 }
@@ -153,16 +195,12 @@
                         "import", "./_content/NeoUI.Blazor/js/drawer.js");
                     _drawerDotNetRef ??= DotNetObjectReference.Create(this);
                     await _drawerModule.InvokeVoidAsync(
-                        "init", _instanceId, _drawerDotNetRef, _contentRef, SnapPoints);
+                        "init", _instanceId, _drawerDotNetRef, _contentRef, SnapPoints, SnapIndex);
                     _snapInitialized = true;
                     _prevSnapIndex = SnapIndex;
                 }
                 catch (Exception ex) { LogSnapInitFailed(Logger, ex.Message, ex); }
             }
-        }
-        else if (Context?.IsOpen != true && _isInitialized)
-        {
-            await CleanupAsync();
         }
     }
 
@@ -210,6 +248,7 @@
         if (_scrollLockCleanup != null)
         {
             try { await _scrollLockCleanup.InvokeVoidAsync("apply"); } catch { }
+            await _scrollLockCleanup.DisposeAsync();
             _scrollLockCleanup = null;
         }
 
@@ -263,6 +302,7 @@
             if (!HasSnapPoints) return null;
             var pct = (SnapPoints![Math.Clamp(SnapIndex, 0, SnapPoints.Length - 1)] * 100f)
                           .ToString("G", CultureInfo.InvariantCulture);
+            if (Liquid) return $"--neo-snap:{pct};";
             return $"height:{pct}vh;max-height:{pct}vh;";
         }
     }

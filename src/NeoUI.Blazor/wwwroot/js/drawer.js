@@ -1,171 +1,123 @@
-/**
- * drawer.js — Snap-point support for DrawerContent (Direction=Bottom).
- *
- * Each instance tracks:
- *  - element     : the drawer content element
- *  - dotNetRef   : DotNetObjectReference for Blazor callbacks
- *  - snapPoints  : float[] (0–1, fraction of vh)
- *  - currentSnap : active snap index
- *
- * Exported surface:
- *  init(instanceId, dotNetRef, element, snapPoints)
- *  snapTo(instanceId, index)
- *  dispose(instanceId)
- */
-
+// Snap points are fractions of the visible viewport. Only committed index
+// changes cross the Blazor boundary, including releases outside the handle.
 const instances = new Map();
 
-// ─── Public API ────────────────────────────────────────────────────────────
-
-export function init(instanceId, dotNetRef, element, snapPoints) {
+export function init(instanceId, dotNetRef, element, snapPoints, initialIndex = 0) {
     dispose(instanceId);
-
     if (!snapPoints?.length) return;
 
-    const state = {
-        dotNetRef,
-        element,
-        snapPoints,
-        currentSnap: 0,
-        isDragging: false,
-        startY: 0,
-        startHeight: 0,
-        _removeHandleListeners: null,
-        _removeDragListeners: null
-    };
-
-    instances.set(instanceId, state);
-
-    // Attach drag handlers to the handle element
     const handle = element.querySelector('[data-drawer-handle]');
-    if (handle) {
-        const onMouseDown = e => startDrag(state, e.clientY);
-        const onTouchStart = e => startDrag(state, e.touches[0].clientY);
+    const liquid = element.dataset.neoModal === 'drawer';
+    const viewport = () => liquid ? window.visualViewport?.height || innerHeight : innerHeight;
+    let current = Math.min(snapPoints.length - 1, Math.max(initialIndex, 0));
+    let drag, animation;
+    const events = new AbortController();
+    const options = {signal:events.signal};
+    const touchAction = handle?.style.touchAction;
 
-        handle.addEventListener('mousedown', onMouseDown);
-        handle.addEventListener('touchstart', onTouchStart, { passive: true });
-
-        state._removeHandleListeners = () => {
-            handle.removeEventListener('mousedown', onMouseDown);
-            handle.removeEventListener('touchstart', onTouchStart);
-        };
+    function settled() {
+        animation = null;
+        element.removeAttribute('data-neo-resizing');
+        element.querySelector(':scope > [data-neo-chrome=card] > neo-material-face')?.binding?.refresh();
     }
 
-    // Initial height is already set by Blazor inline style; just record current snap.
-    state.currentSnap = 0;
-    resetScroll(element);
+    function snap(index) {
+        if (index < 0 || index >= snapPoints.length) return;
+        const from = element.getBoundingClientRect().height;
+        animation?.cancel();
+        current = index;
+        const point = snapPoints[index];
+        if (liquid) {
+            element.style.setProperty('--neo-snap', point * 100);
+            element.style.removeProperty('--neo-drag-height');
+        } else {
+            element.style.height = element.style.maxHeight = point * 100 + 'vh';
+        }
+        const to = element.getBoundingClientRect().height;
+        const css = getComputedStyle(element);
+        const time = liquid && css.getPropertyValue('--neo-liquid-drawer-snap').trim();
+        const duration = time ? parseFloat(time) * (time.endsWith('ms') ? 1 : 1000) : 300;
+        if (Math.abs(to - from) < 1 || !(duration > 0) || matchMedia('(prefers-reduced-motion:reduce)').matches) {
+            settled();
+            return;
+        }
+        element.setAttribute('data-neo-resizing','');
+        const frame = height => liquid ? {height:height+'px'} : {height:height+'px',maxHeight:height+'px'};
+        animation = element.animate([frame(from),frame(to)],{duration,easing:'cubic-bezier(.32,.72,0,1)'});
+        animation.onfinish = settled;
+    }
+
+    function start(event) {
+        if (drag || !event.isPrimary || event.button !== 0) return;
+        event.preventDefault();
+        handle.setPointerCapture(event.pointerId);
+        drag = {id:event.pointerId, y:event.clientY, height:element.getBoundingClientRect().height};
+        element.setAttribute('data-neo-resizing','');
+        animation?.cancel();
+        move(event);
+    }
+
+    function move(event) {
+        if (drag?.id !== event.pointerId) return;
+        const height = Math.max(50, drag.height + drag.y - event.clientY) + 'px';
+        if (liquid) element.style.setProperty('--neo-drag-height', height);
+        else element.style.height = element.style.maxHeight = height;
+    }
+
+    function release() {
+        const id = drag.id;
+        drag = null;
+        if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id);
+    }
+
+    function cancel(event) {
+        if (!drag || (event.pointerId != null && event.pointerId !== drag.id)) return;
+        release();
+        snap(current);
+    }
+
+    function end(event) {
+        if (drag?.id !== event.pointerId) return;
+        move(event);
+        const fraction = (drag.height + drag.y - event.clientY) / viewport();
+        release();
+        const nearest = snapPoints.reduce((best, point, i) =>
+            Math.abs(point - fraction) < Math.abs(snapPoints[best] - fraction) ? i : best, 0);
+        const changed = current !== nearest;
+        snap(nearest);
+        if (changed) dotNetRef.invokeMethodAsync('OnSnapIndexChangedFromJs', nearest);
+    }
+
+    if (handle) {
+        handle.style.touchAction = 'none';
+        handle.addEventListener('pointerdown', start, options);
+        handle.addEventListener('pointermove', move, options);
+        handle.addEventListener('pointerup', end, options);
+        handle.addEventListener('pointercancel', cancel, options);
+        handle.addEventListener('lostpointercapture', cancel, options);
+        window.addEventListener('blur', cancel, options);
+    }
+    instances.set(instanceId, {
+        snap(index) {
+            if (drag) release();
+            snap(index);
+        },
+        dispose() {
+            events.abort();
+            if (drag) release();
+            animation?.cancel();
+            if (handle) handle.style.touchAction = touchAction;
+            element.removeAttribute('data-neo-resizing');
+            element.style.removeProperty('--neo-drag-height');
+        }
+    });
 }
 
 export function snapTo(instanceId, index) {
-    const state = instances.get(instanceId);
-    if (!state || index < 0 || index >= state.snapPoints.length) return;
-    setSnapHeight(state, index, /* instant */ false);
+    instances.get(instanceId)?.snap(index);
 }
 
 export function dispose(instanceId) {
-    const state = instances.get(instanceId);
-    if (state) {
-        state._removeHandleListeners?.();
-        state._removeDragListeners?.();
-    }
+    instances.get(instanceId)?.dispose();
     instances.delete(instanceId);
-}
-
-// ─── Internal helpers ──────────────────────────────────────────────────────
-
-function setSnapHeight(state, index, instant) {
-    const fraction = state.snapPoints[index];
-    const height = fraction * window.innerHeight;
-
-    if (instant) {
-        state.element.style.transition = 'none';
-    } else {
-        const ease = 'cubic-bezier(0.32, 0.72, 0, 1)';
-        state.element.style.transition = `height 0.3s ${ease}, max-height 0.3s ${ease}`;
-        setTimeout(() => {
-            if (state.element) state.element.style.transition = '';
-        }, 350);
-    }
-
-    state.element.style.height = `${height}px`;
-    state.element.style.maxHeight = `${height}px`;
-    state.element.style.overflowY = 'auto';
-    state.currentSnap = index;
-
-    // After shrinking, reset scroll so content isn't offset
-    if (instant) {
-        resetScroll(state.element);
-    } else {
-        setTimeout(() => resetScroll(state.element), 310);
-    }
-}
-
-function startDrag(state, startY) {
-    if (state.isDragging) return;
-
-    state.isDragging = true;
-    state.startY = startY;
-    state.startHeight = state.element.getBoundingClientRect().height;
-    state.element.style.transition = 'none';
-    state.element.style.userSelect = 'none';
-
-    const onMouseMove = e => moveDrag(state, e.clientY);
-    const onTouchMove = e => moveDrag(state, e.touches[0].clientY);
-    const onMouseUp   = e => endDrag(state, e.clientY, cleanup);
-    const onTouchEnd  = e => endDrag(state, e.changedTouches[0].clientY, cleanup);
-
-    function cleanup() {
-        document.removeEventListener('mousemove', onMouseMove);
-        document.removeEventListener('mouseup', onMouseUp);
-        document.removeEventListener('touchmove', onTouchMove);
-        document.removeEventListener('touchend', onTouchEnd);
-        state.element.style.userSelect = '';
-        state._removeDragListeners = null;
-    }
-
-    state._removeDragListeners = cleanup;
-
-    document.addEventListener('mousemove', onMouseMove);
-    document.addEventListener('mouseup', onMouseUp);
-    document.addEventListener('touchmove', onTouchMove, { passive: true });
-    document.addEventListener('touchend', onTouchEnd);
-}
-
-function moveDrag(state, currentY) {
-    if (!state.isDragging) return;
-    const delta = state.startY - currentY;
-    const newHeight = Math.max(50, state.startHeight + delta);
-    state.element.style.height = `${newHeight}px`;
-    state.element.style.maxHeight = `${newHeight}px`;
-}
-
-function endDrag(state, currentY, cleanup) {
-    cleanup();
-    if (!state.isDragging) return;
-    state.isDragging = false;
-
-    const currentFraction = state.element.getBoundingClientRect().height / window.innerHeight;
-
-    // Find nearest snap point
-    let nearest = 0;
-    let minDiff = Infinity;
-    state.snapPoints.forEach((sp, i) => {
-        const diff = Math.abs(sp - currentFraction);
-        if (diff < minDiff) {
-            minDiff = diff;
-            nearest = i;
-        }
-    });
-
-    const prevSnap = state.currentSnap;
-    setSnapHeight(state, nearest, /* instant */ false);
-
-    if (nearest !== prevSnap) {
-        state.dotNetRef.invokeMethodAsync('OnSnapIndexChangedFromJs', nearest);
-    }
-}
-
-function resetScroll(element) {
-    const scrollable = element.querySelector('.overflow-y-auto') ?? element;
-    scrollable.scrollTop = 0;
 }

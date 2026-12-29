@@ -58,6 +58,22 @@ For both modal profiles, `open` sets the fade duration (200ms) and `scale` sets 
 
 Native SVG samples the browser backdrop. WebGL uses registered artwork, modeled Card fills and the dimmer. The dialog’s frost softens both Card and artwork edges before refraction. The area beyond the artwork uses the same frost and saturation settings through CSS. It cannot capture arbitrary DOM text. A nested alert over a live form and an oversized surface use CSS frost on the picture path. The existing surface limits are 800px wide, 640px tall and 180,000 CSS square pixels.
 
+### Sheet and Drawer
+
+The [Sheet & Drawer lab](/experiments/neoui?demo=sheets) opens the same album editor from any edge. Choose **Sheet** or **Drawer**, then **Surface**, **Controls** or **Backdrop**. Each panel has its own light settings, sparse dark overrides, reset and theme export. The Lab starts with a compact Sheet so the refraction stays within the renderer limits. Uncheck **Compact preview** for the full size. Size, edge and initial snap are sample choices.
+
+Existing `SheetContent` and `DrawerContent` use the Liquid provider and a container portal. The portal keeps the dimmer and panel outside the launcher's clipping and stacking context. One inert face stays behind the scrollable content. The declaration site supplies the palette and theme. The regular Dialog tokens provide defaults. A matching Sheet or Drawer token overrides that value for just that panel.
+
+| Layer | Sheet | Drawer |
+| --- | --- | --- |
+| Surface | `--neo-liquid-sheet-*` | `--neo-liquid-drawer-*` |
+| Controls | `--neo-liquid-sheet-control-*` | `--neo-liquid-drawer-control-*` |
+| Backdrop | `--neo-liquid-sheet-scrim`, `--neo-liquid-sheet-blur` | `--neo-liquid-drawer-scrim`, `--neo-liquid-drawer-blur` |
+
+Both surfaces start with 80% tint, 9px frost and a 28px radius. The dark profile keeps lighting off, with 32% white mix for neutral buttons, 18% for fields and 8% for the focus layer. Set `inset` to change the 10px gap from the viewport and `open` to change the 280ms slide. Bottom drawers also support `snap` (300ms), `handle-width` (42px) and `handle-height` (5px). Reduced motion disables the slide and snap animations.
+
+Configure bottom snap fractions through the existing `SnapPoints` and `SnapIndex` parameters. The handle captures one pointer. Cancellation restores the last committed height, and release commits the nearest snap using the final pointer position. Dragging and settling use live CSS frost to avoid regenerating the displacement map at every height. The face refits once at rest, within the same size limits as Dialog. The scroll area and draft survive the resize. The visual viewport determines available height when an on-screen keyboard appears.
+
 ### Shared geometry
 
 Classic omits the material hooks. Sculpted, Frosted and Liquid share the following defaults in `material.css`. The five sizing variables in the table have historical Liquid names. Setting one on an ancestor also affects the matching Sculpted and Frosted controls in that scope.

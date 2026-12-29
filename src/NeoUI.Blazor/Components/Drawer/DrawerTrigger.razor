@@ -1,10 +1,11 @@
 @namespace NeoUI.Blazor
 
-<div @onclick="HandleClick" class="@Class">
+<div data-neo-drawer-trigger="@(Material == MaterialPreset.Liquid ? Context?.Id : null)" @onclick="HandleClick" class="@Class">
     @ChildContent
 </div>
 
 @code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
     [CascadingParameter]
     public Drawer? Context { get; set; }
 

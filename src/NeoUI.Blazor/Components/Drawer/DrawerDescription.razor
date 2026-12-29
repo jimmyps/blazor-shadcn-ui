@@ -1,10 +1,13 @@
 @namespace NeoUI.Blazor
 
-<p class="@CssClass">
+<p id="@(Material == MaterialPreset.Liquid && Context != null ? $"{Context.Id}-description" : null)" class="@CssClass">
     @ChildContent
 </p>
 
 @code {
+    [CascadingParameter] private Drawer? Context { get; set; }
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+
     [Parameter]
     public string? Class { get; set; }
 

@@ -52,12 +52,15 @@ Keep the public Razor API, bindings and Classic rendering stable. Add each famil
 - DialogPortal, DialogOverlay and DialogContentPrimitive continue to own stacking, focus, scroll locks and dismissal. Each modal uses one decorative surface. The dimmer has no lens.
 - Exercise Escape from the popover and nested confirmation, cancelling while editing, discarding both layers together and repeated opening. Verify the oversized fallback and reduced motion. Physical Safari, touch and hardware timing checks remain before finalizing defaults.
 
-**3. Extend to Sheet and Drawer.** Reuse the modal appearance after the dialog comparison. Preserve edge entry, drag, snap points and cancellation. Test resizing, mobile keyboards and scrolling content. Keep Tooltip and HoverCard as a separate compact-surface review.
+**3. P2 · Implemented in the Component Lab.** [Sheet & Drawer](/experiments/neoui?demo=sheets) shares the revised Liquid Dialog profile. [Panel settings](glass-material.md#sheet-and-drawer) cover separate surfaces, controls, backdrops and motion. Try all four edges, the compact and full Sheet, and the bottom Drawer at 40%, 65% and 90%.
+
+- Check draft retention and scrolling through height changes, pointer capture outside the grab handle, cancellation and reopening from a nonzero snap. Compare compact refraction with the oversized CSS fallback.
+- Verify physical mobile keyboard behavior, gesture feel and frame pacing on hardware before finalizing defaults. Tooltip and HoverCard remain a separate compact-surface review.
 
 **Acceptance checks.** Capture matching light and dark frames over ivory, an image and moving text. Compare Chromium SVG and WebKit WebGL 2 with the current implementation on the same device. Record median and p95 frame intervals, texture uploads and idle draws during open, movement and close. Verify repeated open/close cycles leave no active lenses, listeners or scroll locks. Run the existing portal, trigger and menu checks before and after each change, then add coverage for nested modal focus and cleanup. Include physical Safari and touch review before settling the defaults.
 
 ```sh
-NEOUI_DEMO_URL=http://127.0.0.1:3000 node --test --test-name-pattern='Portals inherit|Liquid press style|Liquid menu branches|Popup treatments|WebGL popup|Liquid dialog' tests/browser/materials-families.spec.mjs
+NEOUI_DEMO_URL=http://127.0.0.1:3000 node --test --test-name-pattern='Portals inherit|Liquid press style|Liquid menu branches|Popup treatments|WebGL popup|Liquid dialog|Dark dialog|WebGL dialog|Liquid Sheet|Liquid Drawer' tests/browser/materials-families.spec.mjs
 ```
 
 Repeat with `NEOUI_WEBKIT=1`. The WebGL check compares draw and texture upload counters at rest. Use a physical device for frame timing and power measurements.

@@ -1606,3 +1606,119 @@ test('Liquid dialog WebGL sleeps at rest, respects size limits and falls back fo
         await button('Done').click();
         await dialog.waitFor({state:'detached'});
     }));
+
+test('Liquid Sheet and Drawer isolate settings, preserve edits and clean up their portals',()=>
+    lab('sheets',async (page,scene,preset)=>{
+        await page.emulateMedia({reducedMotion:'reduce'});
+        const button=name=>page.getByRole('button',{name,exact:true});
+        const panel=page.getByRole('dialog');
+        const face=panel.locator('[data-dialog][data-glass-ready]');
+        const title=panel.getByLabel('Album name');
+        const closed=()=>page.waitForFunction(()=>!document.body.style.overflow &&
+            !document.querySelector('[data-neo-scrim],[data-neo-dialog],[data-dialog],[role=dialog]'));
+        const optics=()=>face.evaluate(el=>{
+            const css=getComputedStyle(el);
+            const body=el.closest('[role=dialog]').querySelector('[data-neo-panel-body]');
+            return [css.getPropertyValue('--glass-tint').trim(),css.getPropertyValue('--lamp-on').trim(),
+                getComputedStyle(body).getPropertyValue('--neo-liquid-editor-focus-white').trim()];
+        });
+        await button('Dark').click();
+        await page.locator('#studio-edge').selectOption('Right');
+        await page.locator('#studio-inset').fill('16');
+        await page.locator('summary').filter({hasText:'Surface'}).click();
+        await page.locator('#studio-tint').fill('73');
+        await button('Backdrop').click();
+        await page.locator('#studio-blur').fill('5');
+        await button('Drawer').click();
+        await button('Controls').click();
+        await page.locator('summary').filter({hasText:'Focus style'}).click();
+        await page.locator('#studio-editor-focus-white').fill('12');
+        const css=await page.getByLabel('Theme CSS').inputValue();
+        assert.match(css,/:root.dark \{[^}]*--neo-liquid-sheet-tint: 73%;/);
+        assert.match(css,/--neo-liquid-sheet-blur: 5px;/);
+        assert.match(css,/--neo-liquid-drawer-control-editor-focus-white: 12%;/);
+        assert.doesNotMatch(css,/--neo-liquid-dialog-/);
+        await button('Open sheet').click();
+        assert.deepEqual(await optics(),['73%','0','8%']);
+        assert.equal(await panel.getAttribute('data-neo-edge'),'right');
+        const box=await panel.boundingBox();
+        assert.equal(Math.round(box.x+box.width),page.viewportSize().width-16);
+        assert.equal(await panel.evaluate(el=>getComputedStyle(el).animationName),'none');
+        assert.equal(await page.locator('[data-neo-scrim]').evaluate(el=>getComputedStyle(el).backdropFilter),'blur(5px)');
+        await title.fill('Discard this');
+        await page.keyboard.press('Escape');
+        await closed();
+        assert.ok(await button('Open sheet').evaluate(el=>el===document.activeElement));
+
+        await button('Open drawer').click();
+        assert.deepEqual(await optics(),['80%','0','12%']);
+        assert.equal(await title.inputValue(),'After the rain');
+        assert.equal(await page.locator('[data-neo-scrim]').evaluate(el=>getComputedStyle(el).backdropFilter),'blur(2px)');
+        await title.fill('New album');
+        await button('Save changes').click();
+        await closed();
+        await scene.getByText('New album',{exact:true}).waitFor();
+        assert.ok(await button('Open drawer').evaluate(el=>el===document.activeElement));
+        await preset('Classic');
+        for (const name of ['Open sheet','Open drawer']) {
+            await button(name).click();
+            await panel.waitFor();
+            assert.equal(await page.locator('[data-neo-dialog],[data-neo-scrim],[data-dialog]').count(),0);
+            await button('Cancel').click();
+            await closed();
+        }
+    }));
+
+test('Liquid Drawer snaps from a nonzero index, cancels capture and resizes without losing the draft',()=>
+    lab('sheets',async page=>{
+        const button=name=>page.getByRole('button',{name,exact:true});
+        const panel=page.getByRole('dialog');
+        const handle=panel.locator('[data-drawer-handle]');
+        const body=panel.locator('[data-neo-panel-body]');
+        const title=panel.getByLabel('Album name');
+        await page.setViewportSize({width:390,height:720});
+        await button('Drawer').click();
+        await page.locator('#studio-snap-index').selectOption('1');
+        await pictureRenderer(page);
+        await button('Open drawer').click();
+        const height=async fraction=>page.waitForFunction(f=>{
+            const el=document.querySelector('[data-neo-modal=drawer]');
+            return el && !el.hasAttribute('data-neo-resizing') && Math.abs(el.getBoundingClientRect().height-innerHeight*f)<2;
+        },fraction);
+        await height(.65);
+        const canvas=panel.locator('[data-dialog] canvas.neo-glass-webgl');
+        await canvas.waitFor();
+        assert.ok(await panel.locator('[data-dialog]').evaluate(el=>el.neoAnchor.closest('[data-neo-card=Liquid]') !== null));
+        await title.fill('Keep my draft');
+        await body.evaluate(el=>el.scrollTop=84);
+        const pull=async delta=>{
+            const rect=await handle.boundingBox();
+            await page.mouse.move(rect.x+110,rect.y+12);
+            await handle.evaluate(el=>el.addEventListener('pointerdown',e=>el.pointer=e.pointerId,{once:true}));
+            await page.mouse.down();
+            await page.mouse.move(1,rect.y+12+delta,{steps:4});
+            await page.locator('[data-neo-modal=drawer][data-neo-resizing]').waitFor({state:'attached'});
+        };
+        await pull(-160);
+        await handle.evaluate(el=>el.dispatchEvent(new PointerEvent('pointercancel',{pointerId:el.pointer})));
+        await page.mouse.up();
+        await height(.65);
+        await pull(177);
+        await page.mouse.up();
+        await height(.4);
+        await panel.getByText(/40\s*% open/).waitFor();
+        assert.ok(await body.evaluate(el=>el.scrollTop>0));
+        const counts=()=>canvas.evaluate(el=>[el.dataset.textureUploads,el.dataset.draws]);
+        await canvas.waitFor();
+        await page.waitForTimeout(250);
+        const idle=await counts();
+        await page.waitForTimeout(250);
+        assert.deepEqual(await counts(),idle);
+        await page.setViewportSize({width:390,height:460});
+        await height(.4);
+        assert.equal(await title.inputValue(),'Keep my draft');
+        assert.equal(await page.evaluate(()=>document.body.style.overflow),'hidden');
+        await page.mouse.click(8,30);
+        await panel.waitFor({state:'detached'});
+        await page.waitForFunction(()=>!document.body.style.overflow);
+    }));

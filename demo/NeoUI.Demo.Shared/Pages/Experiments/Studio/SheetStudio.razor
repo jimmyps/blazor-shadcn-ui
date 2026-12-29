@@ -1,0 +1,81 @@
+<Drawer @bind-Open="DrawerOpen" Direction="Direction">
+    <Card Class="studio-desk dialog-launch edge-launch">
+        <CardContent>
+            <div class="album-heading">
+                <LucideIcon Name="images" Size="21" />
+                <h2>@Title</h2>
+                <span>12 photos</span>
+            </div>
+            <div class="dialog-photos">
+                @foreach (var image in Photos.Take(3))
+                {
+                    <img alt="" src="@Image(image.File)" />
+                }
+            </div>
+            <div class="studio-row">
+                <Sheet @bind-Open="SheetOpen" Side="Side">
+                    <SheetTrigger AsChild><Button OnClick="Prepare">Open sheet</Button></SheetTrigger>
+                    <SheetContent Class="@(Compact ? "studio-edge-panel edge-compact" : "studio-edge-panel")" ShowClose="false">
+                        <SheetHeader>
+                            <SheetTitle>Edit album</SheetTitle>
+                            <SheetDescription>Update the shared album and review its photos.</SheetDescription>
+                        </SheetHeader>
+                        @Editor
+                    </SheetContent>
+                </Sheet>
+                <DrawerTrigger><Button Variant="ButtonVariant.Outline" OnClick="Prepare">Open drawer</Button></DrawerTrigger>
+            </div>
+        </CardContent>
+    </Card>
+    <DrawerContent Class="studio-edge-panel" SnapPoints="Snaps" @bind-SnapIndex="Snap" ShowHandle="@(Direction == DrawerDirection.Bottom)">
+        <DrawerHeader Class="p-0">
+            <DrawerTitle>Edit album</DrawerTitle>
+            <DrawerDescription>@(Direction == DrawerDirection.Bottom ? $"Drag to resize · {Snaps[Snap]:P0} open" : "Update the shared album and review its photos.")</DrawerDescription>
+        </DrawerHeader>
+        @Editor
+    </DrawerContent>
+</Drawer>
+
+@code {
+    [Parameter] public SheetSide Side { get; set; }
+    [Parameter] public DrawerDirection Direction { get; set; }
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public int InitialSnap { get; set; }
+
+    private static readonly float[] Snaps = [.4f, .65f, .9f];
+    private static readonly (string File, string Name)[] Photos =
+        [("stillwater", "Mountain lake"), ("coast", "Tidal pools"), ("afterglow", "Last light")];
+    private static string Image(string file) => $"_content/NeoUI.Demo.Shared/studio/{file}.svg";
+    private int Snap;
+    private bool SheetOpen, DrawerOpen;
+    private string Title = "After the rain", Draft = "";
+    private void Prepare()
+    {
+        Draft = Title;
+        Snap = InitialSnap;
+    }
+    private void Cancel() => SheetOpen = DrawerOpen = false;
+    private void Save()
+    {
+        Title = Draft.Trim();
+        Cancel();
+    }
+
+    private RenderFragment Editor => @<div class="edge-editor">
+        <div class="album-field">
+            <label for="edge-name">Album name</label>
+            <Input Id="edge-name" InteractionMode="InteractionMode.Browser" @bind-Value="Draft" UpdateOn="InputUpdateMode.Input" DebounceDelay="0" />
+        </div>
+        <div class="studio-row">
+            <Button Variant="ButtonVariant.Outline" OnClick="Cancel">Cancel</Button>
+            <Button Disabled="@string.IsNullOrWhiteSpace(Draft)" OnClick="Save">Save changes</Button>
+        </div>
+        <ol aria-label="Album photos">
+            @for (var i = 0; i < 12; i++)
+            {
+                var photo = Photos[i % Photos.Length];
+                <li><img alt="" src="@Image(photo.File)" /> @photo.Name <span>@((i + 1).ToString("00"))</span></li>
+            }
+        </ol>
+    </div>;
+}

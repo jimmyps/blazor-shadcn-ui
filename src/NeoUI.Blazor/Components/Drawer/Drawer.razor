@@ -21,6 +21,7 @@
     [Parameter]
     public DrawerDirection Direction { get; set; } = DrawerDirection.Bottom;
 
+    internal string Id { get; } = $"drawer-{Guid.NewGuid():N}";
     internal bool IsControlled => Open.HasValue;
     internal bool IsOpen => Open ?? _internalOpen;
     private bool _internalOpen;
