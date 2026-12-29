@@ -353,7 +353,22 @@ neo-selection-trace {
 .container-choices + .studio-field { margin-top:14px; }
 .container-target.overlay-target { grid-template-columns:repeat(3,1fr); margin-top:12px; }
 /* The lab applies the current child treatment on the scene, one level above the card. */
-:is(.studio-album,.studio-desk)[data-neo-card=Liquid] { --neo-liquid-tint-contrast:inherit; }
+:is(.studio-album,.studio-desk:not(.dialog-launch))[data-neo-card=Liquid] {
+    --neo-liquid-tint:inherit;
+    --neo-liquid-tint-contrast:inherit;
+    --neo-liquid-frost:inherit;
+    --neo-liquid-rim-reach:inherit;
+    --neo-liquid-rim-width:inherit;
+    --neo-liquid-rim:inherit;
+    --neo-liquid-rim-light:inherit;
+    --neo-liquid-bend:inherit;
+    --neo-liquid-zoom:inherit;
+    --neo-liquid-light-bevel:inherit;
+    --neo-liquid-shadow-offset:inherit;
+    --neo-liquid-shadow-depth:inherit;
+    --neo-liquid-shadow-intensity:inherit;
+}
+.neo-studio[data-palette=light] .dialog-launch[data-neo-card=Liquid] { --neo-liquid-tint-contrast:inherit; }
 .studio-album:not([data-neo-card]) { background:var(--background); border-radius:24px; }
 :is(.studio-album,.studio-desk[data-neo-card]) [data-slot=card-content] { display:grid; gap:21px; padding:0; }
 .album-heading,.album-actions,.album-field [role=group],.album-actions button { display:flex; align-items:center; }

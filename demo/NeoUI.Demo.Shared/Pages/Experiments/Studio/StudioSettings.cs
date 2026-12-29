@@ -27,7 +27,7 @@ internal sealed record StudioSetting(string Key, string Label, int Initial, int 
 
 internal sealed record StudioGroup(string Name, string Icon, params StudioSetting[] Fields);
 
-internal enum StudioSurface { Standalone, Card, Notification, CompactPopup, ContainerPopup, OverlayTriggers, Dialog, Alert, DialogControls, Backdrop, Full, Subtle, Translucent, Recessed }
+internal enum StudioSurface { Standalone, Card, Notification, CompactPopup, ContainerPopup, OverlayTriggers, EmbeddedTriggers, EmbeddedEditors, Dialog, Alert, DialogControls, Backdrop, Full, Subtle, Translucent, Recessed }
 
 internal sealed class StudioSettings
 {
@@ -213,6 +213,19 @@ internal sealed class StudioSettings
         ];
     }
 
+    // Keep each sample's light defaults and field list. Only pin the dark
+    // values that distinguish Subtle glass so other fields still inherit edits.
+    private static StudioGroup[] WithSubtleNight(StudioGroup[] groups)
+    {
+        var subtle = ContainerGroups(StudioSurface.Subtle).SelectMany(g => g.Fields)
+            .ToDictionary(f => f.Key, f => f.Night ?? f.Initial);
+        return groups.Select(group => group with
+        {
+            Fields = group.Fields.Select(f => subtle.TryGetValue(f.Key, out var value) && value != (f.Night ?? f.Initial)
+                ? f with { Night = value } : f).ToArray()
+        }).ToArray();
+    }
+
     private static StudioGroup[] DialogGroups()
     {
         var groups = ContainerGroups(StudioSurface.Card);
@@ -235,7 +248,9 @@ internal sealed class StudioSettings
         {
             StudioSurface.Standalone => CreateGroups(preset),
             StudioSurface.Dialog or StudioSurface.Alert => DialogGroups(),
-            StudioSurface.DialogControls => [..ContainerGroups(StudioSurface.Full), Focus],
+            StudioSurface.DialogControls => [..WithSubtleNight(ContainerGroups(StudioSurface.Full)), Focus],
+            StudioSurface.EmbeddedEditors => WithSubtleNight(CreateGroups(preset)),
+            StudioSurface.EmbeddedTriggers => WithSubtleNight(OverlayGroups(StudioSurface.OverlayTriggers)),
             StudioSurface.Backdrop => [new("Backdrop", "layers",
                 new("scrim", "Dimming", 28, 0, 90, Night: 40),
                 new("blur", "Backdrop blur", 2, 0, 20, "px"))],

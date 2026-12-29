@@ -47,7 +47,7 @@ Under a Liquid `AppProvider`, existing `DialogContent` (Default and Form) and `A
 | --- | --- | --- |
 | Dialog | `--neo-liquid-dialog-*` | Uses Card optics by default. Set `radius`, `tint`, `frost`, `renderer`, rim, lighting and refraction independently. |
 | AlertDialog | `--neo-liquid-alert-*` | Inherits the dialog values unless overridden. The Lab exports a complete profile for independent comparison. |
-| Controls | `--neo-liquid-dialog-control-*` | Applies standard Liquid control settings to both modal interiors, including field focus and press behavior. |
+| Controls | `--neo-liquid-dialog-control-*` | Both modal interiors use Full Liquid in light mode and Subtle glass in dark mode. This layer also controls field focus and press behavior. |
 | Backdrop | `--neo-liquid-dialog-scrim` and `--neo-liquid-dialog-blur` | Sets the black overlay opacity and blur. The Lab starts at 28% light, 40% dark and 2px blur. |
 
 For both modal profiles, `open` sets the fade duration (200ms) and `scale` sets the initial size (96%). The primitive removes the portal immediately on close. Reduced motion suppresses the built-in entry animation. Forced colors, reduced transparency and increased contrast use solid surfaces.
@@ -237,9 +237,9 @@ Use `--neo-liquid-card-*` for the Card face. To adjust only the controls inside 
 }
 ```
 
-In **Containers** the same album, input, segmented control and buttons stay mounted while comparing four sets of CSS variables. The lab opens with **Full Liquid**. The Card uses a 12px rim, 9px frost, 80% pale backdrop contrast and 60% tint. In light mode the lamp uses 315°, 89% intensity and a 6px bevel. Its shadow uses a 22px offset, 12px depth and 30% intensity. Dark mode disables the lamp, sets its stored intensity to 50% and uses 68% tint and 32% rim strength.
+In **Containers** the same album, input, segmented control and buttons stay mounted while comparing four sets of CSS variables. Controls start with **Full Liquid** in light mode and **Subtle glass** in dark mode. Each mode remembers its own treatment selection. The Card uses a 12px rim, 9px frost, 80% pale backdrop contrast and 60% tint. In light mode the lamp uses 315°, 89% intensity and a 6px bevel. Its shadow uses a 22px offset, 12px depth and 30% intensity. Dark mode disables the lamp, sets its stored intensity to 50% and uses 68% tint and 32% rim strength.
 
-Embedded controls keep the regular Liquid optics with 15% pale backdrop contrast and a 22px button radius. Standalone controls retain 90% pale backdrop contrast. Override `--neo-liquid-tint-contrast` on `[data-neo-card=Liquid]` to change the embedded treatment. The Notifications example keeps its separate profile.
+In light mode, embedded controls keep the regular Liquid optics with 15% pale backdrop contrast. In dark mode, Subtle glass uses 36% tint, 2px frost, a 4px rim at 16% strength, 85% bend and 100% zoom. The 22px button radius stays the same. Standalone controls retain 90% pale backdrop contrast. Override `--neo-liquid-tint-contrast` on `[data-neo-card=Liquid]` to change the embedded treatment. The Notifications example keeps its separate profile.
 
 | Embedded treatment | Rendering |
 | --- | --- |
@@ -248,7 +248,7 @@ Embedded controls keep the regular Liquid optics with 15% pale backdrop contrast
 | Translucent | CSS tint with the child backdrop filter disabled |
 | Recessed | CSS tint plus adjustable inset depth, shadow and lower highlight |
 
-Each treatment remembers its edits during the session. The Card keeps its settings across treatments. Reset and dark inheritance operate on the selected layer. Theme CSS exports both layers for the selected treatment. Save changes stores an in-memory snapshot of the album name and visibility. Revert restores that snapshot. Neither action sends data to a service.
+Each treatment remembers its edits during the session. The Card keeps its settings across treatments. Reset and dark inheritance operate on the selected layer. Theme CSS exports both layers with the selected treatment for each mode. Save changes stores an in-memory snapshot of the album name and visibility. Revert restores that snapshot. Neither action sends data to a service.
 
 The Card and its children reuse the regular renderer. Native SVG uses the browser backdrop. WebGL approximates the Card’s interior using its tint, radius and effective blur over the shared picture. The child does not replay the parent’s edge distortion, lighting, arbitrary HTML or sibling text. Test with a fully opaque Card to detect unwanted image bleed. Switching to either CSS treatment should remove the child picture canvases and keep the Card canvas when using WebGL.
 

@@ -461,14 +461,25 @@
         OverlayTarget.Card => CardSettings,
         _ => PopupSettings
     };
-    private StudioSettings TriggerSettings => Layer(StudioSurface.OverlayTriggers);
+    private StudioSettings TriggerSettings => Layer(ShowOverlayCard ? StudioSurface.EmbeddedTriggers : StudioSurface.OverlayTriggers);
     private StudioSettings PopupSettings => Layer(PopupTreatment);
     private bool LiquidCard => Containers && Preset == MaterialPreset.Liquid;
-    private StudioSurface Treatment = StudioSurface.Full;
+    private StudioSurface LightTreatment = StudioSurface.Full;
+    private StudioSurface DarkTreatment = StudioSurface.Subtle;
+    private StudioSurface Treatment
+    {
+        get => Dark ? DarkTreatment : LightTreatment;
+        set
+        {
+            if (Dark) DarkTreatment = value;
+            else LightTreatment = value;
+        }
+    }
     private bool EditCard = true;
     private StudioSettings Settings => Preset != MaterialPreset.Liquid ? Profiles[Preset] : Demo switch
     {
         "dialogs" => Layer(DialogLayer),
+        "editors" => Layer(StudioSurface.EmbeddedEditors),
         "overlays" => OverlaySettings,
         "notifications" => Layer(StudioSurface.Notification),
         "containers" => Layer(EditCard ? StudioSurface.Card : Treatment),
@@ -624,7 +635,18 @@
             if (LiquidOverlays) return ShowOverlayCard
                 ? Export("", CardSettings, PopupSettings) + "\n" + Export(" [data-neo-card=Liquid]", TriggerSettings)
                 : Export("", CardSettings, PopupSettings, TriggerSettings);
-            if (LiquidCard) return Export("", CardSettings) + "\n" + Export(" [data-neo-card=Liquid]", Layer(Treatment));
+            if (LiquidCard)
+            {
+                const string scope = " [data-neo-card=Liquid]";
+                // A flat treatment disables refraction. Keep those tokens out of
+                // the other palette when the two treatments differ.
+                var controls = LightTreatment == DarkTreatment
+                    ? Export(scope, Layer(LightTreatment))
+                    : Block(":root:not(.dark)" + scope, Layer(LightTreatment).Variables(false)) + "\n" +
+                      Block(":root.dark" + scope, Layer(DarkTreatment).Variables(true));
+                return Export("", CardSettings) + "\n" + controls;
+            }
+            if (LiquidEditors) return Export(" [data-neo-card=Liquid]", Settings);
             return Export(Notification && Preset == MaterialPreset.Liquid ? " .neo-notification" : "", Settings);
         }
     }

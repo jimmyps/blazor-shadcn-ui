@@ -109,6 +109,22 @@
     :where([data-neo-card=Liquid]) {
         --neo-liquid-tint-contrast:15%;
     }
+    /* Subtle glass for dark interiors. The parent chrome has its own tokens. */
+    :where(.dark [data-neo-card=Liquid], [data-portal-id][data-palette=dark] [data-neo-dialog=Liquid]) {
+        --neo-liquid-tint:36%;
+        --neo-liquid-tint-contrast:75%;
+        --neo-liquid-frost:2px;
+        --neo-liquid-rim-reach:80deg;
+        --neo-liquid-rim-width:4px;
+        --neo-liquid-rim:16%;
+        --neo-liquid-rim-light:.75;
+        --neo-liquid-bend:85%;
+        --neo-liquid-zoom:100%;
+        --neo-liquid-light-bevel:2px;
+        --neo-liquid-shadow-offset:2px;
+        --neo-liquid-shadow-depth:2px;
+        --neo-liquid-shadow-intensity:.25;
+    }
     :where(:root.dark) {
         --neo-liquid-dialog-scrim:40%;
         --neo-liquid-card-tint:68%;
