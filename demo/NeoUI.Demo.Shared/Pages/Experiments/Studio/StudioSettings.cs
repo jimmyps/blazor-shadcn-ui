@@ -183,6 +183,8 @@ internal sealed class StudioSettings
         return card ? [surfaceGroup, optics, lighting] : [surfaceGroup, optics, Lift, lighting, Press];
     }
 
+    private static readonly StudioSetting OverlayTint = new("tint", "Tint", 80, Night: 80);
+
     private static StudioGroup[] OverlayGroups(StudioSurface surface)
     {
         var standard = CreateGroups(MaterialPreset.Liquid);
@@ -198,9 +200,11 @@ internal sealed class StudioSettings
         var surfaceFields = card["Surface"].Fields;
         var defaults = standard.SelectMany(g => g.Fields).ToDictionary(f => f.Key);
         StudioSetting Panel(string key) => defaults["panel-" + key] with { Key = key };
-        var fields = surfaceFields.Where(f => f.Key != "radius").Select(f => container ? f : f.Key switch
+        var fields = surfaceFields.Where(f => f.Key != "radius").Select(f => f.Key switch
         {
-            "tint" or "rim-width" => Panel(f.Key),
+            "tint" => OverlayTint,
+            _ when container => f,
+            "rim-width" => Panel(f.Key),
             _ => defaults[f.Key]
         }).ToArray();
         var radius = container ? surfaceFields.Single(f => f.Key == "radius") with { Label = "Corner radius" } : Panel("radius");
@@ -229,8 +233,12 @@ internal sealed class StudioSettings
     private static StudioGroup[] DialogGroups()
     {
         var groups = ContainerGroups(StudioSurface.Card);
-        groups[0] = groups[0] with { Fields = groups[0].Fields.Select(f =>
-            f.Key == "radius" ? f with { Label = "Corner radius" } : f).ToArray() };
+        groups[0] = groups[0] with { Fields = groups[0].Fields.Select(f => f.Key switch
+        {
+            "tint" => OverlayTint,
+            "radius" => f with { Label = "Corner radius" },
+            _ => f
+        }).ToArray() };
         return [..groups, new("Entry motion", "panels-top-left",
             new("open", "Open duration", 200, 0, 500, "ms"),
             new("scale", "Starting scale", 96, 85, 100))];
@@ -313,7 +321,7 @@ internal sealed class StudioSettings
                 new("check-radius", "Checkbox radius", 7, 0, 16, "px")),
             new("Panel motion", "panels-top-left",
                 new("panel-radius", "Corner radius", 19, 0, 36, "px"),
-                new("panel-tint", "Panel tint", 70, 0, 100, Night:80),
+                OverlayTint with { Key = "panel-tint", Label = "Panel tint" },
                 new("panel-open", "Open duration", 240, 0, 500, "ms"),
                 new("panel-close", "Close duration", 180, 0, 500, "ms")),
             Selection, Editor, Optics, Lift, Lighting(false, liquid: true), Press],

@@ -42,12 +42,12 @@ Keep the public Razor API, bindings and Classic rendering stable. Add each famil
 
 ### Next milestone — floating panels and dialogs
 
-**1. P0 · Implemented in the Component Lab.** [Overlays](/experiments/neoui?demo=overlays) compares the existing Compact profile with a Container profile derived from the revised Liquid Card. The Select, DropdownMenu, ContextMenu and Popover samples share the same triggers and artwork. Toggle the Card to compare a single popup or a nested branch against the bare image. [Popup settings](glass-material.md#floating-panels) are scoped independently of the trigger and Card. The library retains its existing defaults.
+**1. P0 · Implemented in the Component Lab.** [Overlays](/experiments/neoui?demo=overlays) compares the existing Compact profile with a Container profile derived from the revised Liquid Card. The Select, DropdownMenu, ContextMenu and Popover samples share the same triggers and artwork. Toggle the Card to compare a single popup or a nested branch against the bare image. [Popup settings](glass-material.md#floating-panels) are scoped independently of the trigger and Card. Both popup treatments default to 80% tint in light and dark modes.
 
 - Check Info across the Card boundary and Actions → Jump to over its parent. The browser tests cover palette overrides, theme export, sampled Card pixels, trigger feedback, nested fade and lens cleanup.
 - Review both profiles on physical Safari and touch devices before choosing any new defaults. Include flipped placement, scrolling, Combobox and DatePicker in the review.
 
-**2. P1 · Implemented in the Component Lab.** [Dialogs](/experiments/neoui?demo=dialogs) compares Default and Form dialogs, a popover, a nested discard confirmation and a service-driven alert opened from a menu. [Dialog settings](glass-material.md#dialogs-and-alerts) cover the two modal profiles, the embedded controls and the backdrop. The standard starting optics come from the Liquid Card.
+**2. P1 · Implemented in the Component Lab.** [Dialogs](/experiments/neoui?demo=dialogs) compares Default and Form dialogs, a popover, a nested discard confirmation and a service-driven alert opened from a menu. [Dialog settings](glass-material.md#dialogs-and-alerts) cover the two modal profiles, the embedded controls and the backdrop. Both modal surfaces use the Liquid Card bezel and frost with 80% tint in both modes.
 
 - DialogPortal, DialogOverlay and DialogContentPrimitive continue to own stacking, focus, scroll locks and dismissal. Each modal uses one decorative surface. The dimmer has no lens.
 - Exercise Escape from the popover and nested confirmation, cancelling while editing, discarding both layers together and repeated opening. Verify the oversized fallback and reduced motion. Physical Safari, touch and hardware timing checks remain before finalizing defaults.

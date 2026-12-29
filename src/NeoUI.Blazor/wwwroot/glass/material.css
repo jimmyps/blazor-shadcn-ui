@@ -19,6 +19,8 @@
         --neo-liquid-tint:35%;
         --neo-liquid-tint-contrast:90%;
         --neo-liquid-accent-tint:70%;
+        --neo-liquid-panel-tint:80%;
+        --neo-liquid-dialog-tint:80%;
         --neo-liquid-adaptive-contrast:0;
         --neo-liquid-contrast-tint:52%;
         --neo-liquid-contrast-highlight:100%;
@@ -135,7 +137,6 @@
         --neo-liquid-lighting:0;
         --neo-liquid-edge-contrast:1;
         --neo-liquid-tint:58%;
-        --neo-liquid-panel-tint:80%;
         --neo-liquid-rim:32%;
         --neo-liquid-light-intensity:.5;
         --neo-liquid-press-intensity:30%;
@@ -717,7 +718,7 @@ button[data-neo-popup] > neo-material-face { z-index:-1; }
 }
 [data-neo-chrome=panel][data-neo-material=Liquid] {
     animation:none; transition:none;
-    --glass-tint:var(--neo-liquid-panel-tint,70%);
+    --glass-tint:var(--neo-liquid-panel-tint,80%);
     --neo-fill:var(--popover,var(--background,#fff));
     border:0; overflow:visible; user-select:auto; -webkit-user-select:auto;
 }
@@ -897,6 +898,9 @@ neo-material-face[data-panel] {
     isolation:isolate; background:transparent; border:0; box-shadow:none;
     border-radius:var(--neo-liquid-dialog-radius,28px);
     color:var(--card-foreground,var(--foreground));
+}
+[data-neo-dialog=Liquid] > [data-neo-chrome=card] {
+    --neo-liquid-card-tint:var(--neo-liquid-dialog-tint,80%);
 }
 [data-neo-scrim=Liquid] {
     background:rgb(0 0 0 / var(--neo-liquid-dialog-scrim,28%));

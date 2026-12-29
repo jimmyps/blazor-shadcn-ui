@@ -443,6 +443,7 @@ test('Portals inherit the trigger theme, support submenus, and release closed su
         await panel.getByText('Jump to').hover();
         await face.nth(1).waitFor();
         assert.deepEqual(await bezel(face.nth(1)),['16px','0']);
+        assert.equal(await face.nth(1).evaluate(el=>getComputedStyle(el).getPropertyValue('--glass-tint').trim()),'80%');
         await panel.getByText('Pine Lake').click();
         await closed();
         await scene.locator('.studio-context').getByText('Pine Lake').waitFor();
@@ -483,10 +484,10 @@ test('Popup treatments keep separate palette overrides, trigger optics and Card 
         };
         const baseline=['28px','60%','9px','12px','1','170%'];
         assert.deepEqual(await optics(card),baseline);
-        await info(['19px','70%','4px','10px','0','200%']);
+        await info(['19px','80%','4px','10px','0','200%']);
         await tint.fill('73');
         await button('Container').click();
-        await info(baseline);
+        await info(['28px','80%','9px','12px','1','170%']);
         await page.locator('#studio-panel-frost').fill('7');
         await button('Triggers').click();
         await page.locator('#studio-frost').fill('2');
@@ -494,7 +495,7 @@ test('Popup treatments keep separate palette overrides, trigger optics and Card 
         await page.locator('#studio-tint').fill('83');
         await button('Dark').click();
         await button('Popup').click();
-        assert.equal(await tint.inputValue(),'68');
+        assert.equal(await tint.inputValue(),'80');
         await tint.fill('64');
         await info(['28px','64%','7px','12px','0','170%']);
         assert.deepEqual((await optics(trigger)).slice(1),['36%','2px','4px','0','85%']);
@@ -515,9 +516,9 @@ test('Popup treatments keep separate palette overrides, trigger optics and Card 
         assert.match(css,/:root.dark \{[^}]*--neo-liquid-panel-tint: 64%;/);
         assert.equal(css.match(/--neo-liquid-panel-tint:/g).length,2);
         await button('Reset').click();
-        assert.equal(await tint.inputValue(),'68');
+        assert.equal(await tint.inputValue(),'80');
         await button('Light').click();
-        await info(['28px','60%','7px','12px','1','170%']);
+        await info(['28px','80%','7px','12px','1','170%']);
         assert.equal((await optics(card))[1],'83%');
         await button('Compact').click();
         assert.equal(await tint.inputValue(),'73');
@@ -1381,6 +1382,7 @@ test('Liquid dialogs isolate portal settings, preserve the draft and dismiss one
         });
         const focused = async control=>page.waitForFunction(el=>el===document.activeElement,await control.elementHandle());
         const unlocked = ()=>page.waitForFunction(()=>!document.body.style.overflow && !document.querySelector('[data-neo-dialog],[data-neo-scrim]'));
+        assert.equal(await page.locator('#studio-tint').inputValue(),'80');
         await page.locator('#studio-tint').fill('72');
         // Editing the modal profile must leave the launcher on the shared Card defaults.
         assert.deepEqual(await launcherFinish(),['60%','35%','1']);
@@ -1396,7 +1398,7 @@ test('Liquid dialogs isolate portal settings, preserve the draft and dismiss one
         assert.match(css,/--neo-liquid-alert-frost: 7px;/);
         assert.match(css,/--neo-liquid-dialog-control-frost: 3px;/);
         assert.match(css,/--neo-liquid-dialog-scrim: 37%;/);
-        assert.match(css,/:root.dark \{[^}]*--neo-liquid-dialog-tint: 68%;/);
+        assert.match(css,/:root.dark \{[^}]*--neo-liquid-dialog-tint: 80%;/);
         await button('Edit album').click();
         await surface(dialog).waitFor();
         assert.deepEqual(await tokens(surface(dialog)),['72%','9px','12px','1']);
@@ -1414,7 +1416,7 @@ test('Liquid dialogs isolate portal settings, preserve the draft and dismiss one
         await focused(button('Who can see this?'));
         await button('Discard').click();
         await surface(alert).waitFor();
-        assert.deepEqual(await tokens(surface(alert)),['60%','7px','12px','1']);
+        assert.deepEqual(await tokens(surface(alert)),['80%','7px','12px','1']);
         await focused(button('Keep editing'));
         await page.mouse.click(10,10);
         assert.equal(await alert.isVisible(),true);
@@ -1440,7 +1442,7 @@ test('Liquid dialogs isolate portal settings, preserve the draft and dismiss one
         assert.deepEqual(await tokens(button('Details').locator('neo-material-face')),['36%','2px','4px','0']);
         await button('Details').click();
         await surface(dialog).waitFor();
-        assert.deepEqual(await tokens(surface(dialog)),['68%','9px','12px','0']);
+        assert.deepEqual(await tokens(surface(dialog)),['80%','9px','12px','0']);
         assert.deepEqual((await tokens(button('Done').locator('neo-material-face'))).slice(1),['2px','4px','0']);
         await page.keyboard.press('Escape');
         await unlocked();
@@ -1448,7 +1450,7 @@ test('Liquid dialogs isolate portal settings, preserve the draft and dismiss one
         await button('More').click();
         await page.getByRole('menuitem',{name:'Remove album…'}).click();
         await surface(alert).waitFor();
-        assert.deepEqual(await tokens(surface(alert)),['68%','7px','12px','0']);
+        assert.deepEqual(await tokens(surface(alert)),['80%','7px','12px','0']);
         assert.deepEqual((await tokens(button('Cancel').locator('neo-material-face'))).slice(1),['2px','4px','0']);
         await button('Cancel').click();
         await unlocked();
@@ -1466,6 +1468,7 @@ test('Liquid dialog WebGL sleeps at rest, respects size limits and falls back fo
         const face=dialog.locator('[data-dialog]');
         const lens=face.locator('canvas.neo-glass-webgl');
         await lens.waitFor();
+        assert.equal(await face.evaluate(el=>getComputedStyle(el).getPropertyValue('--glass-tint').trim()),'80%');
         assert.equal(await dialog.evaluate(el=>getComputedStyle(el).animationName),'none');
         const counters=()=>lens.evaluate(el=>[el.dataset.textureUploads,el.dataset.draws]);
         const before=await counters();

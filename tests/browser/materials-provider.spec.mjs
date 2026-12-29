@@ -56,11 +56,16 @@ test('ordinary gallery controls follow the theme, preserve state and release Liq
             const css = getComputedStyle(el);
             return ['tint','rim','rim-width','frost','press-intensity'].map(k=>css.getPropertyValue('--neo-liquid-'+k).trim());
         });
+        const overlayTints = () => face.evaluate(el=>{
+            const css = getComputedStyle(el);
+            return ['panel','dialog'].map(k=>css.getPropertyValue('--neo-liquid-'+k+'-tint').trim());
+        });
+        assert.deepEqual(await overlayTints(),['80%','80%']);
         assert.deepEqual(await profile(),['35%','35%','10px','4px','72%']);
         assert.equal(await lamp(),'0');
         await mode.click();
         await page.waitForSelector('html.dark');
-        assert.equal(await face.evaluate(el=>getComputedStyle(el).getPropertyValue('--neo-liquid-panel-tint').trim()),'80%');
+        assert.deepEqual(await overlayTints(),['80%','80%']);
         assert.deepEqual(await profile(),['58%','32%','10px','4px','30%']);
         assert.equal(await lamp(),'0');
         await mode.click();

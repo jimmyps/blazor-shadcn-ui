@@ -28,12 +28,12 @@ Set `--neo-liquid-switch-on`, `--neo-liquid-switch-off` and `--neo-liquid-slider
 
 ### Floating panels
 
-The [Overlays sample](/experiments/neoui?demo=overlays) compares two Liquid popup profiles. Compact keeps the current panel defaults. Container copies the starting optics of the [Liquid Card](#liquid-card). Both use 100% zoom and 240ms open / 180ms close timing. Switching treatments keeps the Card, trigger settings and location unchanged. **Reset** and **Use light settings** affect the selected layer and treatment. **Theme CSS** exports the selected profile, with trigger overrides scoped to the Card when shown.
+The [Overlays sample](/experiments/neoui?demo=overlays) compares two Liquid popup profiles. Compact keeps the current panel defaults. Container uses the [Liquid Card](#liquid-card) bezel and frost. Both use 80% tint in light and dark modes, 100% zoom and 240ms open / 180ms close timing. Switching treatments keeps the Card, trigger settings and location unchanged. **Reset** and **Use light settings** affect the selected layer and treatment. **Theme CSS** exports the selected profile, with trigger overrides scoped to the Card when shown.
 
 | Popup | Radius | Frost | Rim | Light / dark tint | Lighting |
 | --- | ---: | ---: | ---: | ---: | --- |
-| Compact | 19px | 4px | 10px | 70% / 80% | Off |
-| Container | 28px | 9px | 12px | 60% / 68% | Light only |
+| Compact | 19px | 4px | 10px | 80% / 80% | Off |
+| Container | 28px | 9px | 12px | 80% / 80% | Light only |
 
 Use `--neo-liquid-panel-*` on the trigger's scope to override the floating surface. For example, `--neo-liquid-panel-frost: 9px` and `--neo-liquid-panel-bend: 170%` affect the popup and its menu branches. Unset optical overrides continue to inherit ordinary Liquid settings, with the existing panel-specific defaults for tint, rim width and zoom. Controls inside a popover retain their own Liquid tokens. The popup uses one decorative face. No extra Card wrapper is needed around menu items.
 
@@ -45,7 +45,7 @@ Under a Liquid `AppProvider`, existing `DialogContent` (Default and Form) and `A
 
 | Component Lab layer | Theme variables | Behavior |
 | --- | --- | --- |
-| Dialog | `--neo-liquid-dialog-*` | Uses Card optics by default. Set `radius`, `tint`, `frost`, `renderer`, rim, lighting and refraction independently. |
+| Dialog | `--neo-liquid-dialog-*` | Uses Card optics with 80% tint in both modes. Set `radius`, `tint`, `frost`, `renderer`, rim, lighting and refraction independently. |
 | AlertDialog | `--neo-liquid-alert-*` | Inherits the dialog values unless overridden. The Lab exports a complete profile for independent comparison. |
 | Controls | `--neo-liquid-dialog-control-*` | Both modal interiors use Full Liquid in light mode and Subtle glass in dark mode. This layer also controls field focus and press behavior. |
 | Backdrop | `--neo-liquid-dialog-scrim` and `--neo-liquid-dialog-blur` | Sets the black overlay opacity and blur. The Lab starts at 28% light, 40% dark and 2px blur. |
@@ -113,7 +113,8 @@ Use [the demo theme](../../demo/NeoUI.Demo.Shared/wwwroot/styles/theme.css) as a
     --neo-liquid-nav-zoom: 110%;
     --neo-liquid-panel-rim-width: 10px;
     --neo-liquid-panel-zoom: 100%;
-    --neo-liquid-panel-tint: 70%;
+    --neo-liquid-panel-tint: 80%;
+    --neo-liquid-dialog-tint: 80%;
     --neo-liquid-card-rim-width: 12px;
     --neo-liquid-rim: 35%;
     --neo-liquid-rim-light: 1.4;
@@ -130,7 +131,6 @@ Use [the demo theme](../../demo/NeoUI.Demo.Shared/wwwroot/styles/theme.css) as a
     --neo-liquid-edge-contrast: 1;
     --neo-liquid-light-intensity: 0.5;
     --neo-liquid-tint: 58%;
-    --neo-liquid-panel-tint: 80%;
     --neo-liquid-rim: 32%;
     --neo-liquid-press-intensity: 30%;
     --neo-liquid-contrast-tint: 80%;
