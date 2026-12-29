@@ -130,7 +130,7 @@
     :where([data-portal-id][data-palette=dark] [data-neo-dialog=Liquid]) {
         --neo-liquid-button-white:32%;
         --neo-liquid-editor-white:18%;
-        --neo-liquid-editor-focus-white:18%;
+        --neo-liquid-editor-focus-white:8%;
         --neo-liquid-rim:22%;
     }
     :where(:root.dark) {

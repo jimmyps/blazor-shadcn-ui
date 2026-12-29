@@ -52,7 +52,7 @@ Under a Liquid `AppProvider`, existing `DialogContent` (Default and Form) and `A
 
 In **Dialogs → Controls → Surface**, dark mode uses a 22% rim and keeps the 36% tint, 2px frost and 4px rim width. `--neo-liquid-dialog-control-button-white` mixes 32% white into the neutral button color before tinting. Primary and destructive actions keep their semantic colors. `--neo-liquid-dialog-control-editor-white` mixes 18% white into the resting field color. Ordinary dark Cards retain their 16% rim and original fills.
 
-Under **Focus style**, `--neo-liquid-dialog-control-editor-focus-white` sets the white mix for the focus layer independently (18% in dark mode). Try 0% for the base color. **Surface tint** sets the opacity of that layer (50% by default). All three white mixes start at 0% in light mode.
+Under **Focus style**, `--neo-liquid-dialog-control-editor-focus-white` sets the white mix for the focus layer independently (8% in dark mode). Try 0% for the base color. **Surface tint** sets the opacity of that layer (50% by default). All three white mixes start at 0% in light mode.
 
 For both modal profiles, `open` sets the fade duration (200ms) and `scale` sets the initial size (96%). The primitive removes the portal immediately on close. Reduced motion suppresses the built-in entry animation. Forced colors, reduced transparency and increased contrast use solid surfaces.
 

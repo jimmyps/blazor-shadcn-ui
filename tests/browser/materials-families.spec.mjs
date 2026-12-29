@@ -1384,7 +1384,7 @@ test('Dark dialog controls separate neutral fills, field focus and semantic acti
         await button('Controls').click();
         assert.deepEqual(await values(),['0','0','0','35']);
         await button('Dark').click();
-        assert.deepEqual(await values(),['32','18','18','22']);
+        assert.deepEqual(await values(),['32','18','8','22']);
         await page.locator('summary').filter({hasText:'Focus style'}).click();
         const launcher=await finish(face('Details'));
         assert.equal(launcher[0],'16%');
@@ -1423,7 +1423,7 @@ test('Dark dialog controls separate neutral fills, field focus and semantic acti
         await button('Use light settings').click();
         assert.deepEqual(await values(),['0','0','0','35']);
         await button('Reset').click();
-        assert.deepEqual(await values(),['32','18','18','22']);
+        assert.deepEqual(await values(),['32','18','8','22']);
     }));
 
 test('Liquid dialogs isolate portal settings, preserve the draft and dismiss one layer at a time',()=>

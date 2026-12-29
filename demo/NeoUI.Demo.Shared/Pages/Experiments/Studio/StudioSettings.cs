@@ -241,7 +241,7 @@ internal sealed class StudioSettings
         groups[0] = groups[0] with { Fields = fields.ToArray() };
         var focus = Focus.Fields.ToList();
         focus.Insert(focus.FindIndex(f => f.Key == "editor-focus-tint") + 1,
-            new("editor-focus-white", "Focused field white mix", 0, Night: 18));
+            new("editor-focus-white", "Focused field white mix", 0, Night: 8));
         return [..groups, Focus with { Fields = focus.ToArray() }];
     }
 
