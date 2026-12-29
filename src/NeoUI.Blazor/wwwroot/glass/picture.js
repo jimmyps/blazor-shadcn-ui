@@ -50,6 +50,8 @@ uniform float soft;
 uniform float finest;
 uniform vec2 origin;
 uniform vec2 span;
+uniform vec4 liveBounds; // image bounds in lens pixels, zero for an opaque lens
+uniform vec4 surround; // solid page behind the image, if known
 uniform float saturation;
 uniform float edgeContrast;
 uniform vec3 light;
@@ -114,16 +116,18 @@ float outside(vec2 corner, float r, float e) {
 // What's under the glass at a point: the media, if there is any, then each
 // layer over it, a rounded box of one colour, softened as far as the frost.
 vec4 seen(vec2 point, float level) {
-  if (count == 0) return vec4(media(point, level), 1.0);
+  if (count == 0 && surround.a == 0.0) return vec4(media(point, level), 1.0);
   // Composite the intermediate panel fills before the lens samples them.
   // Fold their frost into the source mip level to reuse the single texture.
   vec4 paint = vec4(0.0);
   float variance = 0.0;
-  float feather = max(1.0, exp2(soft) * 0.5);
+  // Approximate the Gaussian edge spread of the overlying frost on a
+  // rounded fill. The fill's own blur affects only what lies behind it.
+  float feather = max(0.5, exp2(soft) * 0.8);
   for (int i = 0; i < 4; i++) {
     if (i >= count) break;
     float away = outside(abs(point - boxes[i].xy) - boxes[i].zw + rounds[i], rounds[i], 2.0);
-    float area = clamp(0.5 - away / feather, 0.0, 1.0);
+    float area = 1.0 - smoothstep(-feather, feather, away);
     float cover = area * paints[i].a;
     variance += area * blurs[i] * blurs[i];
     paint = paint * (1.0 - cover) + vec4(paints[i].rgb * cover, cover);
@@ -133,7 +137,13 @@ vec4 seen(vec2 point, float level) {
     float base = exp2(level - finest);
     level = finest + 0.5 * log2(base * base + 6.25 * variance);
   }
-  return paint + vec4(media(point, level), 1.0) * (1.0 - paint.a);
+  vec3 sampleColor = media(point, level);
+  if (surround.a > 0.0) {
+    vec2 inside = min(point - liveBounds.xy, liveBounds.zw - point);
+    float band = sqrt(feather * feather + 4.0 * variance);
+    sampleColor = mix(surround.rgb, sampleColor, smoothstep(-band, band, min(inside.x, inside.y)));
+  }
+  return paint + vec4(sampleColor, 1.0) * (1.0 - paint.a);
 }
 
 void main() {
@@ -170,6 +180,16 @@ void main() {
       base += clamp(0.55 * from, -reach, reach) * (1.0 - 1.0 / zoom) * daylight;
     }
     spread = out_ * pull * split;
+  }
+  // Hand off to the frosted page beyond the image. Follow the displaced
+  // sample, so the boundary bends with the glass instead of cutting the rim.
+  float coverage = 1.0;
+  if (liveBounds.z > liveBounds.x) {
+    vec2 inside = min(base - liveBounds.xy, liveBounds.zw - base);
+    float band = exp2(soft) * 0.8;
+    float offset = surround.a * 1.5 * band;
+    coverage = smoothstep(-band, band, min(inside.x, inside.y) + offset);
+    if (coverage <= 0.0) { colour = vec4(0.0); return; }
   }
   // Refract the coordinates of the uniformly frosted backdrop. Sharpening
   // the edge independently brings strokes of the underlying text into focus.
@@ -250,7 +270,7 @@ void main() {
       }
     }
   }
-  colour = shown * clamp(0.5 - edge, 0.0, 1.0);
+  colour = shown * (coverage * clamp(0.5 - edge, 0.0, 1.0));
 }`;
 
 
@@ -290,7 +310,7 @@ function createStage() {
         gl.useProgram(program);gl.uniform1i(gl.getUniformLocation(program,'under'),0);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
         const uniform=name=>gl.getUniformLocation(program,name);
-        const at=Object.fromEntries(['size','radius','curve','depth','bend','split','zoom','soft','finest','origin','span','saturation','edgeContrast','pixelDensity','crystal','rimMix','glassFill','tintGain','light','count','boxes[0]','paints[0]','rounds[0]','blurs[0]'].map(n=>[n,uniform(n)]));
+        const at=Object.fromEntries(['size','radius','curve','depth','bend','split','zoom','soft','finest','origin','span','liveBounds','surround','saturation','edgeContrast','pixelDensity','crystal','rimMix','glassFill','tintGain','light','count','boxes[0]','paints[0]','rounds[0]','blurs[0]'].map(n=>[n,uniform(n)]));
 
         stage.addEventListener('webglcontextlost',lost);
         const maximum=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),8192);
@@ -377,7 +397,7 @@ export function createPictureLens(surface,image,changed) {
         },
         draw(options,source) {
             if(!clients.has(client)||gl.isContextLost())return false;
-            const {box,at:scene,rasterKey,layers=[]}=source;
+            const {box,at:scene,rasterKey,layers=[],live,surround}=source;
             const css=rasterKey ? null : getComputedStyle(image);
             const own=rasterKey ? [image.width,image.height] : [image.naturalWidth,image.naturalHeight];
             if ((!rasterKey && !image.complete)||!own[0]||!own[1])return false;
@@ -388,7 +408,8 @@ export function createPictureLens(surface,image,changed) {
             const position=rasterKey ? [0,0] : css.objectPosition.split(' ').map(v=>parseFloat(v)/100);
             const x=scene.left+(scene.width-iw)*(position[0]??.5),y=scene.top+(scene.height-ih)*(position[1]??.5);
             const rim=rasterKey ? 0 : rimLight(surface.parentElement);
-            const key=[textureKey,layers.length && JSON.stringify(layers),width,height,(box.left-x).toFixed(3),(box.top-y).toFixed(3),iw,ih,options.depth,options.bend,options.dispersion,options.zoom,options.lensBlur,options.squircle,options.saturation,rim,options.radius,options.edgeContrast,options.finishKey].join('|');
+            const bounds=live ? [scene.left-box.left,scene.top-box.top,scene.right-box.left,scene.bottom-box.top] : null;
+            const key=[textureKey,bounds,surround,layers.length && JSON.stringify(layers),width,height,(box.left-x).toFixed(3),(box.top-y).toFixed(3),iw,ih,options.depth,options.bend,options.dispersion,options.zoom,options.lensBlur,options.squircle,options.saturation,rim,options.radius,options.edgeContrast,options.finishKey].join('|');
             if(last===key)return true;
 
             try {
@@ -414,6 +435,10 @@ export function createPictureLens(surface,image,changed) {
                 gl.uniform2f(at.size,width,height);gl.uniform1f(at.radius,radius);gl.uniform1f(at.curve,2+2*options.squircle);
                 gl.uniform1f(at.depth,depth);gl.uniform1f(at.bend,options.bend*depth);gl.uniform1f(at.split,.2*options.dispersion);gl.uniform1f(at.zoom,options.zoom);
                 gl.uniform2f(at.origin,(box.left-x)*density,(box.top-y)*density);gl.uniform2f(at.span,iw*density,ih*density);
+                if (bounds) gl.uniform4fv(at.liveBounds,bounds.map(v=>v*density));
+                else gl.uniform4f(at.liveBounds,0,0,0,0);
+                if (surround) gl.uniform4fv(at.surround,surround);
+                else gl.uniform4f(at.surround,0,0,0,0);
                 gl.uniform1f(at.finest,Math.log2(Math.max(tw/(iw*density),th/(ih*density),1e-3)));
                 gl.uniform1f(at.soft,Math.log2(Math.max(1,2.5*options.lensBlur*density)));
                 gl.uniform1f(at.saturation,options.saturation/100);

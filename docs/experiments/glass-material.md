@@ -37,7 +37,7 @@ The [Overlays sample](/experiments/neoui?demo=overlays) compares two Liquid popu
 
 Use `--neo-liquid-panel-*` on the trigger's scope to override the floating surface. For example, `--neo-liquid-panel-frost: 9px` and `--neo-liquid-panel-bend: 170%` affect the popup and its menu branches. Unset optical overrides continue to inherit ordinary Liquid settings, with the existing panel-specific defaults for tint, rim width and zoom. Controls inside a popover retain their own Liquid tokens. The popup uses one decorative face. No extra Card wrapper is needed around menu items.
 
-WebGL reconstructs the rounded Card fill and the edge of an overlapping parent menu above registered local artwork. If a submenu extends over the parent's labels, it falls back to browser frost. This approximation cannot sample arbitrary DOM content as pixels. Native SVG uses the browser backdrop directly.
+WebGL reconstructs the rounded Card fill and the edge of an overlapping parent menu above registered local artwork. When a popup or dialog crosses an image edge, the shader bends the boundary with the lens and blends it into the live browser frost. It uses the surrounding solid page color when available. If a submenu extends over the parent's labels, it falls back to browser frost. This approximation cannot sample arbitrary DOM content as pixels. Native SVG uses the browser backdrop directly.
 
 ### Dialogs and alerts
 
@@ -52,7 +52,7 @@ Under a Liquid `AppProvider`, existing `DialogContent` (Default and Form) and `A
 
 For both modal profiles, `open` sets the fade duration (200ms) and `scale` sets the initial size (96%). The primitive removes the portal immediately on close. Reduced motion suppresses the built-in entry animation. Forced colors, reduced transparency and increased contrast use solid surfaces.
 
-Native SVG samples the browser backdrop. WebGL uses registered artwork, modeled Card fills and the dimmer. It cannot capture arbitrary DOM text. A nested alert over a live form and an oversized surface use CSS frost on the picture path. The existing surface limits are 800px wide, 640px tall and 180,000 CSS square pixels.
+Native SVG samples the browser backdrop. WebGL uses registered artwork, modeled Card fills and the dimmer. The dialog’s frost softens both Card and artwork edges before refraction. The area beyond the artwork uses the same frost and saturation settings through CSS. It cannot capture arbitrary DOM text. A nested alert over a live form and an oversized surface use CSS frost on the picture path. The existing surface limits are 800px wide, 640px tall and 180,000 CSS square pixels.
 
 ### Shared geometry
 

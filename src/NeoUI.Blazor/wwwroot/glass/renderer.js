@@ -125,7 +125,11 @@ function rasterMaps(fields,w,h,bend,zoom,dispersion) {
     return result;
 }
 
-function status(state, mode, reason, adaptive=false) {
+function status(state, mode, reason, adaptive=false, live=false) {
+    if (!!state.live!==live) {
+        state.live=live;
+        state.element.toggleAttribute('data-live-backdrop',live);
+    }
     if (!!state.chroma!==adaptive) {
         state.chroma=adaptive;
         state.element.toggleAttribute('data-chroma',adaptive);
@@ -269,6 +273,21 @@ function panelLayers(element, scene, box) {
     return layers;
 }
 
+// Extend a partial image into the surrounding page only when the page
+// supplies a known solid color. Leave unknown paint to the live backdrop.
+function surroundFor(scene) {
+    for (let node=scene.parentElement; node; node=node.parentElement) {
+        const style=getComputedStyle(node);
+        if (style.backgroundImage!=='none') break;
+        const color=readPaint(style.backgroundColor);
+        if (!color) break;
+        if (color[3]===0) continue;
+        if (color[3]===1) return color;
+        break;
+    }
+    return null;
+}
+
 function backdropFor(element, overlap=false, box=element.getBoundingClientRect(), localOnly=false) {
     for (const image of document.querySelectorAll('img[data-glass-backdrop]')) {
         // A local illustration moves with its controls. Fixed overlays still
@@ -282,7 +301,9 @@ function backdropFor(element, overlap=false, box=element.getBoundingClientRect()
         if(contained || (overlap && box.right>at.left && box.left<at.right && box.bottom>at.top && box.top<at.bottom)) {
             const layers=(local || element.hasAttribute('data-dialog')) && element.localName==='neo-material-face'
                 ? panelLayers(element,image.parentElement,box) : [];
-            return layers && {image,at,box,contained,local,layers};
+            const live=!contained && (element.hasAttribute('data-dialog') || element.hasAttribute('data-panel'));
+            const surround=live && surroundFor(image.parentElement);
+            return layers && {image,at,box,contained,local,layers,live,surround};
         }
     }
     return null;
@@ -573,7 +594,7 @@ function render(state, geometry) {
         return;
     }
     if (state.control && (state.paintDirty || state.finishKey || state.adaptiveRim || state.tintContrast))
-        fitMaterial(state,state.useNative || !!source?.contained);
+        fitMaterial(state,state.useNative || !!source?.contained || !!source?.live);
     // Both inspection and fixed navigation sample still artwork with the same
     // GPU shader. Retain its texture while temporarily outside the artwork.
     if(source && !state.webglFailed) {
@@ -585,16 +606,20 @@ function render(state, geometry) {
             if(state.pictureShapeKey!==shapeKey){state.pictureShapeKey=shapeKey;state.pictureClip=`path('${outline(w,h,2+2*state.squircle)}')`;}
             styleValue(surface,'clipPath',state.inspector?state.pictureClip:`inset(0 round ${state.rounding})`);
             styleValue(surface,'borderRadius',state.inspector?'0':state.rounding);
-            const {at,box}=source,canvas=state.pictureLens.canvas;
+            const {at,box,live=false}=source,canvas=state.pictureLens.canvas;
             if(canvas.hidden)canvas.hidden=false;
-            // Keep glass over the artwork until its last pixel passes. Only
-            // the part beyond the artwork uses CSS frost, instead of switching
-            // the entire pill at the first edge intersection.
-            const top=Math.max(0,at.top-box.top),right=Math.max(0,box.right-at.right),bottom=Math.max(0,box.bottom-at.bottom),left=Math.max(0,at.left-box.left);
-            styleValue(canvas,'clipPath',`inset(${top}px ${right}px ${bottom}px ${left}px)`);
-            styleValue(surface,'backdropFilter',source.contained?'none':'blur(var(--glass-frost-blur,14px)) saturate(var(--glass-saturation,120%))');
+            if (live) {
+                // Blur the composited page once behind the lens. The shader
+                // handles the picture boundary in refracted coordinates.
+                styleValue(canvas,'clipPath','none');
+                styleValue(surface,'backdropFilter',`blur(${state.lensBlur}px) saturate(${state.saturation}%)`);
+            } else {
+                const top=Math.max(0,at.top-box.top),right=Math.max(0,box.right-at.right),bottom=Math.max(0,box.bottom-at.bottom),left=Math.max(0,at.left-box.left);
+                styleValue(canvas,'clipPath',`inset(${top}px ${right}px ${bottom}px ${left}px)`);
+                styleValue(surface,'backdropFilter',source.contained?'none':'blur(var(--glass-frost-blur,14px)) saturate(var(--glass-saturation,120%))');
+            }
             attribute(element,'data-glass-renderer','webgl-picture');
-            status(state,'enhanced',source.contained?'WebGL picture lens · Glisse optics':'WebGL artwork + CSS frost outside the picture',!!state.crystal);return;
+            status(state,'enhanced',live?'WebGL refraction over live frost':source.contained?'WebGL picture lens · Glisse optics':'WebGL artwork + CSS frost outside the picture',!!state.crystal,live);return;
         }
         state.webglFailed=true;removePicture(state);
     }
@@ -828,6 +853,7 @@ export function cleanup(id) {
     if (state.element.localName==='neo-material-face') {
         state.element.removeAttribute('data-rim-taper');
         state.element.removeAttribute('data-chroma');
+        state.element.removeAttribute('data-live-backdrop');
         state.element.style.removeProperty('--neo-rim-radius');
     }
     state.element.removeAttribute('data-contrast-boost');

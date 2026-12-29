@@ -338,6 +338,9 @@ neo-material-face[data-chroma][data-rim-taper]::before {
     opacity:calc(min(100%,var(--rim-glint)) * clamp(0,var(--neo-liquid-rim-white),1));
 }
 neo-material-face[data-chroma][data-rim-taper] > .neo-glass-surface::after { background:transparent; }
+/* The canvas already includes tint where it refracts. Tint the live frost
+   outside the image with the same resolved paint. */
+neo-material-face[data-chroma][data-live-backdrop] > .neo-glass-surface { background-color:currentColor; }
 neo-material-face[data-chroma][data-rim-taper=light] > .neo-glass-surface {
     --rim-reflection:inset 0 0 0 .5px rgb(var(--rim-ink) / var(--rim-line));
 }

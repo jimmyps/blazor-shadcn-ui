@@ -1456,6 +1456,59 @@ test('Liquid dialogs isolate portal settings, preserve the draft and dismiss one
         await unlocked();
     }));
 
+test('WebGL dialog frosts the Card and picture boundaries and bends the picture at the rim',()=>
+    lab('dialogs',async (page,scene)=>{
+        await page.setViewportSize({width:1140,height:820});
+        await page.emulateMedia({reducedMotion:'reduce'});
+        const button=name=>page.getByRole('button',{name,exact:true});
+        await button('Ink').click();
+        await pictureRenderer(page);
+        await button('Edit album').click();
+        const canvas=page.locator('[data-dialog] canvas.neo-glass-webgl');
+        await canvas.waitFor();
+        const sample=()=>canvas.evaluate(c=>{
+            const box=c.getBoundingClientRect();
+            const card=document.querySelector('.dialog-launch').getBoundingClientRect();
+            const image=document.querySelector('.studio-scene img').getBoundingClientRect();
+            const ctx=c.getContext('2d');
+            const red=(x,y)=>ctx.getImageData(Math.round((x-box.x)*c.width/box.width),
+                Math.round((y-box.y)*c.height/box.height),1,1).data[0];
+            const across=(x,y)=>[-9,-3,3,9].map(dx=>red(x+dx,y));
+            return {
+                clip:getComputedStyle(c).clipPath,
+                frost:getComputedStyle(c.parentElement).backdropFilter,
+                card:across(card.right,card.y+card.height/2),
+                picture:across(image.right,box.y+55),
+                rim:red(box.right-2,box.y+box.height/2),
+                draws:c.dataset.draws
+            };
+        });
+        const first=await sample();
+        assert.equal(first.clip,'none');
+        assert.match(first.frost,/blur\(9px\)/);
+        // White Card over Ink, then Ink over a pale page. Each boundary
+        // should span multiple pixels on both sides, with opposite slopes.
+        for (const ramp of [first.card.reverse(),first.picture])
+            assert.ok(ramp.every((value,i)=>!i || value>ramp[i-1]),JSON.stringify(ramp));
+
+        // Move the picture edge into the right bezel and compare an
+        // identical pixel with displacement on and off.
+        const redraw=draws=>page.waitForFunction(old=>{
+            const c=document.querySelector('[data-dialog] canvas.neo-glass-webgl');
+            return c && c.dataset.draws!==old;
+        },draws);
+        const right=await canvas.evaluate(c=>c.getBoundingClientRect().right);
+        await scene.evaluate((el,end)=>el.style.width=(end-el.getBoundingClientRect().left-8)+'px',right);
+        await redraw(first.draws);
+        const bent=await sample();
+        await scene.evaluate(el=>el.style.setProperty('--neo-liquid-dialog-bend','0%'));
+        await redraw(bent.draws);
+        const straight=await sample();
+        assert.ok(bent.rim+5<straight.rim,JSON.stringify([bent,straight]));
+        await page.keyboard.press('Escape');
+        await canvas.waitFor({state:'detached'});
+    }));
+
 test('Liquid dialog WebGL sleeps at rest, respects size limits and falls back for nested alerts',()=>
     lab('dialogs',async (page,scene,preset)=>{
         const button = name=>page.getByRole('button',{name,exact:true});
