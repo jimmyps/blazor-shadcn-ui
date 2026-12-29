@@ -352,6 +352,14 @@
                                         style="--progress:@((value-field.Min)*100/(field.Max-field.Min))%" @oninput="e => SetValue(field, e)" />
                                 }
                             </div>
+                            @if (field.Key == "editor-white")
+                            {
+                                <p class="studio-tip">Mix white into the base color before applying tint. Primary and destructive buttons keep their own colors.</p>
+                            }
+                            @if (field.Key == "editor-focus-white")
+                            {
+                                <p class="studio-tip">Adjust the focus layer independently. In dark mode, try 0% for a deeper field or 18% for a lighter one.</p>
+                            }
                             @if (field.Key == "tint-contrast")
                             {
                                 <p class="studio-tip">Give pale colors more depth under light glass. Set to 0% for the original tint.</p>
@@ -513,6 +521,7 @@
         {
             "editor-focus-length" or "editor-focus-thickness" or "editor-focus-strength" or "editor-focus-bloom" => Get("editor-focus-line") == 0,
             "editor-focus-width" or "editor-focus-offset" or "editor-focus-opacity" => Get("editor-focus-ring") == 0,
+            "editor-focus-white" => Get("editor-focus-tint") == 0,
             "editor-focus-blur" => Get("editor-focus-glow") == 0,
             "light-direction" or "light-intensity" or "light-bevel" or "shadow-offset" or "shadow-depth" or "shadow-intensity" => Get("lighting") == 0,
             "tint-contrast" => Dark || NoLens() || Get("tint") is 0 or 100,

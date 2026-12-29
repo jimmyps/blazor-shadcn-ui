@@ -1364,6 +1364,68 @@ test('Elastic press optics redraw on press and release and sleep through the hol
         assert.equal(await canvas.getAttribute('data-texture-uploads'),uploads);
     }));
 
+test('Dark dialog controls separate neutral fills, field focus and semantic actions',()=>
+    lab('dialogs',async page=>{
+        await page.emulateMedia({reducedMotion:'reduce'});
+        const button = name=>page.getByRole('button',{name,exact:true});
+        const slider = key=>page.locator('#studio-'+key);
+        const values = ()=>Promise.all(['button-white','editor-white','editor-focus-white','rim'].map(key=>slider(key).inputValue()));
+        const face = name=>button(name).locator('neo-material-face[data-glass-ready]');
+        const field = page.locator('[role=dialog] [data-neo-chrome=editor] > neo-material-face[data-glass-ready]');
+        const finish = control=>control.evaluate(el=>{
+            const css=getComputedStyle(el);
+            return [css.getPropertyValue('--glass-rim').trim(),getComputedStyle(el.querySelector('.neo-glass-surface')).color];
+        });
+        const focusColor = ()=>field.evaluate(el=>getComputedStyle(el,'::after').backgroundColor);
+        const close = async ()=>{
+            await page.keyboard.press('Escape');
+            await page.getByRole('dialog').waitFor({state:'detached'});
+        };
+        await button('Controls').click();
+        assert.deepEqual(await values(),['0','0','0','35']);
+        await button('Dark').click();
+        assert.deepEqual(await values(),['32','18','18','22']);
+        await page.locator('summary').filter({hasText:'Focus style'}).click();
+        const launcher=await finish(face('Details'));
+        assert.equal(launcher[0],'16%');
+        await button('Edit album').click();
+        const neutral=await finish(face('Discard'));
+        const primary=await finish(face('Save changes'));
+        const editor=await finish(field);
+        const focused=await focusColor();
+        assert.equal(neutral[0],'22%');
+        assert.notEqual(neutral[1],editor[1]);
+        assert.notEqual(editor[1],launcher[1]);
+        await button('Discard').click();
+        assert.deepEqual(await finish(face('Keep editing')),neutral);
+        const destructive=await finish(face('Discard changes'));
+        await button('Discard changes').click();
+        await page.getByRole('dialog').waitFor({state:'detached'});
+
+        await slider('button-white').fill('14');
+        await slider('editor-focus-white').fill('0');
+        const css=await page.getByLabel('Theme CSS').inputValue();
+        assert.match(css,/:root.dark \{[^}]*--neo-liquid-dialog-control-button-white: 14%;/);
+        assert.match(css,/:root.dark \{[^}]*--neo-liquid-dialog-control-editor-focus-white: 0%;/);
+        await button('Edit album').click();
+        const adjusted=await finish(face('Discard'));
+        assert.notEqual(adjusted[1],neutral[1]);
+        assert.deepEqual(await finish(face('Save changes')),primary);
+        assert.deepEqual(await finish(field),editor);
+        assert.notEqual(await focusColor(),focused);
+        await button('Discard').click();
+        assert.deepEqual(await finish(face('Keep editing')),adjusted);
+        assert.deepEqual(await finish(face('Discard changes')),destructive);
+        await button('Keep editing').click();
+        await page.getByRole('alertdialog').waitFor({state:'detached'});
+        await close();
+        assert.deepEqual(await finish(face('Details')),launcher);
+        await button('Use light settings').click();
+        assert.deepEqual(await values(),['0','0','0','35']);
+        await button('Reset').click();
+        assert.deepEqual(await values(),['32','18','18','22']);
+    }));
+
 test('Liquid dialogs isolate portal settings, preserve the draft and dismiss one layer at a time',()=>
     lab('dialogs',async (page,scene)=>{
         const button = name=>page.getByRole('button',{name,exact:true});

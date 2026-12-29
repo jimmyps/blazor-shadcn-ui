@@ -47,8 +47,12 @@ Under a Liquid `AppProvider`, existing `DialogContent` (Default and Form) and `A
 | --- | --- | --- |
 | Dialog | `--neo-liquid-dialog-*` | Uses Card optics with 80% tint in both modes. Set `radius`, `tint`, `frost`, `renderer`, rim, lighting and refraction independently. |
 | AlertDialog | `--neo-liquid-alert-*` | Inherits the dialog values unless overridden. The Lab exports a complete profile for independent comparison. |
-| Controls | `--neo-liquid-dialog-control-*` | Both modal interiors use Full Liquid in light mode and Subtle glass in dark mode. This layer also controls field focus and press behavior. |
+| Controls | `--neo-liquid-dialog-control-*` | Both modal interiors use Full Liquid in light mode and Subtle glass with brighter neutral fills in dark mode. This layer also controls field focus and press behavior. |
 | Backdrop | `--neo-liquid-dialog-scrim` and `--neo-liquid-dialog-blur` | Sets the black overlay opacity and blur. The Lab starts at 28% light, 40% dark and 2px blur. |
+
+In **Dialogs → Controls → Surface**, dark mode uses a 22% rim and keeps the 36% tint, 2px frost and 4px rim width. `--neo-liquid-dialog-control-button-white` mixes 32% white into the neutral button color before tinting. Primary and destructive actions keep their semantic colors. `--neo-liquid-dialog-control-editor-white` mixes 18% white into the resting field color. Ordinary dark Cards retain their 16% rim and original fills.
+
+Under **Focus style**, `--neo-liquid-dialog-control-editor-focus-white` sets the white mix for the focus layer independently (18% in dark mode). Try 0% for the base color. **Surface tint** sets the opacity of that layer (50% by default). All three white mixes start at 0% in light mode.
 
 For both modal profiles, `open` sets the fade duration (200ms) and `scale` sets the initial size (96%). The primitive removes the portal immediately on close. Reduced motion suppresses the built-in entry animation. Forced colors, reduced transparency and increased contrast use solid surfaces.
 

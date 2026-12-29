@@ -127,6 +127,12 @@
         --neo-liquid-shadow-depth:2px;
         --neo-liquid-shadow-intensity:.25;
     }
+    :where([data-portal-id][data-palette=dark] [data-neo-dialog=Liquid]) {
+        --neo-liquid-button-white:32%;
+        --neo-liquid-editor-white:18%;
+        --neo-liquid-editor-focus-white:18%;
+        --neo-liquid-rim:22%;
+    }
     :where(:root.dark) {
         --neo-liquid-dialog-scrim:40%;
         --neo-liquid-card-tint:68%;
@@ -201,6 +207,15 @@
     --glass-tint:var(--base-tint);
 }
 
+/* Lift neutral dialog fills before tinting. Semantic button colors take precedence below. */
+:where([data-neo-dialog=Liquid] button[data-neo-material=Liquid]) {
+    --neo-fill:color-mix(in srgb,var(--neo-liquid-color,var(--background,#fff)),white var(--neo-liquid-button-white,0%));
+}
+:where([data-neo-dialog=Liquid] [data-neo-chrome=editor][data-neo-material=Liquid]) {
+    --editor-base:var(--neo-liquid-color,var(--background,#fff));
+    --neo-fill:color-mix(in srgb,var(--editor-base),white var(--neo-liquid-editor-white,0%));
+    --editor-focus-fill:color-mix(in srgb,var(--editor-base),white var(--neo-liquid-editor-focus-white,0%));
+}
 :where(button[data-neo-material][data-neo-variant=Default]),
 :where(button[data-neo-material][aria-pressed=true]) {
     --neo-fill:var(--primary);
@@ -810,7 +825,7 @@ neo-material-face[data-panel] {
             linear-gradient(to right,transparent,var(--line-color) 16% 84%,transparent)
                 bottom / var(--neo-liquid-editor-focus-length,100%) var(--neo-liquid-editor-focus-thickness,2px) no-repeat,
             radial-gradient(ellipse 65% 18px at 50% 100%,color-mix(in srgb,var(--editor-focus) var(--bloom),transparent),transparent),
-            color-mix(in srgb,var(--neo-fill) var(--neo-liquid-editor-focus-tint,50%),transparent);
+            color-mix(in srgb,var(--editor-focus-fill,var(--neo-fill)) var(--neo-liquid-editor-focus-tint,50%),transparent);
         box-shadow:
             inset 0 1px 2px rgb(255 255 255 / var(--neo-liquid-editor-focus-light,47%)),
             0 4px var(--neo-liquid-editor-focus-blur,12px) -5px color-mix(in srgb,var(--editor-focus) var(--neo-liquid-editor-focus-glow,36%),transparent);

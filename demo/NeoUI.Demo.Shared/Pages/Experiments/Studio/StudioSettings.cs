@@ -230,6 +230,21 @@ internal sealed class StudioSettings
         }).ToArray();
     }
 
+    private static StudioGroup[] DialogControlGroups()
+    {
+        var groups = WithSubtleNight(ContainerGroups(StudioSurface.Full));
+        var fields = groups[0].Fields.Select(f => f.Key == "rim" ? f with { Night = 22 } : f).ToList();
+        fields.InsertRange(1, [
+            new("button-white", "Neutral button white mix", 0, Night: 32),
+            new("editor-white", "Field white mix", 0, Night: 18)
+        ]);
+        groups[0] = groups[0] with { Fields = fields.ToArray() };
+        var focus = Focus.Fields.ToList();
+        focus.Insert(focus.FindIndex(f => f.Key == "editor-focus-tint") + 1,
+            new("editor-focus-white", "Focused field white mix", 0, Night: 18));
+        return [..groups, Focus with { Fields = focus.ToArray() }];
+    }
+
     private static StudioGroup[] DialogGroups()
     {
         var groups = ContainerGroups(StudioSurface.Card);
@@ -256,7 +271,7 @@ internal sealed class StudioSettings
         {
             StudioSurface.Standalone => CreateGroups(preset),
             StudioSurface.Dialog or StudioSurface.Alert => DialogGroups(),
-            StudioSurface.DialogControls => [..WithSubtleNight(ContainerGroups(StudioSurface.Full)), Focus],
+            StudioSurface.DialogControls => DialogControlGroups(),
             StudioSurface.EmbeddedEditors => WithSubtleNight(CreateGroups(preset)),
             StudioSurface.EmbeddedTriggers => WithSubtleNight(OverlayGroups(StudioSurface.OverlayTriggers)),
             StudioSurface.Backdrop => [new("Backdrop", "layers",
