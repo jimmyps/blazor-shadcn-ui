@@ -479,7 +479,7 @@
     {
         get
         {
-            if (LiquidDialogs) return string.Concat(DialogLayers.Select(l => Layer(l).Variables(Dark)));
+            if (LiquidDialogs) return CardSettings.Variables(Dark) + string.Concat(DialogLayers.Select(l => Layer(l).Variables(Dark)));
             if (LiquidOverlays) return CardSettings.Variables(Dark) + TriggerSettings.Variables(Dark) + PopupSettings.Variables(Dark);
             return (LiquidCard || LiquidEditors ? CardSettings.Variables(Dark) : "") +
                 (LiquidCard ? Layer(Treatment) : Settings).Variables(Dark);

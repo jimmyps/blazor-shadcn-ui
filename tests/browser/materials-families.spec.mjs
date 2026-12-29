@@ -1358,9 +1358,17 @@ test('Liquid dialogs isolate portal settings, preserve the draft and dismiss one
             const css=getComputedStyle(el);
             return ['--glass-tint','--neo-liquid-frost','--neo-liquid-rim-width','--lamp-on'].map(key=>css.getPropertyValue(key).trim());
         });
+        const launcher = scene.locator('.dialog-launch [data-neo-chrome=card] > neo-material-face[data-glass-ready]');
+        const launcherFinish = () => launcher.evaluate(face=>{
+            const css=getComputedStyle(face);
+            const lamp=getComputedStyle(face.querySelector('.neo-glass-surface'),'::before');
+            return [css.getPropertyValue('--glass-tint').trim(),css.getPropertyValue('--glass-rim').trim(),lamp.opacity];
+        });
         const focused = async control=>page.waitForFunction(el=>el===document.activeElement,await control.elementHandle());
         const unlocked = ()=>page.waitForFunction(()=>!document.body.style.overflow && !document.querySelector('[data-neo-dialog],[data-neo-scrim]'));
         await page.locator('#studio-tint').fill('72');
+        // Editing the modal profile must leave the launcher on the shared Card defaults.
+        assert.deepEqual(await launcherFinish(),['60%','35%','1']);
         await button('AlertDialog').click();
         await page.locator('#studio-frost').fill('7');
         await button('Controls').click();
@@ -1413,6 +1421,7 @@ test('Liquid dialogs isolate portal settings, preserve the draft and dismiss one
         await unlocked();
         await scene.getByText('New album',{exact:true}).waitFor();
         await button('Dark').click();
+        assert.deepEqual(await launcherFinish(),['68%','32%','0']);
         await button('Details').click();
         await surface(dialog).waitFor();
         assert.deepEqual(await tokens(surface(dialog)),['68%','9px','12px','0']);
