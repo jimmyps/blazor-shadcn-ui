@@ -68,6 +68,16 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
     }, {rootMargin:'160px'});
     customElements.define('neo-material-face', class extends HTMLElement {
         connectedCallback() {
+            if (this.hasAttribute('data-dialog')) {
+                const ticket = this.ticket = {};
+                import('./dialog.js').then(({bindDialog}) => {
+                    if (this.isConnected && ticket === this.ticket) {
+                        this.releaseDialog = bindDialog(this);
+                        this.activate();
+                    }
+                }).catch(() => { /* Keep CSS frost and the native dialog. */ });
+                return;
+            }
             if (this.hasAttribute('data-panel')) {
                 const ticket = this.ticket = {};
                 import('./panel.js').then(({mountPanel}) => {
@@ -149,6 +159,8 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
         disconnectedCallback() {
             near?.unobserve(this);
             this.ticket = null;
+            this.releaseDialog?.();
+            this.releaseDialog = null;
             this.releasePanel?.();
             this.releasePanel = null;
             this.releasePress?.();

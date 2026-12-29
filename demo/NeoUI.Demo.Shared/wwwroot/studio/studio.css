@@ -454,3 +454,28 @@ neo-selection-trace {
     .floating-chrome .studio-nav button { font-size:13px; padding:0 4px; gap:4px; }
     .floating-chrome .studio-nav svg:not(.neo-glass-optics) { width:17px; height:17px; }
 }
+
+/* Dialog samples keep the real viewport-centered portal outside the scene. */
+.dialog-tip { margin-top:14px; font-size:13px; }
+.dialog-launch .studio-row { gap:8px; }
+.dialog-launch .studio-row > button { flex:1; padding-inline:10px; min-height:40px; white-space:nowrap; }
+.neo-studio :is(.studio-modal,[role=alertdialog]) {
+    width:min(408px,calc(100vw - 32px)); max-height:calc(100dvh - 40px);
+    --muted-foreground:var(--muted-ink);
+}
+.neo-studio .studio-modal .studio-row { display:flex; align-items:center; gap:12px; justify-content:space-between; }
+.studio-modal .album-field { display:grid; gap:7px; }
+.studio-modal .album-field label { font-weight:550; }
+.studio-modal [data-neo-popup] { justify-self:start; min-height:40px; padding:8px 15px; border-radius:22px; font-weight:550; }
+.neo-studio .studio-modal :is([role=button],button):focus-visible { outline-offset:1px; }
+@media (max-height:500px) { .neo-studio :is(.studio-modal,[role=alertdialog]) { overflow-y:auto; } }
+.dialog-photos { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+.dialog-photos img { width:100%; aspect-ratio:1.1; object-fit:cover; border-radius:12px; }
+.dialog-engine b::after { content:"preview"; }
+.neo-studio:has([data-dialog][data-glass-ready]) .dialog-engine b::after { content:"CSS"; }
+.neo-studio:has([data-dialog][data-glass-renderer=native-svg-backdrop]) .dialog-engine b::after { content:"SVG"; }
+.neo-studio:has([data-dialog][data-glass-renderer=webgl-picture]) .dialog-engine b::after { content:"WebGL 2"; }
+@media (max-width:420px) {
+    .dialog-launch .studio-row > button { padding-inline:6px; font-size:13px; }
+    .neo-studio .studio-modal .studio-row { gap:8px; flex-wrap:wrap; }
+}

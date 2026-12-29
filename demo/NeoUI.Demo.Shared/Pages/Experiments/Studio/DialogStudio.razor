@@ -1,0 +1,101 @@
+@inject DialogService Service
+
+<StudioPositioning />
+<Card Class="studio-desk dialog-launch">
+    <CardContent>
+        <div class="album-heading">
+            <LucideIcon Name="images" Size="21" />
+            <h2>@Title</h2>
+            <span role="status">@Status</span>
+        </div>
+        <div class="studio-row">
+            <Dialog @bind-Open="Editing">
+                <DialogTrigger AsChild><Button OnClick="Prepare">Edit album</Button></DialogTrigger>
+                <DialogContent Variant="DialogContentVariant.Form" Class="studio-modal" ShowClose="false">
+                    <DialogHeader>
+                        <DialogTitle>Edit album</DialogTitle>
+                        <DialogDescription>Update the name shown to everyone with access.</DialogDescription>
+                    </DialogHeader>
+                    <div class="album-field">
+                        <label for="dialog-name">Album name</label>
+                        <Input Id="dialog-name" InteractionMode="InteractionMode.Browser" @bind-Value="Draft"
+                               UpdateOn="InputUpdateMode.Input" DebounceDelay="0" />
+                    </div>
+                    <Popover InteractionMode="InteractionMode.Browser">
+                        <PopoverTrigger>Who can see this?</PopoverTrigger>
+                        <PopoverContent aria-label="Album access">
+                            <strong>Invited friends</strong>
+                            <p>Only people you invite can view this album and its photos.</p>
+                        </PopoverContent>
+                    </Popover>
+                    <div class="studio-row">
+                        <AlertDialog @bind-Open="Confirming">
+                            <AlertDialogTrigger><Button Variant="ButtonVariant.Outline">Discard</Button></AlertDialogTrigger>
+                            <AlertDialogContent Class="studio-modal">
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>Discard changes?</AlertDialogTitle>
+                                    <AlertDialogDescription>The album will keep its original name.</AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <div class="studio-row">
+                                    <AlertDialogCancel><Button Variant="ButtonVariant.Outline">Keep editing</Button></AlertDialogCancel>
+                                    <Button Variant="ButtonVariant.Destructive" OnClick="Discard">Discard changes</Button>
+                                </div>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                        <Button Disabled="@string.IsNullOrWhiteSpace(Draft)" OnClick="Save">Save changes</Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
+            <Dialog>
+                <DialogTrigger AsChild><Button Variant="ButtonVariant.Secondary">Details</Button></DialogTrigger>
+                <DialogContent Class="studio-modal">
+                    <DialogHeader>
+                        <DialogTitle>@Title</DialogTitle>
+                        <DialogDescription>12 photos · Shared with 3 friends</DialogDescription>
+                    </DialogHeader>
+                    <div class="dialog-photos">
+                        @foreach (var image in new[] { "stillwater", "coast", "afterglow" })
+                        {
+                            <img alt="" src="@($"_content/NeoUI.Demo.Shared/studio/{image}.svg")" />
+                        }
+                    </div>
+                    <DialogClose AsChild><Button>Done</Button></DialogClose>
+                </DialogContent>
+            </Dialog>
+            <DropdownMenu InteractionMode="InteractionMode.Browser">
+                <DropdownMenuTrigger>More</DropdownMenuTrigger>
+                <DropdownMenuContent>
+                    <DropdownMenuItem OnClick="Remove">Remove album…</DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
+    </CardContent>
+</Card>
+<DialogHost />
+
+@code {
+    private string Title = "After the rain";
+    private string Draft = "";
+    private string Status = "12 photos";
+    private bool Editing, Confirming;
+    private void Prepare() => Draft = Title;
+    private void Save()
+    {
+        Title = Draft.Trim();
+        Status = "Saved";
+        Editing = false;
+    }
+    private void Discard()
+    {
+        Confirming = Editing = false;
+        Status = "Discarded";
+    }
+    private async Task Remove()
+    {
+        if (await Service.ConfirmRemoveAsync(Title, "This resets the album preview. Your photos stay in the library."))
+        {
+            Title = "After the rain";
+            Status = "Reset";
+        }
+    }
+}

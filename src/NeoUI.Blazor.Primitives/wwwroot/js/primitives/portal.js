@@ -87,30 +87,32 @@ export function getComputedZIndex(element) {
     return isNaN(zIndex) ? 0 : zIndex;
 }
 
+// Nested modals can be disposed in either order (e.g. discard and close
+// the editor in one render). Only the final release restores the page.
+let bodyLocks = 0;
+let originalOverflow, originalPaddingRight;
+
 /**
  * Locks body scroll (useful for modals).
  * @returns {Object} Object with cleanup method to restore scroll
  */
 export function lockBodyScroll() {
-    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-    const originalOverflow = document.body.style.overflow;
-    const originalPaddingRight = document.body.style.paddingRight;
-
-    document.body.style.overflow = 'hidden';
-
-    // Prevent layout shift by adding padding for scrollbar
-    if (scrollbarWidth > 0) {
-        document.body.style.paddingRight = `${scrollbarWidth}px`;
+    if (bodyLocks++ === 0) {
+        const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+        originalOverflow = document.body.style.overflow;
+        originalPaddingRight = document.body.style.paddingRight;
+        document.body.style.overflow = 'hidden';
+        if (scrollbarWidth > 0) document.body.style.paddingRight = scrollbarWidth + 'px';
     }
-
-    // Return cleanup function wrapped in object for C# interop
-    const cleanup = () => {
-        document.body.style.overflow = originalOverflow;
-        document.body.style.paddingRight = originalPaddingRight;
-    };
-
+    let released = false;
     return {
-        apply: cleanup
+        apply() {
+            if (released) return;
+            released = true;
+            if (--bodyLocks) return;
+            document.body.style.overflow = originalOverflow;
+            document.body.style.paddingRight = originalPaddingRight;
+        }
     };
 }
 

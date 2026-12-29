@@ -27,7 +27,7 @@ Use the Component Lab to test capability. Choose the default treatment by the su
 
 ## Component Lab rollout
 
-The first three waves are integrated in the provider-backed [Component Lab](glass.md#component-lab). The [Text fields sample](glass-material.md#text-fields) now uses the same [Liquid Card](glass-material.md#liquid-card) as Containers. Keep these samples and the raw experiments as visual references. The Overlays comparison revisits floating panels from Wave 3. Dialogs are next, brought forward from Wave 5.
+The first three waves are integrated in the provider-backed [Component Lab](glass.md#component-lab). The [Text fields sample](glass-material.md#text-fields) now uses the same [Liquid Card](glass-material.md#liquid-card) as Containers. Keep these samples and the raw experiments as visual references. The Overlays comparison revisits floating panels from Wave 3. Dialogs and alerts now use the Card optics from Wave 5.
 
 | Wave | Component order | What to verify |
 | --- | --- | --- |
@@ -47,21 +47,20 @@ Keep the public Razor API, bindings and Classic rendering stable. Add each famil
 - Check Info across the Card boundary and Actions → Jump to over its parent. The browser tests cover palette overrides, theme export, sampled Card pixels, trigger feedback, nested fade and lens cleanup.
 - Review both profiles on physical Safari and touch devices before choosing any new defaults. Include flipped placement, scrolling, Combobox and DatePicker in the review.
 
-**2. Add Dialog and AlertDialog.** Start a Dialogs sample with an editable album, a popover inside the form and a discard confirmation. Cover both Default and Form dialog variants and the service-driven DialogHost. Use the Card optics as a starting point (28px radius, 12px rim, 9px frost, 60% light and 68% dark tint, lighting in light mode only). Compare the dialog, its embedded controls and the dimming backdrop independently. Keep the backdrop a simple scrim and give the dialog content one decorative glass face.
+**2. P1 · Implemented in the Component Lab.** [Dialogs](/experiments/neoui?demo=dialogs) compares Default and Form dialogs, a popover, a nested discard confirmation and a service-driven alert opened from a menu. [Dialog settings](glass-material.md#dialogs-and-alerts) cover the two modal profiles, the embedded controls and the backdrop. The standard starting optics come from the Liquid Card.
 
-- Carry the scoped material, palette and CSS variables across the portal, including when the dialog opens from a menu that immediately unmounts. Keep consumer Razor markup unchanged.
-- Keep the existing DialogPortal, DialogOverlay and DialogContentPrimitive responsible for stacking, focus, scroll locking and dismissal. Preserve the alert's default protection against outside clicks. Escape should dismiss only the top eligible layer, returning focus to the right control without losing draft text or selection.
-- Review a restrained fade and scale for centered dialogs. Respect reduced motion, reduced transparency and forced colors. Exercise the current CSS fallback above 800px width, 640px height or 180,000 CSS square pixels before considering a larger lens budget.
+- DialogPortal, DialogOverlay and DialogContentPrimitive continue to own stacking, focus, scroll locks and dismissal. Each modal uses one decorative surface. The dimmer has no lens.
+- Exercise Escape from the popover and nested confirmation, cancelling while editing, discarding both layers together and repeated opening. Verify the oversized fallback and reduced motion. Physical Safari, touch and hardware timing checks remain before finalizing defaults.
 
 **3. Extend to Sheet and Drawer.** Reuse the modal appearance after the dialog comparison. Preserve edge entry, drag, snap points and cancellation. Test resizing, mobile keyboards and scrolling content. Keep Tooltip and HoverCard as a separate compact-surface review.
 
 **Acceptance checks.** Capture matching light and dark frames over ivory, an image and moving text. Compare Chromium SVG and WebKit WebGL 2 with the current implementation on the same device. Record median and p95 frame intervals, texture uploads and idle draws during open, movement and close. Verify repeated open/close cycles leave no active lenses, listeners or scroll locks. Run the existing portal, trigger and menu checks before and after each change, then add coverage for nested modal focus and cleanup. Include physical Safari and touch review before settling the defaults.
 
 ```sh
-NEOUI_DEMO_URL=http://127.0.0.1:3000 node --test --test-name-pattern='Portals inherit|Liquid press style|Liquid menu branches' tests/browser/materials-families.spec.mjs
+NEOUI_DEMO_URL=http://127.0.0.1:3000 node --test --test-name-pattern='Portals inherit|Liquid press style|Liquid menu branches|Popup treatments|WebGL popup|Liquid dialog' tests/browser/materials-families.spec.mjs
 ```
 
-Repeat with `NEOUI_WEBKIT=1`. At `3f2aaf8` all three checks passed in both Chromium and Playwright WebKit against the WebAssembly demo. This establishes the existing popup behavior. Dialog coverage, visual comparisons and hardware performance measurements are still pending.
+Repeat with `NEOUI_WEBKIT=1`. The WebGL check compares draw and texture upload counters at rest. Use a physical device for frame timing and power measurements.
 
 ### Rollout checks
 

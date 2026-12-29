@@ -4,10 +4,16 @@
     By default, prevents dismissal via click-outside for standard alert dialog behavior.
 *@
 
+@if (Liquid)
+{
+    @* This scope survives a menu trigger disappearing before the portal mounts. *@
+    <span hidden data-neo-dialog-scope="@Context.ContentId"></span>
+}
 <DialogPortal>
-    <DialogOverlay CloseOnClick="@CloseOnClickOutside" data-slot="overlay" class="@GetOverlayClass()" style="@($"z-index: {GetEffectiveOverlayZIndex()}")" />
+    <DialogOverlay data-neo-scrim="@(Liquid ? "Liquid" : null)" CloseOnClick="@CloseOnClickOutside" data-slot="overlay" class="@GetOverlayClass()" style="@($"z-index: {GetEffectiveOverlayZIndex()}")" />
 
     <DialogContentPrimitive
+        data-neo-dialog="@(Liquid ? "Liquid" : null)"
         class="@GetClassNames()"
         style="@($"z-index: {GetEffectiveContentZIndex()}")"
         CloseOnEscape="@CloseOnEscape"
@@ -16,12 +22,22 @@
         role="alertdialog"
         @attributes="AdditionalAttributes">
         <CascadingValue Name="StyleVariant" Value="_styleVariant" IsFixed="false">
-            @ChildContent
+            @if (Liquid)
+            {
+                <div data-neo-chrome="card" data-neo-material="Liquid" inert aria-hidden="true">
+                    <neo-material-face data-dialog="@Context.ContentId" aria-hidden="true" inert></neo-material-face>
+                </div>
+            }
+            <CascadingValue Value="Material">@ChildContent</CascadingValue>
         </CascadingValue>
     </DialogContentPrimitive>
 </DialogPortal>
 
 @code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private bool Liquid => Material == MaterialPreset.Liquid;
+    [CascadingParameter] private DialogContext Context { get; set; } = null!;
+
     /// <summary>
     /// The content to render inside the alert dialog.
     /// </summary>

@@ -1,3 +1,4 @@
+import { portalTokens, applyTokens, palette } from './portal-theme.js';
 import { createGlassSurface } from './surface.js';
 import { motion, stop, labelOpacity, animatePopup, popupOrigin } from './popup-motion.js';
 import { takePopupPress } from './press.js';
@@ -13,23 +14,12 @@ export function mountPanel(face, renderer, optics) {
     const binding = createGlassSurface(face, renderer);
     let trigger, frame, inherited = new Map(), overrides = new Map(), open = false;
 
-    function apply(style, previous, next) {
-        for (const name of previous.keys()) if (!next.has(name)) style.removeProperty(name);
-        for (const [name, value] of next) if (previous.get(name) !== value) style.setProperty(name, value);
-        return next;
-    }
-
     function inherit() {
         if (!trigger) return;
         // The portal is outside the provider's DOM subtree. Read only on
         // open and when that scope changes, never on pointer or scroll.
-        const source = getComputedStyle(trigger);
-        const tokens = new Map(), optics = new Map();
-        for (const name of Array.from(source)) {
-            if (!(name.startsWith('--neo-liquid-') || name.startsWith('--neo-light-') ||
-                name.startsWith('--neo-shadow-') || /^--(background|foreground|popover|muted|accent|primary|ring|border)(-foreground)?$/.test(name))) continue;
-            const value = source.getPropertyValue(name);
-            tokens.set(name, value);
+        const tokens = portalTokens(trigger), optics = new Map();
+        for (const [name, value] of tokens) {
             // Keep ordinary Liquid tokens intact for controls inside the popup.
             // Geometry, tint and timing already resolve in CSS or on the panel.
             if (name.startsWith('--neo-liquid-panel-')) {
@@ -38,10 +28,9 @@ export function mountPanel(face, renderer, optics) {
                     optics.set('--neo-liquid-' + key, value);
             }
         }
-        inherited = apply(panel.style, inherited, tokens);
-        overrides = apply(face.style, overrides, optics);
-        face.dataset.palette = trigger.closest('[data-palette]')?.dataset.palette ||
-            (trigger.closest('.dark') ? 'dark' : 'light');
+        inherited = applyTokens(panel.style, inherited, tokens);
+        overrides = applyTokens(face.style, overrides, optics);
+        face.dataset.palette = palette(trigger);
         face.neoParentFace = trigger.closest('[data-neo-chrome=panel]')?.querySelector(':scope > neo-material-face[data-panel]');
         face.neoAnchor = face.neoParentFace?.neoAnchor || trigger;
     }

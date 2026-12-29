@@ -1,5 +1,4 @@
-@implements IAsyncDisposable
-@inject IJSRuntime JS
+<StudioPositioning />
 
 @if (Liquid && ShowCard)
 {
@@ -62,25 +61,6 @@ else
             </ContextMenuContent>
         </ContextMenu>
     </text>;
-
-    private IJSObjectReference? Positioning;
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender) return;
-        Positioning = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/glass/positioning.js");
-        await Positioning.InvokeVoidAsync("acquirePositioning");
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        if (Positioning is null) return;
-        try
-        {
-            await Positioning.InvokeVoidAsync("releasePositioning");
-            await Positioning.DisposeAsync();
-        }
-        catch (JSDisconnectedException) { }
-    }
 
     private static readonly Dictionary<string,string> Descriptions = new()
     {

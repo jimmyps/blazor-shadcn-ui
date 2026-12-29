@@ -39,6 +39,21 @@ Use `--neo-liquid-panel-*` on the trigger's scope to override the floating surfa
 
 WebGL reconstructs the rounded Card fill and the edge of an overlapping parent menu above registered local artwork. If a submenu extends over the parent's labels, it falls back to browser frost. This approximation cannot sample arbitrary DOM content as pixels. Native SVG uses the browser backdrop directly.
 
+### Dialogs and alerts
+
+Under a Liquid `AppProvider`, existing `DialogContent` (Default and Form) and `AlertDialogContent` use one inert Card surface. The provider's material cascades across the portal to the buttons and fields. A hidden marker at the content declaration supplies the theme and palette even after the menu closes. Place `DialogHost` under the provider whose theme should apply to service alerts. No trigger needs to be present for the service case.
+
+| Component Lab layer | Theme variables | Behavior |
+| --- | --- | --- |
+| Dialog | `--neo-liquid-dialog-*` | Uses Card optics by default. Set `radius`, `tint`, `frost`, `renderer`, rim, lighting and refraction independently. |
+| AlertDialog | `--neo-liquid-alert-*` | Inherits the dialog values unless overridden. The Lab exports a complete profile for independent comparison. |
+| Controls | `--neo-liquid-dialog-control-*` | Applies standard Liquid control settings to both modal interiors, including field focus and press behavior. |
+| Backdrop | `--neo-liquid-dialog-scrim` and `--neo-liquid-dialog-blur` | Sets the black overlay opacity and blur. The Lab starts at 28% light, 40% dark and 2px blur. |
+
+For both modal profiles, `open` sets the fade duration (200ms) and `scale` sets the initial size (96%). The primitive removes the portal immediately on close. Reduced motion suppresses the built-in entry animation. Forced colors, reduced transparency and increased contrast use solid surfaces.
+
+Native SVG samples the browser backdrop. WebGL uses registered artwork, modeled Card fills and the dimmer. It cannot capture arbitrary DOM text. A nested alert over a live form and an oversized surface use CSS frost on the picture path. The existing surface limits are 800px wide, 640px tall and 180,000 CSS square pixels.
+
 ### Shared geometry
 
 Classic omits the material hooks. Sculpted, Frosted and Liquid share the following defaults in `material.css`. The five sizing variables in the table have historical Liquid names. Setting one on an ancestor also affects the matching Sculpted and Frosted controls in that scope.

@@ -110,6 +110,7 @@
         --neo-liquid-tint-contrast:15%;
     }
     :where(:root.dark) {
+        --neo-liquid-dialog-scrim:40%;
         --neo-liquid-card-tint:68%;
         --neo-liquid-card-lighting:0;
         --neo-liquid-card-light-intensity:.5;
@@ -818,7 +819,7 @@ neo-material-face[data-panel] {
     border-radius:var(--neo-liquid-card-radius,28px);
     box-shadow:none;
 }
-[data-neo-card=Liquid] > [data-neo-chrome=card] {
+:is([data-neo-card=Liquid],[data-neo-dialog=Liquid]) > [data-neo-chrome=card] {
     position:absolute; inset:0; z-index:-1;
     border-radius:inherit; pointer-events:none;
     --neo-liquid-color:var(--neo-liquid-card-color,var(--card,var(--background,#fff)));
@@ -856,14 +857,14 @@ neo-material-face[data-panel] {
     /* WebGL reads the resolved paint, including arbitrary theme colors. */
     color:color-mix(in srgb,var(--neo-fill) var(--glass-tint),transparent);
 }
-[data-neo-card=Liquid] button[data-neo-material=Liquid]:not([data-neo-popup],[data-slot=button-group] > button) {
+:is([data-neo-card=Liquid],[data-neo-dialog=Liquid]) button[data-neo-material=Liquid]:not([data-neo-popup],[data-slot=button-group] > button) {
     border-radius:var(--neo-liquid-button-radius,22px);
 }
-[data-neo-card=Liquid] :is(button,[data-neo-selection],[data-neo-chrome=editor]) > neo-material-face[data-glass-mode=frost] > .neo-glass-surface {
+:is([data-neo-card=Liquid],[data-neo-dialog=Liquid]) :is(button,[data-neo-selection],[data-neo-chrome=editor]) > neo-material-face[data-glass-mode=frost] > .neo-glass-surface {
     -webkit-backdrop-filter:var(--neo-liquid-embedded-backdrop,blur(var(--neo-liquid-fallback-frost)) saturate(var(--neo-liquid-saturation)));
     backdrop-filter:var(--neo-liquid-embedded-backdrop,blur(var(--neo-liquid-fallback-frost)) saturate(var(--neo-liquid-saturation)));
 }
-[data-neo-card=Liquid] :is(button,[data-neo-selection],[data-neo-chrome=editor]) > neo-material-face > .neo-glass-surface::after {
+:is([data-neo-card=Liquid],[data-neo-dialog=Liquid]) :is(button,[data-neo-selection],[data-neo-chrome=editor]) > neo-material-face > .neo-glass-surface::after {
     --recess:var(--neo-liquid-embedded-depth,0px);
     box-shadow:var(--rim-reflection),
         inset 0 var(--recess) calc(2 * var(--recess)) calc(-.5 * var(--recess)) rgb(10 19 27 / var(--neo-liquid-embedded-shadow,0%)),
@@ -871,5 +872,35 @@ neo-material-face[data-panel] {
 }
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
     [data-neo-card=Liquid] { color:CanvasText; background:Canvas; border:1px solid CanvasText; }
-    [data-neo-card=Liquid] > [data-neo-chrome=card] { display:none; }
+    :is([data-neo-card=Liquid],[data-neo-dialog=Liquid]) > [data-neo-chrome=card] { display:none; }
+}
+
+/* DialogPortal owns placement and lifetime. Only the decorative sibling
+   uses Card optics, leaving the form and its controls independently themed. */
+[data-neo-dialog=Liquid] {
+    isolation:isolate; background:transparent; border:0; box-shadow:none;
+    border-radius:var(--neo-liquid-dialog-radius,28px);
+    color:var(--card-foreground,var(--foreground));
+}
+[data-neo-scrim=Liquid] {
+    background:rgb(0 0 0 / var(--neo-liquid-dialog-scrim,28%));
+    -webkit-backdrop-filter:blur(var(--neo-liquid-dialog-blur,2px));
+    backdrop-filter:blur(var(--neo-liquid-dialog-blur,2px));
+}
+[data-neo-dialog=Liquid]:not([data-neo-custom-motion]) {
+    animation:neo-dialog-enter var(--neo-liquid-dialog-open,200ms) cubic-bezier(.2,.75,.25,1);
+}
+[data-neo-scrim=Liquid]:not(:has(+ [data-neo-custom-motion])) {
+    animation:neo-scrim-enter var(--neo-liquid-dialog-open,200ms) ease-out;
+}
+@keyframes neo-dialog-enter {
+    from { opacity:0; scale:var(--neo-liquid-dialog-scale,96%); }
+}
+@keyframes neo-scrim-enter { from { opacity:0; } }
+@media (prefers-reduced-motion:reduce),(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+    [data-neo-dialog=Liquid]:not([data-neo-custom-motion]),[data-neo-scrim=Liquid]:not(:has(+ [data-neo-custom-motion])) { animation:none; }
+}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+    [data-neo-dialog=Liquid] { background:Canvas; color:CanvasText; border:1px solid CanvasText; }
+    [data-neo-scrim=Liquid] { -webkit-backdrop-filter:none; backdrop-filter:none; }
 }

@@ -23,6 +23,7 @@
                 <a href="/experiments/neoui?demo=fields" aria-current="@(Demo == "fields" ? "page" : null)">Sliders &amp; switch</a>
                 <a href="/experiments/neoui?demo=choices" aria-current="@(Demo == "choices" ? "page" : null)">Choices</a>
                 <a href="/experiments/neoui?demo=overlays" aria-current="@(Demo == "overlays" ? "page" : null)">Overlays</a>
+                <a href="/experiments/neoui?demo=dialogs" aria-current="@(Dialogs ? "page" : null)">Dialogs</a>
                 <a href="/experiments/neoui?demo=containers" aria-current="@(Containers ? "page" : null)">Containers</a>
                 <a href="/experiments/neoui?demo=notifications" aria-current="@(Notification ? "page" : null)">Notifications</a>
                 <a href="/experiments/neoui?demo=editors" aria-current="@(Demo == "editors" ? "page" : null)">Text fields</a>
@@ -43,7 +44,11 @@
             <div class="studio-heading">
                 <h1>@Heading</h1>
                 <span class="studio-engine" aria-label="Active renderer">
-                    @if (LiquidCard || LiquidEditors || (LiquidOverlays && ShowOverlayCard))
+                    @if (LiquidDialogs)
+                    {
+                        <span class="dialog-engine">Dialog <b></b></span>
+                    }
+                    else if (LiquidCard || LiquidEditors || (LiquidOverlays && ShowOverlayCard))
                     {
                         <span class="album-engine">Card <b></b></span>
                         <span class="embedded-engine">Controls <b></b></span>
@@ -75,6 +80,7 @@
                         <img data-glass-backdrop="local" src="@Current.Image" alt="@Current.Description" />
                     }
                     @if (Floating) { <FloatingStudio /> }
+                    else if (Dialogs) { <DialogStudio /> }
                     else if (Containers) { <ContainerStudio /> }
                     else if (Notification) { <NotificationStudio /> }
                     else if (Demo == "fields") { <FieldStudio /> }
@@ -145,7 +151,7 @@
                     }
                     @if (Preset == MaterialPreset.Liquid)
                     {
-                        <span><LucideIcon Name="pointer" Size="16" /> @(Notification ? "Expand the notification" : Containers ? "Edit the album" : Demo == "editors" ? "Edit the caption" : Demo == "overlays" ? "Open a menu" : Selection ? "Drag either selection" : "Press and drag a control")</span>
+                        <span><LucideIcon Name="pointer" Size="16" /> @(Notification ? "Expand the notification" : Containers ? "Edit the album" : Demo == "editors" ? "Edit the caption" : Dialogs ? "Open a dialog" : Demo == "overlays" ? "Open a menu" : Selection ? "Drag either selection" : "Press and drag a control")</span>
                     }
                 </div>
             }
@@ -153,7 +159,7 @@
         <aside class="studio-panel" aria-label="Material settings">
             <div class="studio-line">
                 <h2>Material</h2>
-                <button class="studio-action" title="@(LiquidCard || LiquidOverlays ? "Reset the selected layer in this mode" : "Reset this material in the current mode")" @onclick="() => Settings.Reset(Dark)">
+                <button class="studio-action" title="@(LiquidCard || LiquidOverlays || LiquidDialogs ? "Reset the selected layer in this mode" : "Reset this material in the current mode")" @onclick="() => Settings.Reset(Dark)">
                     <LucideIcon Name="rotate-ccw" Size="15" /> Reset
                 </button>
             </div>
@@ -165,7 +171,26 @@
                     </button>
                 }
             </div>
-            @if (LiquidOverlays)
+            @if (LiquidDialogs)
+            {
+                <h3 class="container-label">Customize</h3>
+                <div class="container-choices" role="group" aria-label="Customize">
+                    @foreach (var layer in DialogLayers)
+                    {
+                        <button aria-pressed="@Flag(DialogLayer == layer)" @onclick="() => DialogLayer = layer">
+                            @(layer switch { StudioSurface.Alert => "AlertDialog", StudioSurface.DialogControls => "Controls", _ => layer.ToString() })
+                        </button>
+                    }
+                </div>
+                <p class="studio-tip dialog-tip">@(DialogLayer switch
+                {
+                    StudioSurface.Alert => "Try Discard in the editor or Remove album from More.",
+                    StudioSurface.DialogControls => "Adjust fields and buttons inside both dialogs.",
+                    StudioSurface.Backdrop => "Dimming and blur apply behind both dialogs.",
+                    _ => "Compare Details with the Edit album form."
+                })</p>
+            }
+            else if (LiquidOverlays)
             {
                 <h3 class="container-label">Popup treatment</h3>
                 <div class="container-choices" role="group" aria-label="Popup treatment">
@@ -208,7 +233,7 @@
                 </div>
                 <p class="studio-tip">@(EditCard ? "Card settings apply across all four treatments." : $"Editing {TreatmentLabel(Treatment)}. Each treatment keeps its own settings.")</p>
             }
-            else if (Extended && !Floating && !Containers && !Notification)
+            else if (Extended && !Floating && !Containers && !Notification && !Dialogs)
             {
                 <div class="studio-field">
                     <div class="studio-line">
@@ -342,6 +367,7 @@
                                     <p class="studio-tip">Only the text caret indicates focus. Validation and high-contrast outlines stay visible.</p>
                                     break;
                                 }
+                                if (LiquidDialogs) continue;
                                 <div class="studio-field">
                                     <div class="studio-line">
                                         <label for="studio-preview-focus">Preview focus</label>
@@ -367,7 +393,8 @@
         </aside>
     </main>
     @* The context backdrop is attached to body. Keep portals outside the sticky preview's stacking context. *@
-    <div style="@(LiquidCard || LiquidOverlays ? null : Settings.Variables(Dark))"><OverlayPortalHost /></div>
+    @if (Dialogs) { <ContainerPortalHost /> }
+    <div style="@(LiquidCard || LiquidOverlays || LiquidDialogs ? null : Settings.Variables(Dark))"><OverlayPortalHost /></div>
 </div>
 
 @code {
@@ -411,6 +438,10 @@
             Layers[surface] = settings = new StudioSettings(MaterialPreset.Liquid, surface);
         return settings;
     }
+    private bool Dialogs => Demo == "dialogs";
+    private bool LiquidDialogs => Dialogs && Preset == MaterialPreset.Liquid;
+    private static readonly StudioSurface[] DialogLayers = [StudioSurface.Dialog, StudioSurface.Alert, StudioSurface.DialogControls, StudioSurface.Backdrop];
+    private StudioSurface DialogLayer = StudioSurface.Dialog;
     private bool Notification => Demo == "notifications";
     private bool Containers => Demo == "containers";
     private bool LiquidEditors => Demo == "editors" && Preset == MaterialPreset.Liquid;
@@ -435,13 +466,25 @@
     private bool LiquidCard => Containers && Preset == MaterialPreset.Liquid;
     private StudioSurface Treatment = StudioSurface.Full;
     private bool EditCard = true;
-    private StudioSettings Settings => LiquidOverlays ? OverlaySettings : Notification && Preset == MaterialPreset.Liquid
-        ? Layer(StudioSurface.Notification) : LiquidCard ? Layer(EditCard ? StudioSurface.Card : Treatment) : Profiles[Preset];
+    private StudioSettings Settings => Preset != MaterialPreset.Liquid ? Profiles[Preset] : Demo switch
+    {
+        "dialogs" => Layer(DialogLayer),
+        "overlays" => OverlaySettings,
+        "notifications" => Layer(StudioSurface.Notification),
+        "containers" => Layer(EditCard ? StudioSurface.Card : Treatment),
+        _ => Profiles[Preset]
+    };
     private StudioSettings CardSettings => Layer(StudioSurface.Card);
-    private string SceneVariables => LiquidOverlays
-        ? CardSettings.Variables(Dark) + TriggerSettings.Variables(Dark) + PopupSettings.Variables(Dark)
-        : (LiquidCard || LiquidEditors ? CardSettings.Variables(Dark) : "") +
-          (LiquidCard ? Layer(Treatment) : Settings).Variables(Dark);
+    private string SceneVariables
+    {
+        get
+        {
+            if (LiquidDialogs) return string.Concat(DialogLayers.Select(l => Layer(l).Variables(Dark)));
+            if (LiquidOverlays) return CardSettings.Variables(Dark) + TriggerSettings.Variables(Dark) + PopupSettings.Variables(Dark);
+            return (LiquidCard || LiquidEditors ? CardSettings.Variables(Dark) : "") +
+                (LiquidCard ? Layer(Treatment) : Settings).Variables(Dark);
+        }
+    }
     private bool Dark;
     private bool HasOverrides => Settings.Groups.SelectMany(g => g.Fields).Any(Settings.Overrides);
     private static string Flag(bool value) => value ? "true" : "false";
@@ -497,9 +540,10 @@
         await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/studio/selection-trace.js");
     }
 
-    private bool Extended => Floating || Notification || Containers || Demo is "fields" or "choices" or "overlays" or "editors";
+    private bool Extended => Dialogs || Floating || Notification || Containers || Demo is "fields" or "choices" or "overlays" or "editors";
     private string Heading => Demo switch
     {
+        "dialogs" => "Dialogs",
         "floating" => "Floating controls",
         "notifications" => "Notifications", "containers" => "Containers", "editors" => "Text fields", "fields" => "Sliders & switch", "choices" => "Choices", "overlays" => "Overlays",
         "selection" => "Nav & segments", _ => "Button & Toggle"
@@ -515,7 +559,7 @@
     {
         "Lifted glass" => Demo is not ("fields" or "editors"),
         "Field shape" => Demo == "editors" || Containers,
-        "Focus style" => Demo == "editors",
+        "Focus style" => Demo == "editors" || LiquidDialogs,
         "Track & thumb" => Demo == "fields",
         "Tabs & choices" => Demo == "choices",
         "Panel motion" => Demo == "overlays",
@@ -572,13 +616,18 @@
     private ElementReference Code;
     private string? LastCopy;
     private string? CopyMessage;
-    private string ThemeCss => LiquidOverlays
-        ? ShowOverlayCard
-            ? Export("", CardSettings, PopupSettings) + "\n" + Export(" [data-neo-card=Liquid]", TriggerSettings)
-            : Export("", CardSettings, PopupSettings, TriggerSettings)
-        : LiquidCard
-            ? Export("", CardSettings) + "\n" + Export(" [data-neo-card=Liquid]", Layer(Treatment))
-            : Export(Notification && Preset == MaterialPreset.Liquid ? " .neo-notification" : "", Settings);
+    private string ThemeCss
+    {
+        get
+        {
+            if (LiquidDialogs) return Export("", DialogLayers.Select(Layer).ToArray());
+            if (LiquidOverlays) return ShowOverlayCard
+                ? Export("", CardSettings, PopupSettings) + "\n" + Export(" [data-neo-card=Liquid]", TriggerSettings)
+                : Export("", CardSettings, PopupSettings, TriggerSettings);
+            if (LiquidCard) return Export("", CardSettings) + "\n" + Export(" [data-neo-card=Liquid]", Layer(Treatment));
+            return Export(Notification && Preset == MaterialPreset.Liquid ? " .neo-notification" : "", Settings);
+        }
+    }
     private static string Export(string scope, params StudioSettings[] profiles)
     {
         var day = string.Concat(profiles.Select(profile => profile.Variables(false)));

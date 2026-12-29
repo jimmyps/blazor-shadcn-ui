@@ -11,6 +11,8 @@
     [CascadingParameter]
     private DialogContext Context { get; set; } = null!;
 
+    [CascadingParameter] private PortalRenderContext? HostRenderContext { get; set; }
+
     /// <summary>
     /// The content to render in the portal (typically DialogOverlay and DialogContentPrimitive).
     /// </summary>
@@ -65,7 +67,9 @@
             {
                 RegisterPortal();
             }
-            else
+            // A nested dialog already participates in this host render.
+            // Refreshing its own category here schedules an endless render loop.
+            else if (HostRenderContext is not { Category: PortalCategory.Container, IsRendering: true })
             {
                 PortalService.RefreshPortal(_portalId);
             }

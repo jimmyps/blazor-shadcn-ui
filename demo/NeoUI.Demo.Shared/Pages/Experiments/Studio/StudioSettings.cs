@@ -27,7 +27,7 @@ internal sealed record StudioSetting(string Key, string Label, int Initial, int 
 
 internal sealed record StudioGroup(string Name, string Icon, params StudioSetting[] Fields);
 
-internal enum StudioSurface { Standalone, Card, Notification, CompactPopup, ContainerPopup, OverlayTriggers, Full, Subtle, Translucent, Recessed }
+internal enum StudioSurface { Standalone, Card, Notification, CompactPopup, ContainerPopup, OverlayTriggers, Dialog, Alert, DialogControls, Backdrop, Full, Subtle, Translucent, Recessed }
 
 internal sealed class StudioSettings
 {
@@ -213,6 +213,16 @@ internal sealed class StudioSettings
         ];
     }
 
+    private static StudioGroup[] DialogGroups()
+    {
+        var groups = ContainerGroups(StudioSurface.Card);
+        groups[0] = groups[0] with { Fields = groups[0].Fields.Select(f =>
+            f.Key == "radius" ? f with { Label = "Corner radius" } : f).ToArray() };
+        return [..groups, new("Entry motion", "panels-top-left",
+            new("open", "Open duration", 200, 0, 500, "ms"),
+            new("scale", "Starting scale", 96, 85, 100))];
+    }
+
     private readonly MaterialPreset _preset;
     private readonly StudioSurface _surface;
     public StudioGroup[] Groups { get; }
@@ -224,6 +234,11 @@ internal sealed class StudioSettings
         Groups = surface switch
         {
             StudioSurface.Standalone => CreateGroups(preset),
+            StudioSurface.Dialog or StudioSurface.Alert => DialogGroups(),
+            StudioSurface.DialogControls => [..ContainerGroups(StudioSurface.Full), Focus],
+            StudioSurface.Backdrop => [new("Backdrop", "layers",
+                new("scrim", "Dimming", 28, 0, 90, Night: 40),
+                new("blur", "Backdrop blur", 2, 0, 20, "px"))],
             StudioSurface.CompactPopup or StudioSurface.ContainerPopup or StudioSurface.OverlayTriggers => OverlayGroups(surface),
             _ => ContainerGroups(surface)
         };
@@ -330,6 +345,9 @@ internal sealed class StudioSettings
         {
             StudioSurface.Card or StudioSurface.Notification => "liquid-card",
             StudioSurface.CompactPopup or StudioSurface.ContainerPopup => "liquid-panel",
+            StudioSurface.Dialog or StudioSurface.Backdrop => "liquid-dialog",
+            StudioSurface.Alert => "liquid-alert",
+            StudioSurface.DialogControls => "liquid-dialog-control",
             _ => _preset.ToString().ToLowerInvariant()
         };
         var flat = _surface is StudioSurface.Translucent or StudioSurface.Recessed;

@@ -212,6 +212,20 @@ function panelLayers(element, scene, box) {
         return true;
     }
 
+    if (element.hasAttribute('data-dialog')) {
+        // The dimmer covers the image before the centered lens samples it.
+        // A second modal also covers live content we cannot reconstruct.
+        const dialog=element.parentElement.parentElement;
+        const scrim=dialog.previousElementSibling;
+        if (!scrim?.hasAttribute('data-neo-scrim') || element.neoAnchor?.closest('[aria-modal=true]')) return null;
+        const style=getComputedStyle(scrim);
+        const filter=style.backdropFilter || style.webkitBackdropFilter || 'none';
+        const blur=filter==='none' ? 0 : Number(/^blur\(([\d.]+)px\)$/.exec(filter)?.[1]);
+        if (!add(scrim.getBoundingClientRect(),style,style.backgroundColor,blur)) return null;
+        // Continue down the scope chain to composite an underlying Card
+        // below the dimmer when the dialog was declared inside one.
+    }
+
     // Portals are siblings in the DOM. Include each overlapping parent
     // menu above the Card. For deeper overlaps that reach its labels the
     // browser's live frost is safer than reconstructing an empty menu.
@@ -266,7 +280,7 @@ function backdropFor(element, overlap=false, box=element.getBoundingClientRect()
         const at=image.getBoundingClientRect();
         const contained=box.left>=at.left && box.right<=at.right && box.top>=at.top && box.bottom<=at.bottom;
         if(contained || (overlap && box.right>at.left && box.left<at.right && box.bottom>at.top && box.top<at.bottom)) {
-            const layers=local && element.localName==='neo-material-face'
+            const layers=(local || element.hasAttribute('data-dialog')) && element.localName==='neo-material-face'
                 ? panelLayers(element,image.parentElement,box) : [];
             return layers && {image,at,box,contained,local,layers};
         }

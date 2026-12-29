@@ -3,6 +3,12 @@
 
 const dialogKeyHandlers = new Map();
 
+// An alert can ignore outside clicks. Keep its keyboard focus in place so
+// the next Escape or Tab is still handled by the active dialog.
+function retainFocus(event) {
+    event.preventDefault();
+}
+
 /**
  * Initialize keyboard event handling for a dialog
  * @param {string} elementId - The dialog content element ID
@@ -37,7 +43,15 @@ export function initializeKeyboardHandler(elementId, closeOnEscape, dotNetRef) {
     // Attach with capture: true to intercept before bubbling
     element.addEventListener('keydown', keydownHandler, { capture: true });
 
-    dialogKeyHandlers.set(elementId, { keydownHandler });
+    // Capture the opener before FocusManager moves focus. A service alert
+    // can originate in a menu that disappears in this same render.
+    const menu = document.activeElement?.closest('[role=menu]');
+    const opener = document.querySelector('[aria-controls="' + CSS.escape(elementId) + '"]') ||
+        (menu && document.getElementById(menu.getAttribute('aria-labelledby'))) ||
+        document.activeElement;
+    const scrim = element.previousElementSibling?.matches('[data-neo-scrim]') ? element.previousElementSibling : null;
+    scrim?.addEventListener('mousedown', retainFocus);
+    dialogKeyHandlers.set(elementId, { keydownHandler, element, opener, scrim });
     return elementId;
 }
 
@@ -49,10 +63,12 @@ export function disposeKeyboardHandler(elementId) {
     const state = dialogKeyHandlers.get(elementId);
     if (!state) return;
 
-    const element = document.getElementById(elementId);
-    if (element && state.keydownHandler) {
-        element.removeEventListener('keydown', state.keydownHandler, { capture: true });
-    }
-
+    const { element, opener, keydownHandler, scrim } = state;
+    scrim?.removeEventListener('mousedown', retainFocus);
+    element.removeEventListener('keydown', keydownHandler, { capture: true });
     dialogKeyHandlers.delete(elementId);
+    if (element.dataset.neoDialog && opener?.isConnected &&
+        (document.activeElement === document.body || element.contains(document.activeElement))) {
+        opener.focus({preventScroll:true});
+    }
 }
