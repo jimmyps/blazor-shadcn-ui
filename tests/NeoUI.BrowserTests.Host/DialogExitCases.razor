@@ -1,0 +1,28 @@
+@namespace NeoUI.BrowserTests.Host
+@* The model that opens each dialog is cleared as it closes. *@
+<h1>Dialog exit fixture</h1>
+<p data-testid="renders">@_renders</p>
+<button @onclick="() => _renders++">Render page</button>
+<button @onclick='() => _dialog = new("Ada")'>Open dialog</button>
+<button @onclick='() => _alert = new("Ada")'>Open alert</button>
+<Dialog Open="@(_dialog != null)" OpenChanged="@(open => { if (!open) _dialog = null; })">
+    <DialogContent>
+        <DialogTitle>Edit @_dialog!.Name</DialogTitle>
+        <DialogDescription>Editing @_dialog!.Name</DialogDescription>
+        <DialogClose AsChild="true"><Button>Done</Button></DialogClose>
+        <button @onclick="() => _dialog = null">Clear model</button>
+    </DialogContent>
+</Dialog>
+<AlertDialog Open="@(_alert != null)" OpenChanged="@(open => { if (!open) _alert = null; })">
+    <AlertDialogContent>
+        <AlertDialogTitle>Delete @_alert!.Name</AlertDialogTitle>
+        <AlertDialogDescription>Deleting @_alert!.Name</AlertDialogDescription>
+        <AlertDialogCancel><Button>Keep</Button></AlertDialogCancel>
+    </AlertDialogContent>
+</AlertDialog>
+
+@code {
+    private record Person(string Name);
+    private Person? _dialog, _alert;
+    private int _renders;
+}

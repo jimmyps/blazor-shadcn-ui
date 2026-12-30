@@ -22,7 +22,7 @@
          @attributes="AdditionalAttributes"
          inert="@(!Context.IsOpen)"
          data-state="@(Context.IsOpen ? "open" : "closed")">
-        @ChildContent
+        <DialogBody Context="Context">@ChildContent</DialogBody>
     </div>
 }
 
@@ -169,7 +169,10 @@
                 if (_dialogModule != null)
                     await _dialogModule.InvokeVoidAsync("waitForExit", _contentRef);
             }
-            catch (JSDisconnectedException) { }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException)
+            {
+                // Close without the animation, e.g. when the browser still caches an older module.
+            }
             finally
             {
                 // A reopen cancels the previous exit and reuses this portal.
