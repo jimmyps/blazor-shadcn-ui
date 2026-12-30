@@ -139,11 +139,11 @@ Position each toolbar through its parent. The floating toolbar shares the AppBar
 | --- | --- | --- |
 | Bar height | `--neo-appbar-height` | 44px |
 | Corner radius | `--neo-appbar-radius` | 22px |
-| Action spacing | `--neo-appbar-item-gap` | 16px |
+| Action spacing | `--neo-appbar-item-gap` | 4px |
 | Group side padding | `--neo-appbar-group-padding` | 5px per side |
 | Highlight inset | `--neo-appbar-highlight-inset` | 2px on all sides |
 
-Two or more direct buttons receive group padding. Three icon buttons form a 174 × 44px pill with centers 60px apart. A single icon stays circular at 44 × 44px. The inset leaves equal space above and below the hover and press highlight while keeping the entire button tappable.
+Two or more direct buttons receive group padding. Three icon buttons form a 150 × 44px pill with centers 48px apart. A single icon stays circular at 44 × 44px. The inset leaves equal space above and below the hover and press highlight while keeping the entire button tappable. Toolbar actions and pill split buttons fade an 8% foreground tint in and out over 150ms on hover. They share the surrounding bar’s lens and retain the Button press highlight. Reduced motion skips the tint transition.
 
 ### Compact overlays and compound inputs
 
@@ -152,6 +152,14 @@ Two or more direct buttons receive group padding. Three icon buttons form a 174 
 [Form controls](/experiments/neoui?demo=forms) uses the popover trigger and panel for Combobox, MultiSelect and DatePicker. The embedded date grid is transparent. Standalone Calendar uses Card optics. InputGroup and TagInput share one anchored editor face per group. DateInput and TimeInput use the same face when their picker button is enabled. An editable field keeps its normal focus preset until its popup opens. While expanded, the face takes the same shallow inset as an open picker. Closing restores the preset if focus remains. Try typing “sun” in Tags, then press Escape.
 
 In light mode, **Form controls → Fields → Embedded badges** adjusts the foreground mix and inner border opacity separately for TagInput and MultiSelect. Both use the theme foreground over the glass already painted by the field. Shared defaults are `--neo-liquid-badge-ink` (8%) and `--neo-liquid-badge-border` (6%). Override them locally with `--neo-liquid-tag-badge-ink`, `--neo-liquid-tag-badge-border`, `--neo-liquid-multiselect-badge-ink` and `--neo-liquid-multiselect-badge-border`. Dark mode, outlined tags, custom tag templates and standalone badges retain their own styles.
+
+### Data tables and advanced editors
+
+In [Data table](/experiments/neoui?demo=table), one Card supplies the glass behind the print orders. DataTable provides the search field, Columns popover, sorting and pagination. On narrow screens, open **View settings** to sort. **Compact rows** toggles DataTable’s `Dense` parameter. Try 100 rows per page and scroll the list. The toolbar and pager stay outside the scrolling rows.
+
+DataTable and DataGrid share `--neo-grid-background`, `--neo-grid-header`, `--neo-grid-border`, `--neo-grid-hover` and `--neo-grid-selection`. Ordinary rows and cells use CSS fills without additional lenses. The DataTable sample runs without loading AG Grid.
+
+In [Advanced editors](/experiments/neoui?demo=writing), choose **Controls** to adjust the shared field treatment and focus settings. CurrencyInput, NumericInput, RichTextEditor and MarkdownEditor each use one editor face. Built-in formatting actions share the editor background. The Lab loads Quill on demand. Applications still provide the usual Quill script.
 
 ### Floating panels
 

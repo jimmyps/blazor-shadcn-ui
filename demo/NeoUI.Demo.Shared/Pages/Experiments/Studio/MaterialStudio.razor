@@ -30,6 +30,8 @@
                 <a href="/experiments/neoui?demo=bars" aria-current="@(Pills ? "page" : null)">Pill &amp; toolbar</a>
                 <a href="/experiments/neoui?demo=compact" aria-current="@(Compact ? "page" : null)">Compact overlays</a>
                 <a href="/experiments/neoui?demo=forms" aria-current="@(Forms ? "page" : null)">Form controls</a>
+                <a href="/experiments/neoui?demo=table" aria-current="@(TableDemo ? "page" : null)">Data table</a>
+                <a href="/experiments/neoui?demo=writing" aria-current="@(Demo == "writing" ? "page" : null)">Advanced editors</a>
                 <a href="/experiments/neoui?demo=dashboard" aria-current="@(Demo == "dashboard" ? "page" : null)">Dashboard</a>
                 <a href="/experiments/neoui?demo=settings" aria-current="@(Demo == "settings" ? "page" : null)">Settings</a>
                 <a href="/experiments/neoui?demo=notifications" aria-current="@(Notification ? "page" : null)">Notifications</a>
@@ -103,6 +105,8 @@
                     {
                         <div class="card-workspace" tabindex="0" role="region" aria-label="@($"{Heading} preview")">
                             @if (Demo == "dashboard") { <DashboardStudio Liquid="LiquidCard" /> }
+                            else if (TableDemo) { <DataTableStudio /> }
+                            else if (Demo == "writing") { <WritingStudio /> }
                             else { <SettingsStudio Liquid="LiquidCard" /> }
                         </div>
                     }
@@ -730,7 +734,7 @@
         </aside>
     </main>
     @* The context backdrop is attached to body. Keep portals outside the sticky preview's stacking context. *@
-    @if (Application || Dialogs || Sheets) { <ContainerPortalHost /> }
+    @if (Application || Dialogs || Sheets || TableDemo) { <ContainerPortalHost /> }
     <div style="@(Application || Composite || LiquidCard || LiquidOverlays || LiquidDialogs || Compact || Forms ? null : Settings.Variables(Dark))"><OverlayPortalHost /></div>
 </div>
 
@@ -826,10 +830,11 @@
         _ when Pills => StudioSurface.FloatingTools,
         _ => StudioSurface.BarFloating
     };
-    private bool Composite => Demo is "dashboard" or "settings";
+    private bool TableDemo => Demo is "table" or "grid";
+    private bool Composite => TableDemo || Demo is "dashboard" or "settings" or "writing";
     private static readonly StudioSurface[] CardTreatments = [StudioSurface.Solid, StudioSurface.Elevated, StudioSurface.Card];
     private static string CardLabel(StudioSurface surface) => surface == StudioSurface.Card ? "Liquid" : surface.ToString();
-    // Share edits between the two pages without changing the Containers or overlay profiles.
+    // Share edits across the Card scenes without changing the Containers or overlay profiles.
     private readonly Dictionary<StudioSurface, StudioSettings> WorkspaceProfiles = new();
     private StudioSurface CardTreatment = StudioSurface.Card;
     private MaterialPreset ScenePreset => Application ? MaterialPreset.Liquid : !Composite ? Preset :
@@ -1011,6 +1016,7 @@
     private string Heading => Demo switch
     {
         "bars" => "Pill & toolbar", "compact" => "Compact overlays", "forms" => "Form controls",
+        "table" or "grid" => "Data table", "writing" => "Advanced editors",
         "application" => "Application", "dashboard" => "Dashboard", "settings" => "Store settings",
         "dialogs" => "Dialogs",
         "sheets" => "Sheet & Drawer",
@@ -1029,8 +1035,8 @@
     {
         "Lifted glass" => Demo is not ("fields" or "editors"),
         "Embedded badges" => Forms && !Dark,
-        "Field shape" => Forms || Demo == "editors" || Containers,
-        "Focus style" => Forms || Demo is "editors" or "containers" or "settings" || LiquidDialogs,
+        "Field shape" => Forms || Demo is "editors" or "writing" || Containers,
+        "Focus style" => Forms || TableDemo || Demo is "editors" or "containers" or "settings" or "writing" || LiquidDialogs,
         "Track & thumb" => Demo == "fields",
         "Tabs & choices" => Demo == "choices",
         "Panel motion" => (Forms && FormLayer == FormTarget.Popup) || Demo == "overlays",

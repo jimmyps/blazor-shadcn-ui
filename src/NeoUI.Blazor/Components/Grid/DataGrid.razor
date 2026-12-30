@@ -6,7 +6,7 @@
 @implements IAsyncDisposable
 
 <CascadingValue Value="this" IsFixed="true">
-    <div class="@ContainerCssClass" style="@GetGridContainerStyle()">
+    <div data-neo-grid="@(Material == MaterialPreset.Liquid ? "Liquid" : null)" class="@ContainerCssClass" style="@GetGridContainerStyle()">
         @if (!_initialized && !_columnsRegistered)
         {
             @* Initializing state - shown only until columns register on the first render.
@@ -82,3 +82,7 @@
     @* Capture column definitions *@
     @Columns
 </CascadingValue>
+
+@code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+}

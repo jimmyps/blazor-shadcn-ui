@@ -5,10 +5,10 @@
     Inspired by GitHub's comment editor design.
 *@
 
-<div class="@ContainerCssClass" data-slot="markdown-editor">
+<div class="@ContainerCssClass" @attributes="SurfaceAttributes" aria-invalid="@(EditorAnchor != null && AriaInvalid == true ? "true" : null)" data-slot="markdown-editor">
     <Tabs InteractionMode="@(BrowserInteraction ? NeoUI.Blazor.Primitives.InteractionMode.Browser : NeoUI.Blazor.Primitives.InteractionMode.Blazor)" DefaultValue="write" OnValueChange="HandleTabChange">
         @* Header with tabs and toolbar *@
-        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-input bg-muted/40">
+        <div data-slot="markdown-toolbar" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-input bg-muted/40">
             @* Write/Preview tabs - GitHub style boxed tabs *@
             <div class="inline-flex items-center rounded-md border border-input bg-muted/60 p-0.5">
                 <TabsTrigger Value="write"
@@ -143,3 +143,16 @@
         </TabsContent>
     </Tabs>
 </div>
+
+@if (EditorAnchor is { } anchor)
+{
+    <EditorSurface Material="@Material" Anchor="@anchor" />
+}
+
+@code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? _editorAnchor;
+    private string? EditorAnchor => Material == MaterialPreset.Liquid ? _editorAnchor ??= $"--neo-editor-{Guid.NewGuid():N}" : null;
+    private Dictionary<string, object>? SurfaceAttributes => EditorAnchor is { } name
+        ? EditorSurface.Attributes(Material, name, null) : null;
+}

@@ -9,7 +9,7 @@
         UpdateOn="@UpdateOn" DebounceDelay="@DebounceDelay" Placeholder="@Placeholder" Disabled="@Disabled" Readonly="@Readonly"
         Required="@Required" InputMode="@("decimal")" Autofocus="@Autofocus"
         AriaLabel="@AriaLabel" AriaDescribedBy="@AriaDescribedBy" AriaInvalid="@EffectiveAriaInvalid"
-        AdditionalAttributes="@AdditionalAttributes" MaxLength="@MaxLength" />
+        AdditionalAttributes="@SurfaceAttributes" MaxLength="@MaxLength" />
 }
 else
 {
@@ -39,7 +39,20 @@ aria-describedby="@AriaDescribedBy"
 aria-invalid="@(EffectiveAriaInvalid?.ToString().ToLower())"
 @onfocus="HandleFocus"
 @onblur="HandleBlur"
-@attributes="AdditionalAttributes" />
+@attributes="SurfaceAttributes" />
 
 
+}
+
+@if (EditorAnchor is { } anchor)
+{
+    <EditorSurface Material="@Material" Anchor="@anchor" />
+}
+
+@code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? _editorAnchor;
+    private string? EditorAnchor => Material == MaterialPreset.Liquid ? _editorAnchor ??= $"--neo-editor-{Guid.NewGuid():N}" : null;
+    private Dictionary<string, object>? SurfaceAttributes => EditorAnchor is { } name
+        ? EditorSurface.Attributes(Material, name, AdditionalAttributes) : AdditionalAttributes;
 }

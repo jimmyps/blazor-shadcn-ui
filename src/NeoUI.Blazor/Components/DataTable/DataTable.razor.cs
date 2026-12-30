@@ -333,6 +333,7 @@ public partial class DataTable<TData> : ComponentBase, IAsyncDisposable where TD
     /// Cached Dense value for ShouldRender optimization.
     /// </summary>
     private bool _lastDense;
+    private MaterialPreset _lastMaterial;
 
     /// <summary>
     /// Cached HeaderBackground value for ShouldRender optimization.
@@ -453,6 +454,8 @@ public partial class DataTable<TData> : ComponentBase, IAsyncDisposable where TD
 
     /// <summary>The row item that was right-clicked.</summary>
     private TData? _contextMenuItem;
+
+    [CascadingParameter] private MaterialPreset Material { get; set; }
 
     /// <summary>
     /// Gets or sets the client-side data source for the table.
@@ -1568,6 +1571,10 @@ public partial class DataTable<TData> : ComponentBase, IAsyncDisposable where TD
     private async Task HandleGlobalSearchChanged(string value)
     {
         _globalSearchValue = value;
+        // A bound parent can render immediately and consume the search change in ShouldRender.
+        // Give that render the first page of the filtered results.
+        if (!IsVirtualizedServerMode)
+            _tableState.Pagination.CurrentPage = 1;
 
         if (GlobalSearchValueChanged.HasDelegate)
             await GlobalSearchValueChanged.InvokeAsync(_globalSearchValue);
@@ -1581,9 +1588,6 @@ public partial class DataTable<TData> : ComponentBase, IAsyncDisposable where TD
             _serverResultVersion++;
             return;
         }
-
-        // Reset to first page when filtering
-        _tableState.Pagination.CurrentPage = 1;
 
         await ProcessDataAsync();
     }
@@ -2195,7 +2199,7 @@ public partial class DataTable<TData> : ComponentBase, IAsyncDisposable where TD
         var paginationChanged = _lastPaginationVersion != _paginationVersion;
         var sortChanged = _lastSortVersion != _sortVersion;
         var serverResultChanged = _lastServerResultVersion != _serverResultVersion;
-        var styleChanged = _lastDense != Dense
+        var styleChanged = _lastMaterial != Material || _lastDense != Dense
             || _lastHeaderBackground != HeaderBackground
             || _lastHeaderBorder != HeaderBorder
             || _lastHeaderClass != HeaderClass
@@ -2226,6 +2230,7 @@ public partial class DataTable<TData> : ComponentBase, IAsyncDisposable where TD
             _lastSelectionVersion = _selectionVersion;
             _lastPaginationVersion = _paginationVersion;
             _lastServerResultVersion = _serverResultVersion;
+            _lastMaterial = Material;
             _lastDense = Dense;
             _lastHeaderBackground = HeaderBackground;
             _lastHeaderBorder = HeaderBorder;

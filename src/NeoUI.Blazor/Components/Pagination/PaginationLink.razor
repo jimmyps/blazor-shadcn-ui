@@ -3,11 +3,21 @@
 @if (string.IsNullOrEmpty(Href))
 {
     <button type="button"
+            data-neo-material="@(Material == MaterialPreset.Liquid ? "Liquid" : null)"
+            data-neo-page="@(Material == MaterialPreset.Liquid ? "" : null)"
             aria-current="@(IsActive ? "page" : null)"
             disabled="@Disabled"
             class="@CssClass"
             @onclick="HandleClick">
-        @ChildContent
+        @if (Material == MaterialPreset.Liquid)
+        {
+            <neo-material-face aria-hidden="true" inert></neo-material-face>
+            <span class="neo-material-label">@ChildContent</span>
+        }
+        else
+        {
+            @ChildContent
+        }
     </button>
 }
 else
@@ -20,6 +30,7 @@ else
 }
 
 @code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
     [Parameter]
     public string? Href { get; set; }
 

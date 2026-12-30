@@ -5,7 +5,7 @@
 @inject ILocalizer Localizer
 @implements IAsyncDisposable
 
-<div class="@ContainerCssClass" data-slot="rich-text-editor" id="@Id">
+<div class="@ContainerCssClass" @attributes="SurfaceAttributes" aria-invalid="@(EditorAnchor != null && AriaInvalid == true ? "true" : null)" data-slot="rich-text-editor" id="@Id">
     @if (Toolbar != ToolbarPreset.None && ToolbarContent == null)
     {
         <div class="@ToolbarCssClass" data-slot="toolbar">
@@ -178,3 +178,16 @@
         </DialogContent>
     </Dialog>
 </div>
+
+@if (EditorAnchor is { } anchor)
+{
+    <EditorSurface Material="@Material" Anchor="@anchor" />
+}
+
+@code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? _editorAnchor;
+    private string? EditorAnchor => Material == MaterialPreset.Liquid ? _editorAnchor ??= $"--neo-editor-{Guid.NewGuid():N}" : null;
+    private Dictionary<string, object>? SurfaceAttributes => EditorAnchor is { } name
+        ? EditorSurface.Attributes(Material, name, null) : null;
+}

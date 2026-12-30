@@ -32,10 +32,15 @@
     <Content Remove="package.json" />
     <Content Remove="package-lock.json" />
     <Content Remove="node_modules\**" />
+    <!-- Serve the same pinned modules on offline WASM hosts without bundling them into startup. -->
+    <Content Include="node_modules/ag-grid-community/dist/package/main.esm.mjs" Link="wwwroot/studio/vendor/ag-grid-community.mjs" />
+    <Content Include="node_modules/ag-grid-community/LICENSE.txt" Link="wwwroot/studio/vendor/ag-grid-community.LICENSE.txt" />
+    <Content Include="node_modules/quill/dist/quill.js;node_modules/quill/dist/quill.js.LICENSE.txt" Link="wwwroot/studio/vendor/%(Filename)%(Extension)" />
+    <Content Include="node_modules/quill/LICENSE" Link="wwwroot/studio/vendor/quill.LICENSE.txt" />
   </ItemGroup>
 
   <!-- Restore npm packages if node_modules is missing -->
-  <Target Name="NpmInstall" BeforeTargets="BeforeBuild" Condition="!Exists('$(MSBuildProjectDirectory)\node_modules')">
+  <Target Name="NpmInstall" BeforeTargets="BeforeBuild" Condition="!Exists('node_modules/@tailwindcss/cli') Or !Exists('node_modules/ag-grid-community') Or !Exists('node_modules/quill')">
     <Message Text="Restoring npm packages..." Importance="high" />
     <Exec Command="npm install" WorkingDirectory="$(MSBuildProjectDirectory)" />
   </Target>

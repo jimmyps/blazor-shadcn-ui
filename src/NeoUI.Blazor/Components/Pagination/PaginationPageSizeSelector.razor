@@ -11,7 +11,7 @@
     <Select TValue="string"
             Value="@_pageSizeValue"
             ValueChanged="@HandlePageSizeChanged">
-        <SelectTrigger Class="@TriggerCssClass">
+        <SelectTrigger Class="@TriggerCssClass" aria-label="@EffectiveLabel">
             <SelectValue />
         </SelectTrigger>
         <SelectContent>

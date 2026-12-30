@@ -759,13 +759,13 @@ public partial class DataGrid<TItem> : ComponentBase, IAsyncDisposable
             return new Dictionary<string, object>
             {
                 { "accentColor", "var(--primary)" },
-                { "backgroundColor", "var(--background)" },
+                { "backgroundColor", "var(--neo-grid-background, var(--background))" },
                 { "foregroundColor", "var(--foreground)" },
-                { "borderColor", "var(--border)" },
-                { "headerBackgroundColor", "var(--muted)" },
+                { "borderColor", "var(--neo-grid-border, var(--border))" },
+                { "headerBackgroundColor", "var(--neo-grid-header, var(--muted))" },
                 { "headerForegroundColor", "var(--foreground)" },
-                { "rowHoverColor", "color-mix(in srgb, var(--accent) 50%, transparent)" },
-                { "selectedRowBackgroundColor", "color-mix(in srgb, var(--accent) 70%, transparent)" },
+                { "rowHoverColor", "var(--neo-grid-hover, color-mix(in srgb, var(--accent) 50%, transparent))" },
+                { "selectedRowBackgroundColor", "var(--neo-grid-selection, color-mix(in srgb, var(--accent) 70%, transparent))" },
                 { "invalidColor", "var(--destructive)" },
                 { "fontFamily", "var(--font-sans)" },
                 { "borderRadius", 4 },

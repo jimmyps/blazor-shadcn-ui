@@ -3,7 +3,7 @@
 @using Microsoft.AspNetCore.Components.Web.Virtualization
 @inject IJSRuntime JSRuntime
 <CascadingValue Value="this" IsFixed="true">
-    <div class="@ContainerCssClass">
+    <div class="@ContainerCssClass" data-neo-table="@(Material == MaterialPreset.Liquid ? "Liquid" : null)">
         @if (ShowToolbar)
         {
             <DataTableToolbar TData="TData"
@@ -24,6 +24,7 @@
 
         <ContextMenu @ref="_rowContextMenuRef">
         <div @ref="_tableContainerRef"
+             data-slot="table-container"
              class="@TableContainerCssClass"
              style="@TableContainerStyle"
              data-pinned-table="@(HasPinnedColumns ? "true" : null)"

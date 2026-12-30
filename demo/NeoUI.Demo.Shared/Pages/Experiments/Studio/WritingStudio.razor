@@ -1,0 +1,61 @@
+@inject IJSRuntime JS
+
+<div class="store-settings store-writing">
+    <StudioPositioning />
+    <Card>
+        <div class="store-row">
+            <h2><LucideIcon Name="image" Size="18" />Stillwater</h2>
+            <output aria-live="polite">@((Price * Copies).ToString("C", System.Globalization.CultureInfo.GetCultureInfo("en-US")))</output>
+        </div>
+        <div class="store-fields">
+            <div>
+                <label for="print-price">Price per print</label>
+                <CurrencyInput Id="print-price" TValue="decimal" Culture="en-US" @bind-Value="Price" />
+            </div>
+            <div>
+                <label for="print-copies">Edition size</label>
+                <NumericInput Id="print-copies" TValue="int" Min="1" Step="1" @bind-Value="Copies" />
+            </div>
+        </div>
+        <h3>Product description</h3>
+        @if (Ready)
+        {
+            <RichTextEditor AriaLabel="Product description" @bind-Value="Description" MinHeight="94px" Toolbar="ToolbarPreset.Standard" />
+        }
+        else if (Failed)
+        {
+            <p role="alert">The rich text editor could not load. You can still edit the print notes below.</p>
+        }
+        else
+        {
+            <Spinner />
+        }
+    </Card>
+    <Card>
+        <h2><LucideIcon Name="notebook-pen" Size="18" />Print notes</h2>
+        <MarkdownEditor AriaLabel="Print notes" @bind-Value="Notes" />
+    </Card>
+</div>
+
+@code {
+    private decimal Price = 48;
+    private int Copies = 25;
+    private string? Description = "<p>A quiet morning on the lake, printed on <strong>archival cotton paper</strong>.</p>";
+    private string? Notes = "**Alpine series**\n\n- Leave a 12 mm border.\n- Sign and number each print.";
+    private bool Ready, Failed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            await using var quill = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/studio/vendor/quill.js");
+            Ready = true;
+        }
+        catch (JSException)
+        {
+            Failed = true;
+        }
+        StateHasChanged();
+    }
+}

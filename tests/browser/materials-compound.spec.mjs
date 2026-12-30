@@ -260,3 +260,105 @@ test('Opt-in Select and menu indicators follow the row without obscuring labels'
         assert.equal(await page.getByRole('menu').locator('[data-selection-indicator]')
             .evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
     }));
+
+test('Liquid DataTable searches, sorts and pages without creating row lenses',()=>
+    visit('table',async ({page,scene,button})=>{
+        const table=scene.getByRole('table',{name:'Print orders'});
+        const rows=table.locator('tbody tr');
+        const first=rows.first().locator('td').first();
+        const pager=scene.locator('[data-neo-pagination=Liquid]');
+        const liquidTable=scene.locator('[data-neo-table=Liquid] [data-slot=table-container]');
+        const search=scene.getByRole('textbox',{name:/search/i});
+        const order=table.getByRole('columnheader',{name:'Order'});
+        await liquidTable.waitFor();
+        await first.filter({hasText:'1048'}).waitFor();
+        assert.equal(await rows.count(),10);
+        const count=await scene.locator('neo-material-face').count();
+        assert.ok(count>0);
+        await pager.getByRole('button',{name:/next/i}).press('Enter');
+        await first.filter({hasText:'1058'}).waitFor();
+
+        await search.fill('Quiet coast');
+        await search.press('Tab');
+        await first.filter({hasText:'1049'}).waitFor();
+        assert.match(await pager.innerText(),/Page 1 of 5/);
+        assert.ok((await rows.allTextContents()).every(text=>text.includes('Quiet coast')));
+        await search.fill('');
+        await search.press('Tab');
+        await first.filter({hasText:'1048'}).waitFor();
+
+        await pager.getByRole('combobox').click();
+        await page.getByRole('option',{name:'100',exact:true}).click();
+        await rows.nth(99).waitFor({state:'attached'});
+        assert.equal(await rows.count(),100);
+        assert.equal(await rows.locator('neo-material-face').count(),0);
+        assert.equal(await scene.locator('neo-material-face').count(),count);
+        await order.click();
+        await order.click();
+        await first.filter({hasText:'1284'}).waitFor();
+        const compact=(await rows.first().boundingBox()).height;
+        await scene.getByRole('switch',{name:'Compact rows'}).click();
+        await page.waitForFunction(h=>document.querySelector('.store-table tbody tr')?.getBoundingClientRect().height>h,compact);
+        await button('Dark').click();
+        assert.equal(await scene.locator('neo-material-face').count(),count);
+        await button('Solid').click();
+        await liquidTable.waitFor({state:'detached'});
+        assert.equal(await scene.locator('neo-material-face').count(),0);
+        await button('Liquid').click();
+        await liquidTable.waitFor();
+        await pager.waitFor();
+        assert.equal(await scene.locator('neo-material-face').count(),count);
+        assert.equal(await first.innerText(),'1284');
+        assert.equal(await rows.count(),100);
+        assert.ok(!await page.evaluate(()=>performance.getEntriesByType('resource').some(e=>e.name.includes('ag-grid-community'))));
+    }));
+
+test('Liquid DataTable uses the Columns popover and mobile sort sheet',()=>
+    visit('grid',async ({page,scene,button})=>{
+        // Saved links to the former grid scene open the same DataTable.
+        const table=scene.getByRole('table',{name:'Print orders'});
+        const status=table.getByRole('columnheader',{name:'Status'});
+        await status.waitFor();
+        assert.equal(await scene.locator('.order-toolbar button button').count(),0);
+        await scene.getByRole('button',{name:'Columns',exact:true}).click();
+        const toggle=page.getByRole('checkbox',{name:'Status'});
+        await toggle.click();
+        await status.waitFor({state:'detached'});
+        await toggle.press('Escape');
+        await toggle.waitFor({state:'hidden'});
+        await page.setViewportSize({width:390,height:844});
+        await button('View settings').click();
+        const sheet=page.getByRole('dialog');
+        await sheet.getByRole('button',{name:'Print',exact:true}).click();
+        await sheet.getByRole('button',{name:'Done'}).click();
+        await sheet.waitFor({state:'hidden'});
+        await table.locator('th[aria-sort=ascending]').filter({hasText:'Print'}).waitFor();
+        assert.ok(await scene.locator('.card-workspace').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+    }));
+
+test('Liquid advanced editors share one face each and retain drafts across treatments',()=>
+    visit('writing',async ({page,scene,button})=>{
+        const rich=scene.locator('.ql-editor');
+        const markdown=scene.getByRole('textbox',{name:'Print notes'});
+        await rich.waitFor();
+        const faces=scene.locator('[data-neo-editor=Liquid] + [data-neo-chrome=editor] > neo-material-face');
+        assert.equal(await faces.count(),4);
+        assert.equal(await scene.locator('[data-neo-editor] .neo-glass-surface').count(),0);
+        await scene.getByLabel('Edition size').fill('12');
+        await scene.getByLabel('Edition size').press('Tab');
+        await scene.locator('output').filter({hasText:'576'}).waitFor();
+        await rich.fill('Reprint on cotton paper.');
+        await markdown.fill('**Signed proof**');
+        await markdown.press('Tab');
+        await scene.getByRole('tab',{name:'Preview'}).click();
+        await scene.locator('strong').filter({hasText:'Signed proof'}).waitFor();
+        await scene.getByRole('tab',{name:'Write'}).click();
+        for (const treatment of ['Dark','Elevated','Liquid','Light']) {
+            await button(treatment).click();
+            assert.equal(await markdown.inputValue(),'**Signed proof**');
+            assert.match(await rich.innerText(),/Reprint on cotton paper/);
+            assert.equal(await faces.count(),treatment==='Elevated'?0:4);
+        }
+        await page.setViewportSize({width:390,height:844});
+        assert.ok(await scene.locator('.card-workspace').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+    }));

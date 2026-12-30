@@ -843,3 +843,24 @@ neo-selection-trace {
 @container (max-width:620px) {
     .studio-form { grid-template-columns:minmax(0,1fr); padding:14px; max-width:430px; }
 }
+
+/* Dense components use the same treatment controls as the other Card scenes. */
+.store-table .store-row { flex-wrap:wrap; gap:8px; }
+.store-table .order-density { display:flex; align-items:center; gap:10px; }
+.store-table .order-density label { font-size:13px; }
+.store-table .order-toolbar { padding-top:0; }
+.store-table .order-toolbar > div { min-width:0; }
+.store-table .order-toolbar input { min-width:0; width:min(220px,36cqi); height:36px; }
+.store-table .order-toolbar button { height:36px; }
+.store-table .order-list { max-height:410px; scrollbar-width:thin; overscroll-behavior:contain; }
+.store-table table { min-width:470px; white-space:nowrap; }
+.store-table thead { position:sticky; top:0; z-index:1; background:var(--background); }
+.store-table nav { padding:0; }
+@container (max-width:530px) {
+    .store-table .order-toolbar input { width:0; flex:1; font-size:16px; }
+    .store-table .order-list { max-height:270px; }
+    .store-table nav > ul { width:100%; gap:6px; justify-content:space-between; flex-wrap:wrap; }
+}
+.store-writing output { font-size:18px; font-weight:620; letter-spacing:-.025em; }
+.store-writing h3 { font-size:13px; font-weight:540; letter-spacing:normal; }
+.store-writing [data-slot=editor] { padding:0; }

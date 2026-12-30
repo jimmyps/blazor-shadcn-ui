@@ -243,7 +243,7 @@
     :where([data-neo-toolbar][data-neo-appbar=Floating]) {
         --neo-appbar-height:44px;
         --neo-appbar-radius:22px;
-        --neo-appbar-item-gap:16px;
+        --neo-appbar-item-gap:4px;
         --neo-appbar-group-padding:5px;
         --neo-appbar-highlight-inset:2px;
     }

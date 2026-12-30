@@ -1,11 +1,12 @@
 @namespace NeoUI.Blazor
 <CascadingValue Value="@_context" IsFixed="false">
-    <nav role="navigation" aria-label="pagination" class="@CssClass">
+    <nav data-neo-pagination="@(Material == MaterialPreset.Liquid ? "Liquid" : null)" role="navigation" aria-label="pagination" class="@CssClass">
         @ChildContent
     </nav>
 </CascadingValue>
 
 @code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
     private PaginationContext _context = new();
 
     [Parameter]

@@ -294,7 +294,7 @@ export async function createGrid(elementOrRef, config, dotNetRef) {
         
         // BlazorServerSide: trigger initial data load immediately after grid is ready
         if (config.blazorServerSide) {
-            setTimeout(() => gridOptions.__triggerBlazorFetch(gridApi), 0);
+            setTimeout(() => gridOptions.context.triggerBlazorFetch(gridApi), 0);
         }
 
         // Notify Blazor that grid is ready (triggers state change to hide initializing template)
@@ -382,14 +382,14 @@ export async function createGrid(elementOrRef, config, dotNetRef) {
             
             triggerBlazorServerSideFetch: () => {
                 if (config.blazorServerSide) {
-                    gridOptions.__triggerBlazorFetch(gridApi);
+                    gridOptions.context.triggerBlazorFetch(gridApi);
                 }
             },
 
             setBlazorPage: (page, pageSize) => {
                 if (config.blazorServerSide) {
-                    gridOptions.__setBlazorPage(page, pageSize);
-                    gridOptions.__triggerBlazorFetch(gridApi);
+                    gridOptions.context.setBlazorPage(page, pageSize);
+                    gridOptions.context.triggerBlazorFetch(gridApi);
                 }
             },
 
@@ -435,7 +435,7 @@ function buildGridOptionsWithEvents(config, dotNetRef) {
         if (isFetchingServerData) return;
         isFetchingServerData = true;
 
-        api.showLoadingOverlay();
+        api.setGridOption('loading', true);
 
         // Hoisted outside try so the finally/setTimeout block can inspect what the fetch returned.
         // In particular, fetchResult.selectedRowIds tells us which IDs were expected to be restored,
@@ -480,9 +480,10 @@ function buildGridOptionsWithEvents(config, dotNetRef) {
                 blazorPageSize = fetchResult.pageSize ?? blazorPageSize;
             }
 
-            api.hideOverlay();
+            api.setGridOption('loading', false);
         } catch (err) {
             console.error('[AG Grid] BlazorServerSide fetch failed:', err.message);
+            api.setGridOption('loading', false);
             api.showNoRowsOverlay();
         } finally {
             // Defer clearing the guards via setTimeout(0) so they remain active for any
@@ -547,8 +548,11 @@ function buildGridOptionsWithEvents(config, dotNetRef) {
     
     // Enhance column definitions with dotNetRef for templates
     const enhancedColumnDefs = config.columnDefs.map(col => {
+        // The interop payload also includes a debug type and the legacy
+        // suppressMenu alias. v32 already receives suppressHeaderMenuButton.
+        const { __fieldType, suppressMenu, ...column } = col;
         const enhanced = {
-            ...col,
+            ...column,
             cellRendererParams: col.cellRenderer === 'templateRenderer' 
                 ? { ...col.cellRendererParams, dotNetRef }
                 : col.cellRendererParams
@@ -686,17 +690,14 @@ function buildGridOptionsWithEvents(config, dotNetRef) {
                 .catch(err => console.error('[AG Grid] Selection callback failed:', err.message));
         },
         
-        // Store the sync flag in grid options so applyDataGridState can access it
-        __isSyncingSelection: () => isSyncingSelection,
-        __setIsSyncingSelection: (value) => { isSyncingSelection = value; },
-        
-        // Expose the BlazorServerSide fetch function so the wrapper can call it for refresh
-        __triggerBlazorFetch: (api) => notifyStateChangedAndFetchData(api),
-
-        // Mutate blazorPage/blazorPageSize from outside this closure (called by setBlazorPage wrapper)
-        __setBlazorPage: (page, pageSize) => {
-            blazorPage = page;
-            if (pageSize != null) blazorPageSize = pageSize;
+        // Keep Blazor callbacks out of AG Grid's validated option names.
+        context: {
+            setIsSyncingSelection: (value) => { isSyncingSelection = value; },
+            triggerBlazorFetch: notifyStateChangedAndFetchData,
+            setBlazorPage: (page, pageSize) => {
+                blazorPage = page;
+                if (pageSize != null) blazorPageSize = pageSize;
+            }
         }
     };
     
@@ -954,7 +955,7 @@ function applyDataGridState(api, state, gridOptions) {
         // ✅ AG DataGrid v32.2+: Apply row selection using row IDs
         // CRITICAL: Set sync flag to prevent onSelectionChanged from firing during programmatic sync
         if (state.selectedRowIds !== undefined && state.selectedRowIds !== null) {
-            const setIsSyncingSelection = gridOptions?.__setIsSyncingSelection;
+            const setIsSyncingSelection = gridOptions?.context?.setIsSyncingSelection;
             
             // Set flag before applying selection
             if (setIsSyncingSelection) {

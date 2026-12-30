@@ -53,6 +53,8 @@ public partial class RichTextEditor : ComponentBase, IAsyncDisposable
     private bool _lastDisabled;
     private bool _lastReadOnly;
     private bool _lastLinkDialogOpen;
+    private MaterialPreset? _lastMaterial;
+    private bool? _lastAriaInvalid;
     private bool _formatStateChanged;
 
     /// <summary>
@@ -418,12 +420,15 @@ public partial class RichTextEditor : ComponentBase, IAsyncDisposable
         var readOnlyChanged = _lastReadOnly != ReadOnly;
         var dialogChanged = _lastLinkDialogOpen != _linkDialogOpen;
 
-        if (valueChanged || disabledChanged || readOnlyChanged || dialogChanged || _formatStateChanged)
+        if (valueChanged || disabledChanged || readOnlyChanged || dialogChanged || _formatStateChanged ||
+            _lastMaterial != Material || _lastAriaInvalid != AriaInvalid)
         {
             _lastValue = Value;
             _lastDisabled = Disabled;
             _lastReadOnly = ReadOnly;
             _lastLinkDialogOpen = _linkDialogOpen;
+            _lastMaterial = Material;
+            _lastAriaInvalid = AriaInvalid;
             _formatStateChanged = false;
             return true;
         }

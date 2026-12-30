@@ -1,0 +1,35 @@
+<div class="store-settings store-table">
+    <StudioPositioning />
+    <Card>
+        <div class="store-row">
+            <h2><LucideIcon Name="package" Size="18" />Print orders</h2>
+            <div class="order-density">
+                <label for="compact-orders">Compact rows</label>
+                <Switch Id="compact-orders" AriaLabel="Compact rows" @bind-Checked="Dense" />
+            </div>
+        </div>
+        <DataTable TData="PrintOrder" Data="@Orders" AriaLabel="Print orders"
+                   @bind-GlobalSearchValue="Search" Dense="@Dense" InitialPageSize="10"
+                   ShowToolbar ShowPagination ColumnsVisibility
+                   ToolbarClass="order-toolbar" TableContainerClass="order-list">
+            <Columns>
+                <DataTableColumn TData="PrintOrder" TValue="int" Property="@(o => o.Id)" Header="Order" Sortable />
+                <DataTableColumn TData="PrintOrder" TValue="string" Property="@(o => o.Title)" Header="Print" Sortable />
+                <DataTableColumn TData="PrintOrder" TValue="string" Property="@(o => o.Size)" Header="Size" Sortable />
+                <DataTableColumn TData="PrintOrder" TValue="string" Property="@(o => o.Status)" Header="Status" Sortable />
+            </Columns>
+        </DataTable>
+    </Card>
+</div>
+
+@code {
+    private bool Dense = true;
+    private string? Search;
+    private sealed record PrintOrder(int Id, string Title, string Size, string Status);
+
+    private static readonly PrintOrder[] Orders = Enumerable.Range(0, 237).Select(i => new PrintOrder(
+        1048 + i,
+        (i % 5) switch { 0 => "Stillwater", 1 => "Quiet coast", 2 => "After the rain", 3 => "Sun drift", _ => "North shore" },
+        $"A{2 + i % 4}",
+        (i % 3) switch { 0 => "Printing", 1 => "Shipped", _ => "Packed" })).ToArray();
+}

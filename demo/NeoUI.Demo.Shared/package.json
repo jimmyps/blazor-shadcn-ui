@@ -7,6 +7,8 @@
     "watch:css": "tailwindcss -i wwwroot/css/app-input.css -o wwwroot/css/app.css --watch"
   },
   "devDependencies": {
-    "@tailwindcss/cli": "^4.0.0"
+    "@tailwindcss/cli": "^4.0.0",
+    "ag-grid-community": "32.3.3",
+    "quill": "2.0.3"
   }
 }

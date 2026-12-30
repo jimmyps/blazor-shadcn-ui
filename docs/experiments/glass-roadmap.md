@@ -72,7 +72,7 @@ Keep the public Razor API, bindings and Classic rendering stable. Add each famil
 
 **7. P4 · Compound inputs.** [Form controls](/experiments/neoui?demo=forms) covers Combobox, MultiSelect, DatePicker, Calendar, InputGroup and TagInput. A standalone calendar has one Card face. DatePicker shares its popup glass with the calendar. Each grouped editor has one focus surface, including while tags wrap.
 
-**8. P5 · Dense components.** Pagination, DataGrid, advanced editors and composite controls.
+**8. P5 · Dense components.** [Data table](/experiments/neoui?demo=table) uses DataTable’s built-in toolbar and pagination. Search print orders, toggle columns, sort by a header, change density and switch from 10 to 100 rows per page. The lens count should stay constant. [Advanced editors](/experiments/neoui?demo=writing) combines CurrencyInput and NumericInput with RichTextEditor and MarkdownEditor. Check a draft across palette and Card changes, including Markdown preview.
 
 **9. P6 · Qualification.** Check performance and accessibility across applications and qualify on physical devices, including iPhone and iPad keyboards, drag and interrupted touch transitions.
 

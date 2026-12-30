@@ -322,17 +322,23 @@ neo-material-face .neo-glass-optics, neo-material-face .neo-glass-webgl {
     position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;
 }
 neo-material-face [data-rim] { display:none; }
-neo-material-face::after {
+/* Pagination links use the same highlight as Button. */
+neo-material-face::after,
+:where([data-neo-pagination=Liquid] a)::before {
     content:"";transform:var(--press-transform,none);
     background:radial-gradient(ellipse var(--press-radius,var(--neo-liquid-press-radius-x,var(--neo-liquid-press-radius))) var(--press-radius,var(--neo-liquid-press-radius-y,var(--neo-liquid-press-radius))) at var(--glass-contact-x,50%) var(--glass-contact-y,50%),rgb(255 255 255 / var(--press-intensity,var(--neo-liquid-press-intensity))),transparent);
     box-shadow:inset 0 0 0 1px rgb(255 255 255 / 60%);opacity:0;
     transition:opacity var(--neo-liquid-highlight-fade) cubic-bezier(.25,0,.25,1);
 }
 @media (hover:hover) and (pointer:fine) {
-    :where(button:enabled:hover) > neo-material-face::after { opacity:var(--neo-liquid-hover); }
+    :where(button:enabled:hover) > neo-material-face::after,
+    :where([data-neo-pagination=Liquid] a:hover)::before {
+        opacity:var(--neo-liquid-hover);
+    }
 }
 :where(button:enabled) > neo-material-face:where([data-pressed])::after,
-:where(button:enabled:active) > neo-material-face::after {
+:where(button:enabled:active) > neo-material-face::after,
+:where([data-neo-pagination=Liquid] a:active)::before {
     opacity:var(--neo-liquid-pressed);
     transition-duration:var(--neo-liquid-highlight-rise);
     transition-timing-function:cubic-bezier(.2,.65,.35,1);
@@ -1222,15 +1228,25 @@ button[role=combobox][data-neo-popup=Liquid] [data-neo-trigger-action] { pointer
     inset:var(--neo-appbar-highlight-inset,0px);
     background:transparent; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none;
 }
-@media (hover:hover) {
-    [data-neo-toolbar][data-neo-appbar] > button:not([data-neo-material]) { position:relative; }
-    [data-neo-toolbar][data-neo-appbar] > button:not([data-neo-material]):enabled:hover::before {
-        content:""; position:absolute; inset:var(--neo-appbar-highlight-inset,0px);
-        border-radius:inherit; pointer-events:none;
-    }
+[data-neo-toolbar][data-neo-appbar] > button:not([data-neo-material]) { position:relative; }
+[data-neo-toolbar][data-neo-appbar] > button:not([data-neo-material])::before {
+    content:""; position:absolute; inset:var(--neo-appbar-highlight-inset,0px);
+    border-radius:inherit; pointer-events:none;
+}
+/* Keep the contrast cue on pale glass. Fade just the inset tint using
+   the same transition tokens as Button, independently of press motion. */
+@media (hover:hover) and (pointer:fine) {
     [data-neo-toolbar][data-neo-appbar] > button:not([data-neo-material]):enabled:hover::before,
-    [data-neo-toolbar][data-neo-appbar] > button[data-neo-variant=Ghost]:enabled:hover > neo-material-face {
+    [data-neo-toolbar][data-neo-appbar] > button[data-neo-variant=Ghost]:enabled:hover > neo-material-face,
+    [data-sidebar=pill-nav][data-neo-appbar] [data-neo-split-button] button:enabled:hover > neo-material-face {
         background-color:color-mix(in srgb,currentColor 8%,transparent);
+    }
+    @media (prefers-reduced-motion:no-preference) {
+        [data-neo-toolbar][data-neo-appbar] > button:not([data-neo-material])::before,
+        [data-neo-toolbar][data-neo-appbar] > button[data-neo-variant=Ghost] > neo-material-face,
+        [data-sidebar=pill-nav][data-neo-appbar] [data-neo-split-button] button > neo-material-face {
+            transition:background-color var(--default-transition-duration,.15s) var(--default-transition-timing-function,cubic-bezier(.4,0,.2,1));
+        }
     }
 }
 [data-neo-toolbar][data-neo-appbar] > button:focus-visible { outline-offset:-3px; }
@@ -1257,9 +1273,6 @@ button[role=combobox][data-neo-popup=Liquid] [data-neo-trigger-action] { pointer
 [data-sidebar=pill-nav][data-neo-appbar] [data-neo-split-button] button > neo-material-face {
     background:transparent; box-shadow:none; backdrop-filter:none;
 }
-[data-sidebar=pill-nav][data-neo-appbar] [data-neo-split-button] button:hover > neo-material-face {
-    background:color-mix(in srgb,currentColor 8%,transparent);
-}
 /* An explicitly composed indicator sits above the glass but below row text. */
 [data-neo-chrome=panel][data-neo-material=Liquid] :where(div:has(> [data-selection-indicator])) {
     isolation:isolate;
@@ -1275,4 +1288,72 @@ button[role=combobox][data-neo-popup=Liquid] [data-neo-trigger-action] { pointer
 @media (prefers-reduced-motion:reduce) {
     [data-sidebar=pill-nav][data-neo-appbar],
     [data-neo-chrome=panel][data-neo-material=Liquid] [data-selection-indicator] { transition:none !important; }
+}
+
+/* DataTable and DataGrid share the enclosing panel. Rows and cells use
+   inherited fills so filtering and paging require no extra lenses. */
+:is([data-neo-table=Liquid],[data-neo-grid=Liquid]) {
+    --neo-grid-background:color-mix(in srgb,var(--background) 38%,transparent);
+    --neo-grid-header:color-mix(in srgb,var(--background) 72%,transparent);
+    --neo-grid-border:color-mix(in srgb,var(--foreground) 12%,transparent);
+    --neo-grid-hover:color-mix(in srgb,var(--foreground) 6%,transparent);
+    --neo-grid-selection:color-mix(in srgb,var(--primary) 15%,transparent);
+    min-width:0;
+}
+[data-neo-table=Liquid] [data-slot=table-container] {
+    border-color:var(--neo-grid-border);
+    border-radius:var(--neo-liquid-editor-radius,14px);
+    background-color:var(--neo-grid-background);
+    & > table > :is(thead,tbody) > tr { border-color:var(--neo-grid-border); }
+    & > table > thead > tr.bg-muted\/50 { background-color:var(--neo-grid-header); }
+    & > table > tbody > tr[aria-selected=true] { background-color:var(--neo-grid-selection); }
+    @media (hover:hover) {
+        & > table > tbody > tr[aria-selected=false]:hover { background-color:var(--neo-grid-hover); }
+    }
+}
+[data-neo-grid=Liquid] .ag-root-wrapper { border-radius:var(--neo-liquid-editor-radius,14px); }
+[data-neo-grid=Liquid] > [data-neo-pagination] { border-top:0; padding:12px 0 0; }
+[data-neo-pagination=Liquid] {
+    container-type:inline-size;
+    color:var(--foreground);
+}
+[data-neo-pagination=Liquid] :is(a,button:not([role=combobox])) {
+    border-radius:999px; color:inherit; background:transparent; box-shadow:none;
+}
+[data-neo-pagination=Liquid] a { position:relative; }
+[data-neo-pagination=Liquid] a::before { position:absolute; inset:0; border-radius:inherit; pointer-events:none; }
+[data-neo-editor=Liquid] [data-slot=markdown-toolbar] [data-slot=button-group] > neo-material-face { display:none; }
+button[data-neo-page] > neo-material-face,
+[data-neo-editor=Liquid] :is([data-slot=toolbar],[data-slot=markdown-toolbar]) button > neo-material-face {
+    background:transparent; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none;
+}
+[data-neo-pagination=Liquid] :is(a,button)[aria-current=page] {
+    color:var(--primary); background:color-mix(in srgb,currentColor 14%,transparent);
+    border-color:transparent;
+}
+[data-neo-pagination=Liquid] :is(a,button:not([role=combobox])):focus-visible {
+    outline:2px solid var(--ring); outline-offset:1px;
+}
+@container (max-width:540px) {
+    [data-neo-pagination=Liquid] > ul { flex-wrap:wrap; justify-content:space-between; width:100%; }
+    [data-neo-pagination=Liquid] > ul p { display:none; }
+}
+
+/* One field face for the entire editor. The toolbar wraps inside the
+   field, leaving selection, caret and resize on the native editor. */
+[data-neo-editor=Liquid]:is([data-slot=rich-text-editor],[data-slot=markdown-editor]) {
+    min-width:0;
+    & :is([data-slot=toolbar],[data-slot=custom-toolbar],[data-slot=markdown-toolbar]) {
+        border-radius:var(--editor-radius) var(--editor-radius) 0 0;
+        background:color-mix(in srgb,var(--background) 30%,transparent);
+        border-color:color-mix(in srgb,currentColor 12%,transparent);
+    }
+    & :is([data-slot=toolbar],[data-slot=markdown-toolbar]) > div { flex-wrap:wrap; }
+    & :is([data-slot=toolbar],[data-slot=markdown-toolbar]) button {
+        color:inherit; border-radius:999px; background:transparent; box-shadow:none;
+    }
+    & :is([data-slot=toolbar],[data-slot=markdown-toolbar]) button:is([aria-pressed=true],[aria-selected=true]) {
+        background:color-mix(in srgb,var(--primary) 14%,transparent); color:var(--primary);
+    }
+    & :is(.ql-editor,textarea) { overflow-wrap:anywhere; }
 }

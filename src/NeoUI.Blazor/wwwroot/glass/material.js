@@ -135,8 +135,12 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
         activate() {
             const owner = this.parentElement;
             if (this.task || !owner?.matches('button,[data-neo-selection],[data-neo-chrome]')) return;
+            // Formatting groups share the Markdown field. Keep each action's
+            // feedback below without preparing another backdrop per group.
+            if (owner.matches('[data-neo-editor=Liquid] [data-slot=markdown-toolbar] [data-slot=button-group]')) return;
             const button = owner.matches('button');
             const grouped = button && owner.matches(
+                'button[data-neo-page], [data-neo-editor=Liquid] :is([data-slot=toolbar],[data-slot=markdown-toolbar]) button, ' +
                 '[data-slot=button-group] > button, [data-neo-toolbar][data-neo-appbar] > button[data-neo-variant=Ghost], ' +
                 '[data-sidebar=pill-nav][data-neo-appbar] [data-neo-split-button] button');
             if (grouped) this.releasePress = mountButtonPress(owner,this);

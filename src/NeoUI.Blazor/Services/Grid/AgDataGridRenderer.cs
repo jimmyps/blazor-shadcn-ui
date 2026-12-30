@@ -27,7 +27,7 @@ public class AgDataGridRenderer<TItem> : IDataGridRenderer<TItem>, IDataGridRend
 
     private static readonly Action<ILogger, string, string, Exception?> LogFormatFieldFailed =
         LoggerMessage.Define<string, string>(LogLevel.Warning, new EventId(4, nameof(LogFormatFieldFailed)),
-            "[AgDataGridRenderer] Failed to format field '{Field}' with format '{Format}': {Message}");
+            "[AgDataGridRenderer] Failed to format field '{Field}' with format '{Format}'");
 
     private static readonly Action<ILogger, Exception?> LogGridInstanceNullTheme =
         LoggerMessage.Define(LogLevel.Warning, new EventId(5, nameof(LogGridInstanceNullTheme)),

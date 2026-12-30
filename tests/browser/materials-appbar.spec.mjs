@@ -474,11 +474,11 @@ test('Toolbar shares one lens per group and sizes icon and labeled actions indep
         await button('Toolbar').click();
         await tools.locator('.neo-glass-surface').first().waitFor();
         assert.equal(await input('height').inputValue(),'44');
-        assert.equal(await input('item-gap').inputValue(),'16');
+        assert.equal(await input('item-gap').inputValue(),'4');
         const geometry=()=>bars.evaluateAll(items=>items.map(el=>[el.offsetWidth,el.offsetHeight]));
         assert.equal(await input('group-padding').inputValue(),'5');
         assert.equal(await input('highlight-inset').inputValue(),'2');
-        assert.deepEqual(await geometry(),[[44,44],[174,44]]);
+        assert.deepEqual(await geometry(),[[44,44],[150,44]]);
         const centers=()=>bars.last().evaluate(group=>{
             const left=group.getBoundingClientRect().left;
             return Array.from(group.querySelectorAll('button'),button=>{
@@ -490,18 +490,42 @@ test('Toolbar shares one lens per group and sizes icon and labeled actions indep
             const face=button.querySelector('neo-material-face');
             return [button.offsetHeight,face.offsetTop,face.offsetHeight,face.offsetWidth];
         });
-        assert.deepEqual(await centers(),[27,87,147]);
+        assert.deepEqual(await centers(),[27,75,123]);
         assert.deepEqual(await highlight(),[44,2,40,40]);
+        if (await page.evaluate(()=>matchMedia('(hover:hover) and (pointer:fine)').matches)) {
+            const checkHover=async target=>{
+                const face=target.locator('neo-material-face');
+                const background=await face.evaluate(e=>getComputedStyle(e).backgroundColor);
+                const settle=()=>face.evaluate(async e=>{
+                    const css=getComputedStyle(e);
+                    const duration=css.transitionDuration;
+                    await Promise.all(e.getAnimations().filter(a=>a.transitionProperty==='background-color').map(a=>a.finished));
+                    return [css.backgroundColor,css.transitionProperty,duration];
+                });
+                await target.hover();
+                const [tint,property,duration]=await settle();
+                assert.notEqual(tint,background);
+                assert.equal(property,'background-color');
+                assert.equal(duration,'0.15s');
+                await page.mouse.move(0,0);
+                assert.deepEqual(await settle(),[background,property,duration]);
+            };
+            await checkHover(action('Alerts'));
+            await checkHover(view.locator('[data-neo-split-button] button').first());
+            await page.emulateMedia({reducedMotion:'reduce'});
+            assert.equal(await action('Alerts').locator('neo-material-face').evaluate(e=>getComputedStyle(e).transitionDuration),'0s');
+            await page.emulateMedia({reducedMotion:'no-preference'});
+        }
         await input('highlight-inset').fill('4');
         assert.deepEqual(await highlight(),[44,4,36,36]);
         assert.deepEqual(await highlight('Top'),[44,4,36,36]);
         await input('group-padding').fill('9');
-        assert.deepEqual(await geometry(),[[44,44],[182,44]]);
-        assert.deepEqual(await centers(),[31,91,151]);
+        assert.deepEqual(await geometry(),[[44,44],[158,44]]);
+        assert.deepEqual(await centers(),[31,79,127]);
         await input('group-padding').fill('0');
-        assert.deepEqual(await geometry(),[[44,44],[164,44]]);
+        assert.deepEqual(await geometry(),[[44,44],[140,44]]);
         await button('Reset').click();
-        assert.deepEqual(await geometry(),[[44,44],[174,44]]);
+        assert.deepEqual(await geometry(),[[44,44],[150,44]]);
         assert.deepEqual(await highlight(),[44,2,40,40]);
         assert.equal(await tools.locator('button .neo-glass-surface').count(),0);
         await input('item-gap').fill('10');
