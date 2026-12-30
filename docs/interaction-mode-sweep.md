@@ -39,6 +39,14 @@ remain excluded.
 - Slider/RangeSlider and boolean/toggle families: local preview with separate committed values, rejection and reset semantics.
 - MarkdownEditor: local typing/shortcuts and a form synchronization adapter. RichTextEditor requires a focused stale-echo/selection/undo audit; its full conversion stays outside this sweep's P3 scope.
 
+## P3 follow-up for Dialog and AlertDialog
+
+Planned for `InteractionMode.Browser`. Today Blazor controls portal registration and dismissal. Reuse the existing portal host and make the content available before activation so the browser can run the entire interaction without waiting for a Blazor render or callback.
+
+- Handle opening, action buttons, Escape and permitted backdrop dismissal locally. Preserve AlertDialog dismissal rules and close only the topmost layer.
+- Manage focus trapping, focus restoration, scroll locks and inert state locally. Use the [existing panel and backdrop animations](experiments/glass-material.md#dialogs-and-alerts), including reduced motion. Keep the closed surface inert through exit and cancel pending teardown on reopen.
+- Synchronize committed open state and service results with Blazor once per change. Test with delayed callbacks, nested alerts and popovers, a rapid close and reopen, and dismissal while the trigger is gone. A stale acknowledgment must never close a reopened dialog.
+
 ## Tabs: consumer review is required
 
 Before letting Tabs inherit an application Browser default, evaluate every tab's content. Browser-local switching is appropriate for small, already-mounted panels. It requires inactive panels to remain available in the DOM so switching can occur without asking Blazor to construct content.

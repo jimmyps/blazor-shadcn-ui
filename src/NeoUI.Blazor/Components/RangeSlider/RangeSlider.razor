@@ -16,7 +16,8 @@
         </div>
     }
     
-    <div data-neo-range="@Surface" class="@SliderContainerCssClass" data-neo-field-range="@(BrowserInteraction ? string.Empty : null)">
+    <div data-neo-range="@Surface" class="@SliderContainerCssClass"
+         style="@(Material == MaterialPreset.Liquid ? FormattableString.Invariant($"--low:{GetPercentage(MinValue)}%;--high:{GetPercentage(MaxValue)}%;--half:{HandleHalfSizePx}px") : null)" data-neo-field-range="@(BrowserInteraction ? string.Empty : null)">
         @* Track background *@
         <div class="@TrackCssClass"></div>
         
@@ -37,7 +38,7 @@
         
         @if (Material == MaterialPreset.Liquid)
         {
-            <neo-field-face data-kind="range" aria-hidden="true" inert></neo-field-face>
+            <FieldSurface Kind="range" />
         }
         @* Min handle *@
         <div class="@HandleCssClass"

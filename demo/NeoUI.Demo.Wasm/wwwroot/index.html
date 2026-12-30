@@ -32,6 +32,17 @@
   <link rel="stylesheet" href="_content/NeoUI.Blazor/css/themes/primary/pink.css" />
   <link rel="icon" type="image/png" href="_content/NeoUI.Demo.Shared/favicon.png" />
   <script src="_content/NeoUI.Blazor/js/theme.js"></script>
+  <script>
+    // The Lab starts with its own scoped Liquid provider, independent of the gallery.
+    if (location.pathname.replace(/\/$/, '') === '/experiments/neoui') {
+      window.theme.preloadMaterial('Liquid');
+      const studio = document.createElement('link');
+      studio.rel = 'preload';
+      studio.as = 'style';
+      studio.href = '_content/NeoUI.Demo.Shared/studio/studio.css';
+      document.head.append(studio);
+    }
+  </script>
 </head>
 <body>
   <div id="app">

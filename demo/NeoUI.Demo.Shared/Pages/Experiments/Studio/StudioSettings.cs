@@ -1,12 +1,23 @@
 using System.Globalization;
 using NeoUI.Blazor;
+using static NeoUI.Demo.Shared.Pages.Experiments.Studio.MaterialDefaults;
 
 namespace NeoUI.Demo.Shared.Pages.Experiments.Studio;
+
+// MaterialDefaults.g.cs is projected from the provider stylesheet at build time.
+internal readonly record struct StudioToken(string Key, int Initial, int? Night = null);
 
 // Slider values use the editor's display units. The provider consumes ordinary CSS tokens.
 internal sealed record StudioSetting(string Key, string Label, int Initial, int Min = 0, int Max = 100,
     string Unit = "%", int? Night = null, string[]? Options = null)
 {
+    public StudioSetting(StudioToken token, string label, int Min = 0, int Max = 100,
+        string Unit = "%", string[]? Options = null)
+        : this(token.Key, label, token.Initial, Min, Max, Unit, token.Night, Options) { }
+
+    public StudioSetting WithDefaults(StudioToken token) =>
+        this with { Initial = token.Initial, Night = token.Night };
+
     public bool Color => Unit == "color";
     public bool Switch => Max == 1 && Options is null;
     public string SliderValue(int n) => (Unit == "half-percent" ? n / 2m : n).ToString(CultureInfo.InvariantCulture);
@@ -27,171 +38,210 @@ internal sealed record StudioSetting(string Key, string Label, int Initial, int 
 
 internal sealed record StudioGroup(string Name, string Icon, params StudioSetting[] Fields);
 
-internal enum StudioSurface { Standalone, Card, Notification, CompactPopup, ContainerPopup, OverlayTriggers, EmbeddedTriggers, EmbeddedEditors, Dialog, Alert, DialogControls, Backdrop, Sheet, SheetControls, SheetBackdrop, Drawer, DrawerControls, DrawerBackdrop, Full, Subtle, Translucent, Recessed }
+internal enum CardLightingPreset { Regular, Small, Unshaded }
+internal enum FocusPreset { Natural, Accent, Ring }
+internal enum ButtonTreatment { Adaptive, Clear, Muted }
+internal enum StudioSurface { Standalone, Card, Solid, Elevated, Notification, CompactPopup, ContainerPopup, OverlayTriggers, EmbeddedTriggers, EmbeddedEditors, Dialog, Alert, DialogControls, Backdrop, Sheet, SheetControls, SheetBackdrop, Drawer, DrawerControls, DrawerBackdrop, Full, Subtle, Translucent, Recessed }
 
 internal sealed class StudioSettings
 {
-    private static StudioGroup Lighting(bool enabled, bool liquid = false) => new("Lighting", "sun",
-        new("lighting", "Lighting enabled", enabled ? 1 : 0, 0, 1, "", Night: liquid ? 0 : null),
-        new("light-direction", "Direction", 315, 0, 360, "°"),
-        new("light-intensity", "Light intensity", 70, Unit: "ratio", Night: liquid ? 50 : null),
-        new("light-bevel", "Bevel size", liquid ? 3 : 4, 0, 24, "px"),
-        new("shadow-offset", "Shadow offset", 4, 0, 24, "px"),
-        new("shadow-depth", "Shadow depth", 4, 0, 16, "px"),
-        new("shadow-intensity", "Shadow intensity", liquid ? 53 : 100, 0, 200, "ratio"));
+    private static StudioGroup Lighting(MaterialPreset preset = MaterialPreset.Liquid)
+    {
+        var lamp = preset switch
+        {
+            MaterialPreset.Frosted => Frosted.Lighting,
+            MaterialPreset.Sculpted => Sculpted.Lighting,
+            _ => Liquid.Lighting
+        };
+        var (bevel, power, shadow) = preset switch
+        {
+            MaterialPreset.Frosted => (Frosted.LightBevel, Frosted.LightIntensity, Frosted.ShadowIntensity),
+            MaterialPreset.Sculpted => (Sculpted.LightBevel, Sculpted.LightIntensity, Sculpted.ShadowIntensity),
+            _ => (Liquid.LightBevel, Liquid.LightIntensity, Liquid.ShadowIntensity)
+        };
+        return new("Lighting", "sun",
+            new(lamp, "Lighting enabled", 0, 1, ""),
+            new(Liquid.LightDirection, "Direction", 0, 360, "°"),
+            new(power, "Light intensity", Unit: "ratio"),
+            new(bevel, "Bevel size", 0, 24, "px"),
+            new(Liquid.LightBevelDarkIntensity, "Dark bevel intensity", Unit: "ratio"),
+            new(Liquid.LightBevelDarkColor, "Dark bevel color", Unit: "color"),
+            new(Liquid.ShadowOffset, "Shadow offset", 0, 24, "px"),
+            new(Liquid.ShadowDepth, "Shadow depth", 0, 16, "px"),
+            new(shadow, "Shadow intensity", 0, 200, "ratio"));
+    }
 
     private static readonly StudioGroup Optics = new("Refraction", "scan",
-        new("renderer", "Renderer", 0, Options: ["auto","webgl","css"]),
-        new("fallback-frost", "CSS fallback frost", 14, 0, 30, "px"),
-        new("quality", "Quality", 0, Options: ["auto","standard","advanced"]),
-        new("bend", "Bend", 200, -100, 300),
-        new("depth", "Depth", 55, 5, 100),
-        new("zoom", "Resting zoom", 150, 100, 200),
-        new("dispersion", "Dispersion", 140, 0, 300),
-        new("saturation", "Saturation", 120, 50, 180),
-        new("squircle", "Squircle", 0));
+        new(Liquid.Renderer, "Renderer", Options: ["auto","webgl","css"]),
+        new(Liquid.FallbackFrost, "CSS fallback frost", 0, 30, "px"),
+        new(Liquid.Quality, "Quality", Options: ["auto","standard","advanced"]),
+        new(Liquid.Bend, "Bend", -100, 300),
+        new(Liquid.Depth, "Depth", 5, 100),
+        new(Liquid.Zoom, "Resting zoom", 100, 200),
+        new(Liquid.Dispersion, "Dispersion", 0, 300),
+        new(Liquid.Saturation, "Saturation", 50, 180),
+        new(Liquid.Squircle, "Squircle"));
 
     private static readonly StudioGroup Press = new("Press & stretch", "pointer",
-        new("press-style", "Press style", 0, Options: ["auto","elastic","recessed"]),
-        new("press-depth", "Recessed depth", 4, 0, 10, "px"),
-        new("press-shadow-intensity", "Recessed shadow intensity", 100, 0, 200, "ratio"),
-        new("press-compression", "Compression ratio", 8, 0, 24, "half-percent"),
-        new("press-profile", "Input profile", 0, Options: ["auto","mouse","touch"]),
-        new("press-track", "Track pointer", 1, 0, 1, ""),
-        new("press-stretch", "Stretch", 1, 0, 1, ""),
-        new("press-mouse-grow", "Mouse growth", 6, 0, 24, ""),
-        new("press-touch-grow", "Touch growth", 15, 0, 24, ""),
-        new("press-elasticity", "Elasticity", 100, 0, 200, ""),
-        new("press-extension", "Extension", 6, 0, 14, ""),
-        new("press-travel", "Travel", 8, 0, 16, ""),
-        new("press-radius", "Highlight radius", 64, 12, 120, "px"),
-        new("press-intensity", "Highlight", 72, Night: 30),
-        new("highlight-rise", "Highlight fade in", 110, 0, 400, "ms"),
-        new("highlight-fade", "Highlight fade out", 240, 0, 600, "ms"),
-        new("press-hold", "Minimum hold", 80, 0, 350, "ms"));
+        new(Liquid.PressStyle, "Press style", Options: ["auto","elastic","recessed"]),
+        new(Liquid.PressDepth, "Recessed depth", 0, 10, "px"),
+        new(Liquid.PressShadowIntensity, "Recessed shadow intensity", 0, 200, "ratio"),
+        new(Liquid.PressCompression, "Compression ratio", 0, 24, "half-percent"),
+        new(Liquid.PressProfile, "Input profile", Options: ["auto","mouse","touch"]),
+        new(Liquid.PressTrack, "Track pointer", 0, 1, ""),
+        new(Liquid.PressStretch, "Stretch", 0, 1, ""),
+        new(Liquid.PressMouseGrow, "Mouse growth", 0, 24, ""),
+        new(Liquid.PressTouchGrow, "Touch growth", 0, 24, ""),
+        new(Liquid.PressElasticity, "Elasticity", 0, 200, ""),
+        new(Liquid.PressExtension, "Extension", 0, 14, ""),
+        new(Liquid.PressTravel, "Travel", 0, 16, ""),
+        new(Liquid.PressRadius, "Highlight radius", 12, 120, "px"),
+        new(Liquid.PressIntensity, "Highlight"),
+        new(Liquid.HighlightRise, "Highlight fade in", 0, 400, "ms"),
+        new(Liquid.HighlightFade, "Highlight fade out", 0, 600, "ms"),
+        new(Liquid.PressHold, "Minimum hold", 0, 350, "ms"));
 
     private static readonly StudioGroup Lift = new("Lifted glass", "scan",
-        new("press-lens", "Change lens on elastic press", 0, 0, 1, ""),
-        new("lift-zoom", "Lifted zoom", 122, 100, 160),
-        new("lift-rim-width", "Lifted rim width", 10, 1, 18, "px"));
+        new(Liquid.PressLens, "Change lens on elastic press", 0, 1, ""),
+        new(Liquid.LiftZoom, "Lifted zoom", 100, 160),
+        new(Liquid.LiftRimWidth, "Lifted rim width", 1, 18, "px"));
 
     private static readonly StudioGroup Selection = new("Selection motion", "move-horizontal",
-        new("nav-glass-scale", "Nav glass scale", 120, 100, 150),
-        new("nav-content-scale", "Nav content scale", 229, 200, 260, "half-percent"),
-        new("segment-glass-scale", "Segment glass scale", 120, 100, 150),
-        new("segment-content-scale", "Segment content scale", 229, 200, 260, "half-percent"),
-        new("selection-tint", "Drag tint", 2),
-        new("selection-stretch", "Maximum stretch", 34, 0, 60, "px"),
-        new("selection-flex", "Flex sensitivity", 100, 0, 200),
-        new("selection-speed", "Travel speed", 100, 40, 160),
-        new("selection-damping", "Damping", 100, 50, 150),
-        new("selection-edge", "Edge resistance travel", 14, 0, 32, "px"),
-        new("selection-bounce", "Bounce", 38),
-        new("selection-hold", "Minimum lift", 220, 0, 500, "ms"));
+        new(Liquid.NavGlassScale, "Nav glass scale", 100, 150),
+        new(Liquid.NavContentScale, "Nav content scale", 200, 260, "half-percent"),
+        new(Liquid.SegmentGlassScale, "Segment glass scale", 100, 150),
+        new(Liquid.SegmentContentScale, "Segment content scale", 200, 260, "half-percent"),
+        new(Liquid.SelectionTint, "Drag tint"),
+        new(Liquid.SelectionStretch, "Maximum stretch", 0, 60, "px"),
+        new(Liquid.SelectionFlex, "Flex sensitivity", 0, 200),
+        new(Liquid.SelectionSpeed, "Travel speed", 40, 160),
+        new(Liquid.SelectionDamping, "Damping", 50, 150),
+        new(Liquid.SelectionEdge, "Edge resistance travel", 0, 32, "px"),
+        new(Liquid.SelectionBounce, "Bounce"),
+        new(Liquid.SelectionHold, "Minimum lift", 0, 500, "ms"));
 
-    private static readonly StudioGroup Editor = new("Field shape", "rectangle-horizontal",
-        new StudioSetting("editor-radius", "Field radius", 14, 0, 30, "px"));
+    private static StudioGroup Editor(StudioToken radius) => new("Field shape", "rectangle-horizontal",
+        new StudioSetting(radius, "Field radius", 0, 30, "px"));
 
     private static readonly StudioGroup Focus = new("Focus style", "scan",
-        new("editor-focus-enabled", "Focus style enabled", 1, 0, 1, ""),
+        new(Liquid.EditorFocusEnabled, "Focus style enabled", 0, 1, ""),
         new("editor-focus", "Focus color", -1, Unit: "color"),
-        new("editor-focus-caret", "Tint caret", 1, 0, 1, ""),
-        new("editor-focus-line", "Lower reflection", 1, 0, 1, ""),
-        new("editor-focus-length", "Reflection length", 100, 10, 100),
-        new("editor-focus-thickness", "Reflection thickness", 2, 1, 6, "px"),
-        new("editor-focus-strength", "Reflection intensity", 60),
-        new("editor-focus-bloom", "Inner glow", 5),
-        new("editor-focus-ring", "Focus ring", 0, 0, 1, ""),
-        new("editor-focus-width", "Ring width", 2, 1, 6, "px"),
-        new("editor-focus-offset", "Ring offset", 2, -4, 6, "px"),
-        new("editor-focus-opacity", "Ring opacity", 85),
-        new("editor-focus-glow", "Outer glow", 36),
-        new("editor-focus-blur", "Glow blur", 12, 0, 32, "px"),
-        new("editor-focus-tint", "Surface tint", 50),
-        new("editor-focus-light", "Top highlight", 47),
-        new("editor-focus-rise", "Focus fade in", 211, 0, 600, "ms"),
-        new("editor-focus-fade", "Focus fade out", 240, 0, 800, "ms"));
+        new(Liquid.EditorFocusCaret, "Tint caret", 0, 1, ""),
+        new(Liquid.EditorFocusLine, "Lower reflection", 0, 1, ""),
+        new(Liquid.EditorFocusLength, "Reflection length", 10, 100),
+        new(Liquid.EditorFocusThickness, "Reflection thickness", 1, 6, "px"),
+        new(Liquid.EditorFocusStrength, "Reflection intensity"),
+        new(Liquid.EditorFocusBloom, "Inner glow"),
+        new(Liquid.EditorFocusRing, "Focus ring", 0, 1, ""),
+        new(Liquid.EditorFocusWidth, "Ring width", 1, 6, "px"),
+        new(Liquid.EditorFocusOffset, "Ring offset", -4, 6, "px"),
+        new(Liquid.EditorFocusOpacity, "Ring opacity"),
+        new(Liquid.EditorFocusGlow, "Outer glow"),
+        new(Liquid.EditorFocusBlur, "Glow blur", 0, 32, "px"),
+        new(Liquid.EditorFocusTint, "Surface tint"),
+        new(Liquid.EditorFocusLight, "Top highlight"),
+        new(Liquid.EditorFocusRise, "Focus fade in", 0, 600, "ms"),
+        new(Liquid.EditorFocusFade, "Focus fade out", 0, 800, "ms"));
 
-    // Each treatment owns a light profile and sparse dark overrides. The two
-    // inexpensive treatments use the ordinary CSS renderer with zero blur.
+    // Only alternative lab treatments have sample-specific values. Full glass
+    // and the Card face use the provider's own defaults independently.
     private static StudioGroup[] ContainerGroups(StudioSurface surface)
     {
-        var notification = surface == StudioSurface.Notification;
-        var container = surface == StudioSurface.Card;
-        var card = notification || container;
-        var subtle = surface == StudioSurface.Subtle;
-        var full = surface == StudioSurface.Full;
+        var card = surface is StudioSurface.Card or StudioSurface.Notification;
         var flat = surface is StudioSurface.Translucent or StudioSurface.Recessed;
         var inset = surface == StudioSurface.Recessed;
-        var (day, night) = surface switch
-        {
-            StudioSurface.Card => (60, 68),
-            StudioSurface.Notification => (52, 64),
-            StudioSurface.Subtle => (27, 36),
-            StudioSurface.Translucent => (32, 42),
-            StudioSurface.Recessed => (18, 32),
-            _ => (35, 58)
-        };
-        var fields = new List<StudioSetting> { new("tint", "Tint", day, Night:night) };
-        if (card) fields.Add(new("radius", "Card radius", 28, 0, 52, "px"));
+        var fields = new List<StudioSetting> { new(Liquid.Tint, "Tint") };
+        if (card) fields.Add(new(CardDefaults.Radius, "Card radius", 0, 52, "px"));
         else
         {
-            fields.Add(new("accent-tint", "Selected tint", 70));
-            fields.Add(new("editor-radius", "Field radius", 14, 0, 26, "px"));
-            fields.Add(new("button-radius", "Button radius", 22, 0, 24, "px"));
+            fields.Add(new(Liquid.AccentTint, "Selected tint"));
+            if (!flat)
+            {
+                fields.Add(new(Embedded.ButtonTintContrast, "Neutral button backdrop contrast"));
+                fields.Add(new(Embedded.ButtonShade, "Shade on near-white backgrounds"));
+            }
+            fields.Add(new(Embedded.ButtonInk, "Neutral button foreground mix"));
+            fields.Add(new(Liquid.EditorRadius, "Field radius", 0, 26, "px"));
+            fields.Add(new(Liquid.ButtonRadius, "Button radius", 0, 24, "px"));
         }
         if (flat)
         {
+            fields[0] = fields[0] with { Initial = inset ? 18 : 32, Night = inset ? 32 : 42 };
             fields.Add(new("embedded-depth", "Inset depth", inset ? 4 : 0, 0, 12, "px"));
             fields.Add(new("embedded-shadow", "Inset shadow", inset ? 24 : 0));
             fields.Add(new("embedded-highlight", "Lower highlight", inset ? 48 : 0));
             return [new("Surface", "layers", fields.ToArray()), Press];
         }
-        fields.Insert(1, new("tint-contrast", "Pale backdrop contrast", container ? 80 : full ? 15 : 75));
+        fields.Insert(1, new(Embedded.TintContrast with { Night = null }, "Pale backdrop contrast"));
         fields.AddRange([
-            new("frost", "Frost", card ? 9 : subtle ? 2 : 4, 0, 12, "px"),
-            new("crystal-rim", "Crystal rim", 1, 0, 1, ""),
-            new("rim-taper", "Taper highlights", 1, 0, 1, ""),
-            new("rim-reach", "Highlight reach", full ? 90 : 80, 20, 90, "°"),
-            new("rim-bottom-reduction", "Bottom rim reduction", 20, 0, 75),
-            new("adaptive-rim", "Adaptive rim", 1, 0, 1, ""),
-            new("rim-chroma", "Refracted color", 100, 0, 200),
-            new("rim-white", "White highlight", 32, 0, 100, "ratio"),
-            new("rim-width", "Rim width", notification ? 16 : card ? 12 : subtle ? 4 : 10, 0, card ? 32 : 14, "px"),
-            new("rim", "Rim strength", subtle ? 18 : 35, Night: subtle ? 16 : 32),
-            new("rim-light", "Rim light", subtle ? 75 : full ? 140 : 120, 0, 200, "ratio"),
-            new("edge-contrast", "Boost edge contrast", 1, 0, 1, "")
+            new(Liquid.Frost, "Frost", 0, 12, "px"),
+            new(Liquid.CrystalRim, "Crystal rim", 0, 1, ""),
+            new(Liquid.RimTaper, "Taper highlights", 0, 1, ""),
+            new(Liquid.RimReach, "Highlight reach", 20, 90, "°"),
+            new(Liquid.RimBottomReduction, "Bottom rim reduction", 0, 75),
+            new(Liquid.AdaptiveRim, "Adaptive rim", 0, 1, ""),
+            new(Liquid.RimChroma, "Refracted color", 0, 200),
+            new(Liquid.RimWhite, "White highlight", 0, 100, "ratio"),
+            new(Liquid.RimWidth, "Rim width", 0, card ? 32 : 14, "px"),
+            new(Liquid.Rim, "Rim strength"),
+            new(Liquid.RimLight, "Rim light", 0, 200, "ratio"),
+            new(Liquid.EdgeContrast with { Night = null }, "Boost edge contrast", 0, 1, "")
         ]);
-        var lighting = Lighting(container, liquid: true);
-        var optics = Optics with { Fields = Optics.Fields.Select(f => f.Key switch
+        var group = new StudioGroup("Surface", "layers", fields.ToArray());
+        StudioGroup[] groups = card ? [group, Optics, Lighting()] : [group, Optics, Lift, Lighting(), Press];
+        if (card) groups = Apply(groups, CardDefaults.Apply);
+        return surface switch
         {
-            "bend" when !full => f with { Initial = subtle ? 85 : 170 },
-            "zoom" when card || subtle => f with { Initial = 100 },
-            _ => f
-        }).ToArray() };
-        if (subtle || card)
-            lighting = lighting with { Fields = lighting.Fields.Select(f => f.Key switch
+            StudioSurface.Notification => Apply(groups, f => f.Key switch
             {
-                "light-intensity" => f with { Initial = container ? 89 : subtle ? 38 : 70 },
-                "light-bevel" => f with { Initial = container ? 6 : notification ? 8 : 2 },
-                "shadow-depth" => f with { Initial = card ? 12 : 2 },
-                "shadow-offset" => f with { Initial = container ? 22 : notification ? 8 : 2 },
-                "shadow-intensity" => f with { Initial = container ? 30 : notification ? 90 : 25 },
+                "tint" => f with { Initial = 52, Night = 64 },
+                "tint-contrast" => f with { Initial = Embedded.TintContrast.Night ?? Embedded.TintContrast.Initial },
+                "rim-width" => f with { Initial = 16 },
+                "lighting" => f.WithDefaults(Liquid.Lighting),
+                "light-intensity" => f.WithDefaults(Liquid.LightIntensity),
+                "light-bevel" or "shadow-offset" => f with { Initial = 8 },
+                "shadow-intensity" => f with { Initial = 90 },
                 _ => f
-            }).ToArray() };
-        var surfaceGroup = new StudioGroup("Surface", "layers", fields.ToArray());
-        return card ? [surfaceGroup, optics, lighting] : [surfaceGroup, optics, Lift, lighting, Press];
+            }),
+            StudioSurface.Subtle => Apply(groups, f =>
+            {
+                // The optional daytime Subtle treatment starts from the dark
+                // embedded profile, with its own tint, rim and lamp power.
+                var embedded = Embedded.Find(f.Key);
+                return f.Key switch
+                {
+                    "tint" => f with { Initial = 27, Night = Embedded.Tint.Night },
+                    "rim" => f with { Initial = 18, Night = Embedded.Rim.Night },
+                    "light-intensity" => f with { Initial = 38 },
+                    "button-ink" or "button-shade" or "button-tint-contrast" => f,
+                    _ => embedded?.Night is int value ? f with { Initial = value, Night = null } : f
+                };
+            }),
+            _ => groups
+        };
     }
 
-    private static readonly StudioSetting OverlayTint = new("tint", "Tint", 80, Night: 80);
+    private static StudioGroup[] Apply(StudioGroup[] groups, Func<StudioSetting, StudioSetting> apply) =>
+        groups.Select(g => g with { Fields = g.Fields.Select(apply).ToArray() }).ToArray();
 
     private static StudioGroup[] OverlayGroups(StudioSurface surface)
     {
         var standard = CreateGroups(MaterialPreset.Liquid);
-        if (surface == StudioSurface.OverlayTriggers)
-            return standard.Where(g => g.Name is "Surface" or "Contrast limits" or "Refraction" or "Lifted glass" or "Lighting" or "Press & stretch")
+        if (surface is StudioSurface.OverlayTriggers or StudioSurface.EmbeddedTriggers)
+        {
+            var triggers = standard.Where(g => g.Name is "Surface" or "Contrast limits" or "Refraction" or "Lifted glass" or "Lighting" or "Press & stretch")
                 .Select(g => g with { Fields = g.Fields.Where(f => !f.Key.StartsWith("panel-") && !f.Key.StartsWith("nav-")).ToArray() })
                 .ToArray();
+            if (surface == StudioSurface.EmbeddedTriggers)
+                triggers[0] = triggers[0] with
+                {
+                    Fields = [..triggers[0].Fields.Select(f => f.Key == "tint-contrast"
+                        ? new StudioSetting(Embedded.ButtonTintContrast, "Neutral button backdrop contrast") : f),
+                        new(Embedded.ButtonShade, "Shade on near-white backgrounds"),
+                        new(Embedded.ButtonInk, "Neutral button foreground mix")]
+                };
+            return triggers;
+        }
 
         // Each popup starts with its own copy of the optics. Never bind a
         // popup to the live Card values or export the trigger's panel keys.
@@ -202,7 +252,7 @@ internal sealed class StudioSettings
         StudioSetting Panel(string key) => defaults["panel-" + key] with { Key = key };
         var fields = surfaceFields.Where(f => f.Key != "radius").Select(f => f.Key switch
         {
-            "tint" => OverlayTint,
+            "tint" => Panel("tint") with { Label = "Tint" },
             _ when container => f,
             "rim-width" => Panel(f.Key),
             _ => defaults[f.Key]
@@ -213,35 +263,25 @@ internal sealed class StudioSettings
             new("Surface", "layers", fields),
             new("Panel motion", "panels-top-left", radius, Panel("open"), Panel("close")),
             container ? card["Refraction"] : optics,
-            container ? card["Lighting"] : Lighting(false, liquid: true)
+            container ? card["Lighting"] : Lighting()
         ];
     }
 
-    // Keep each sample's light defaults and field list. Only pin the dark
-    // values that distinguish Subtle glass so other fields still inherit edits.
-    private static StudioGroup[] WithSubtleNight(StudioGroup[] groups)
-    {
-        var subtle = ContainerGroups(StudioSurface.Subtle).SelectMany(g => g.Fields)
-            .ToDictionary(f => f.Key, f => f.Night ?? f.Initial);
-        return groups.Select(group => group with
-        {
-            Fields = group.Fields.Select(f => subtle.TryGetValue(f.Key, out var value) && value != (f.Night ?? f.Initial)
-                ? f with { Night = value } : f).ToArray()
-        }).ToArray();
-    }
+    private static StudioGroup[] EmbeddedGroups(StudioGroup[] groups) =>
+        Apply(groups, f => f.Key == "edge-contrast" ? f with { Night = null } : Embedded.Apply(f));
 
     private static StudioGroup[] DialogControlGroups()
     {
-        var groups = WithSubtleNight(ContainerGroups(StudioSurface.Full));
-        var fields = groups[0].Fields.Select(f => f.Key == "rim" ? f with { Night = 22 } : f).ToList();
+        var groups = Apply(EmbeddedGroups(ContainerGroups(StudioSurface.Full)), ModalControls.Apply);
+        var fields = groups[0].Fields.ToList();
         fields.InsertRange(1, [
-            new("button-white", "Neutral button white mix", 0, Night: 32),
-            new("editor-white", "Field white mix", 0, Night: 18)
+            new(ModalControls.ButtonWhite, "Neutral button white mix"),
+            new(ModalControls.EditorWhite, "Field white mix")
         ]);
         groups[0] = groups[0] with { Fields = fields.ToArray() };
         var focus = Focus.Fields.ToList();
         focus.Insert(focus.FindIndex(f => f.Key == "editor-focus-tint") + 1,
-            new("editor-focus-white", "Focused field white mix", 0, Night: 8));
+            new(ModalControls.EditorFocusWhite, "Focused field white mix"));
         return [..groups, Focus with { Fields = focus.ToArray() }];
     }
 
@@ -250,27 +290,29 @@ internal sealed class StudioSettings
         var groups = ContainerGroups(StudioSurface.Card);
         groups[0] = groups[0] with { Fields = groups[0].Fields.Select(f => f.Key switch
         {
-            "tint" => OverlayTint,
-            "radius" => f with { Label = "Corner radius" },
+            "tint" => f.WithDefaults(Liquid.DialogTint with { Night = Liquid.DialogTint.Night ?? Liquid.DialogTint.Initial }),
+            "radius" => f.WithDefaults(Liquid.DialogRadius) with { Label = "Corner radius" },
             _ => f
         }).ToArray() };
         if (surface is StudioSurface.Sheet or StudioSurface.Drawer)
         {
             var motion = new List<StudioSetting> {
-                new("inset", "Edge inset", 10, 0, 32, "px"),
-                new("open", "Slide duration", 280, 0, 600, "ms")
+                new(Liquid.DialogInset with { Key = "inset" }, "Edge inset", 0, 32, "px"),
+                new(Liquid.EdgeOpen with { Key = "open" }, "Slide duration", 0, 600, "ms")
             };
             if (surface == StudioSurface.Drawer)
             {
-                motion.Add(new("snap", "Snap duration", 300, 0, 600, "ms"));
-                motion.Add(new("handle-width", "Handle width", 42, 16, 120, "px"));
-                motion.Add(new("handle-height", "Handle thickness", 5, 2, 10, "px"));
+                motion.Add(new(Liquid.DrawerSnap with { Key = "snap" }, "Snap duration", 0, 600, "ms"));
+                motion.Add(new(Liquid.DrawerHandleWidth with { Key = "handle-width" }, "Handle width", 16, 120, "px"));
+                motion.Add(new(Liquid.DrawerHandleHeight with { Key = "handle-height" }, "Handle thickness", 2, 10, "px"));
             }
             return [new("Layout & motion", "panels-top-left", motion.ToArray()), ..groups];
         }
-        return [..groups, new("Entry motion", "panels-top-left",
-            new("open", "Open duration", 200, 0, 500, "ms"),
-            new("scale", "Starting scale", 96, 85, 100))];
+        var scale = surface == StudioSurface.Alert ? Liquid.AlertScale : Liquid.DialogScale;
+        return [..groups, new("Dialog motion", "panels-top-left",
+            new(Liquid.DialogOpen with { Key = "open" }, "Open duration", 0, 500, "ms"),
+            new(Liquid.DialogClose with { Key = "close" }, "Close duration", 0, 500, "ms"),
+            new(scale with { Key = "scale" }, "Starting scale", 50, 100))];
     }
 
     private readonly MaterialPreset _preset;
@@ -284,98 +326,243 @@ internal sealed class StudioSettings
         Groups = surface switch
         {
             StudioSurface.Standalone => CreateGroups(preset),
+            StudioSurface.Solid or StudioSurface.Elevated => OpaqueCardGroups(surface == StudioSurface.Elevated),
             StudioSurface.Dialog or StudioSurface.Alert or StudioSurface.Sheet or StudioSurface.Drawer => DialogGroups(surface),
             StudioSurface.DialogControls or StudioSurface.SheetControls or StudioSurface.DrawerControls => DialogControlGroups(),
-            StudioSurface.EmbeddedEditors => WithSubtleNight(CreateGroups(preset)),
-            StudioSurface.EmbeddedTriggers => WithSubtleNight(OverlayGroups(StudioSurface.OverlayTriggers)),
+            StudioSurface.EmbeddedEditors => EmbeddedGroups(CreateGroups(preset)),
+            StudioSurface.Full or StudioSurface.Subtle or StudioSurface.Translucent or StudioSurface.Recessed =>
+                [..ContainerGroups(surface), Focus],
+            StudioSurface.EmbeddedTriggers => EmbeddedGroups(OverlayGroups(surface)),
             StudioSurface.Backdrop or StudioSurface.SheetBackdrop or StudioSurface.DrawerBackdrop => [new("Backdrop", "layers",
-                new("scrim", "Dimming", 28, 0, 90, Night: 40),
-                new("blur", "Backdrop blur", 2, 0, 20, "px"))],
+                new(Liquid.DialogScrim with { Key = "scrim" }, "Dimming", 0, 90),
+                new(Liquid.DialogBlur with { Key = "blur" }, "Backdrop blur", 0, 20, "px"))],
             StudioSurface.CompactPopup or StudioSurface.ContainerPopup or StudioSurface.OverlayTriggers => OverlayGroups(surface),
             _ => ContainerGroups(surface)
         };
+        _buttonFields = HasButtonFields
+            ? Groups.SelectMany(g => g.Fields).Where(f => f.Key.StartsWith("button-")).ToDictionary(f => f.Key)
+            : [];
         Reset(true);
+    }
+
+    // Lab-only comparisons use ordinary Card CSS. No optical renderer or
+    // additional material preset is needed for these opaque treatments.
+    private static StudioGroup[] OpaqueCardGroups(bool raised)
+    {
+        var surface = new StudioGroup("Surface", "layers",
+            new("fill", "Surface color", -1, Unit: "color"),
+            new("radius", "Card radius", raised ? 20 : 14, 0, 40, "px"),
+            new("tone", "Accent mix", raised ? 2 : 0, 0, 25, Night: raised ? 5 : null),
+            new("border-width", "Border width", 1, 0, 4, "px"),
+            new("border-strength", "Border contrast", raised ? 5 : 14, Night: raised ? 9 : 18));
+        if (!raised) return [surface];
+        return [surface, new("Elevation", "sun",
+            new("edge-light", "Top highlight", 90, Night: 12),
+            new("offset", "Shadow offset", 7, 0, 24, "px"),
+            new("blur", "Shadow blur", 18, 0, 48, "px"),
+            new("strength", "Shadow strength", 12, Night: 35))];
+    }
+
+    // The preview and the exported class consume the same declarations.
+    public string CardStyle(bool dark)
+    {
+        var values = Groups.SelectMany(g => g.Fields).ToDictionary(f => f.Key, f => f.Value(Read(f, dark)));
+        var fill = values["fill"] == "initial" ? "var(--card)" : values["fill"];
+        var shadow = _surface == StudioSurface.Elevated
+            ? $"inset 0 1px rgb(255 255 255 / {values["edge-light"]}), 0 {values["offset"]} {values["blur"]} rgb(0 0 0 / {values["strength"]})"
+            : "none";
+        return $"background:color-mix(in srgb,var(--primary) {values["tone"]},{fill});" +
+            $"border:{values["border-width"]} solid color-mix(in srgb,var(--card-foreground) {values["border-strength"]},transparent);" +
+            $"border-radius:{values["radius"]};box-shadow:{shadow};";
     }
 
     private static StudioGroup[] CreateGroups(MaterialPreset preset) => preset switch
     {
         MaterialPreset.Liquid => [
             Focus, new("Surface", "layers",
-                new("tint", "Tint", 35, Night: 58),
-                new("tint-contrast", "Pale backdrop contrast", 90),
-                new("accent-tint", "Selected tint", 70),
-                new("frost", "Frost", 4, 0, 12, "px"),
-                new("crystal-rim", "Crystal rim", 1, 0, 1, ""),
-                new("rim-taper", "Taper highlights", 1, 0, 1, ""),
-                new("rim-reach", "Highlight reach", 90, 20, 90, "°"),
-                new("rim-bottom-reduction", "Bottom rim reduction", 20, 0, 75),
-                new("adaptive-rim", "Adaptive rim", 1, 0, 1, ""),
-                new("rim-chroma", "Refracted color", 100, 0, 200),
-                new("rim-white", "White highlight", 32, 0, 100, "ratio"),
-                new("rim-width", "Rim width", 10, 0, 14, "px"),
-                new("nav-zoom", "Navigation zoom", 110, 100, 200),
-                new("nav-rim-width", "Navigation rim width", 10, 0, 14, "px"),
-                new("panel-zoom", "Panel zoom", 100, 100, 200),
-                new("panel-rim-width", "Panel rim width", 10, 0, 24, "px"),
-                new("rim", "Rim strength", 35, Night: 32),
-                new("rim-light", "Rim light", 140, 0, 200, "ratio"),
-                new("edge-contrast", "Boost edge contrast", 1, 0, 1, "", Night: 1),
-                new("adaptive-contrast", "Adaptive contrast", 0, 0, 1, "")),
+                new(Liquid.Tint, "Tint"),
+                new(Liquid.TintContrast, "Pale backdrop contrast"),
+                new(Liquid.AccentTint, "Selected tint"),
+                new(Liquid.Frost, "Frost", 0, 12, "px"),
+                new(Liquid.CrystalRim, "Crystal rim", 0, 1, ""),
+                new(Liquid.RimTaper, "Taper highlights", 0, 1, ""),
+                new(Liquid.RimReach, "Highlight reach", 20, 90, "°"),
+                new(Liquid.RimBottomReduction, "Bottom rim reduction", 0, 75),
+                new(Liquid.AdaptiveRim, "Adaptive rim", 0, 1, ""),
+                new(Liquid.RimChroma, "Refracted color", 0, 200),
+                new(Liquid.RimWhite, "White highlight", 0, 100, "ratio"),
+                new(Liquid.RimWidth, "Rim width", 0, 14, "px"),
+                new(Liquid.NavZoom, "Navigation zoom", 100, 200),
+                new(Liquid.NavRimWidth, "Navigation rim width", 0, 14, "px"),
+                new(Liquid.PanelZoom, "Panel zoom", 100, 200),
+                new(Liquid.PanelRimWidth, "Panel rim width", 0, 24, "px"),
+                new(Liquid.Rim, "Rim strength"),
+                new(Liquid.RimLight, "Rim light", 0, 200, "ratio"),
+                new(Liquid.EdgeContrast, "Boost edge contrast", 0, 1, ""),
+                new(Liquid.AdaptiveContrast, "Adaptive contrast", 0, 1, "")),
             new("Contrast limits", "contrast",
-                new("contrast-tint", "Minimum tint", 52, Night: 80),
-                new("contrast-highlight", "Maximum highlight", 100, Night: 16)),
+                new(Liquid.ContrastTint, "Minimum tint"),
+                new(Liquid.ContrastHighlight, "Maximum highlight")),
             new("Track & thumb", "sliders-horizontal",
-                new("drag-tint", "Raised tint", 2),
-                new("thumb-zoom", "Thumb zoom", 120, 100, 160),
-                new("thumb-rim-width", "Thumb rim width", 8, 1, 14, "px"),
-                new("switch-stretch", "Switch stretch", 21, 0, 32, "px"),
-                new("switch-snap", "Snap speed", 100, 40, 180),
-                new("switch-damping", "Switch damping", 85, 45, 140),
-                new("color-on", "On transition", 380, 0, 800, "ms"),
-                new("color-off", "Off transition", 250, 0, 800, "ms"),
-                new("slider-lift", "Slider lift", 14, 0, 22, "px"),
-                new("slider-stretch", "Slider stretch", 12, 0, 20, "px"),
-                new("slider-ticks", "Tick opacity", 46),
-                new("show-value", "Show value", 0, 0, 1, ""),
-                new("value-zoom", "Value zoom", 120, 100, 150),
-                new("thumb-flex", "Flex strength", 100, 0, 200),
-                new("thumb-bounce", "Size bounce", 38, 0, 60),
-                new("thumb-optics", "Optical speed", 100, 50, 200),
-                new("thumb-hold", "Minimum lift", 220, 0, 500, "ms")),
+                new(Liquid.DragTint, "Raised tint"),
+                new(Liquid.ThumbZoom, "Thumb zoom", 100, 160),
+                new(Liquid.ThumbRimWidth, "Thumb rim width", 1, 14, "px"),
+                new(Liquid.SwitchStretch, "Switch stretch", 0, 32, "px"),
+                new(Liquid.SwitchSnap, "Snap speed", 40, 180),
+                new(Liquid.SwitchDamping, "Switch damping", 45, 140),
+                new(Liquid.ColorOn, "On transition", 0, 800, "ms"),
+                new(Liquid.ColorOff, "Off transition", 0, 800, "ms"),
+                new(Liquid.SliderLift, "Slider lift", 0, 22, "px"),
+                new(Liquid.SliderStretch, "Slider stretch", 0, 20, "px"),
+                new(Liquid.SliderTicks, "Tick opacity"),
+                new(Liquid.ShowValue, "Show value", 0, 1, ""),
+                new(Liquid.ValueZoom, "Value zoom", 100, 150),
+                new(Liquid.ThumbFlex, "Flex strength", 0, 200),
+                new(Liquid.ThumbBounce, "Size bounce", 0, 60),
+                new(Liquid.ThumbOptics, "Optical speed", 50, 200),
+                new(Liquid.ThumbHold, "Minimum lift", 0, 500, "ms")),
             new("Tabs & choices", "list-checks",
-                new("tab-glass-scale", "Tab glass scale", 120, 100, 150),
-                new("tab-content-scale", "Tab content scale", 229, 200, 260, "half-percent"),
-                new("group-radius", "Group radius", 16, 0, 30, "px"),
-                new("choice-size", "Choice size", 22, 16, 32, "px"),
-                new("check-radius", "Checkbox radius", 7, 0, 16, "px")),
+                new(Liquid.TabGlassScale, "Tab glass scale", 100, 150),
+                new(Liquid.TabContentScale, "Tab content scale", 200, 260, "half-percent"),
+                new(Liquid.GroupRadius, "Group radius", 0, 30, "px"),
+                new(Liquid.ChoiceSize, "Choice size", 16, 32, "px"),
+                new(Liquid.CheckRadius, "Checkbox radius", 0, 16, "px")),
             new("Panel motion", "panels-top-left",
-                new("panel-radius", "Corner radius", 19, 0, 36, "px"),
-                OverlayTint with { Key = "panel-tint", Label = "Panel tint" },
-                new("panel-open", "Open duration", 240, 0, 500, "ms"),
-                new("panel-close", "Close duration", 180, 0, 500, "ms")),
-            Selection, Editor, Optics, Lift, Lighting(false, liquid: true), Press],
+                new(Liquid.PanelRadius, "Corner radius", 0, 36, "px"),
+                new(Liquid.PanelTint with { Night = Liquid.PanelTint.Night ?? Liquid.PanelTint.Initial }, "Panel tint"),
+                new(Liquid.PanelOpen, "Open duration", 0, 500, "ms"),
+                new(Liquid.PanelClose, "Close duration", 0, 500, "ms")),
+            Selection, Editor(Liquid.EditorRadius), Optics, Lift, Lighting(), Press],
+        // Preserve the experimental Frosted night tint unique to this sample.
         MaterialPreset.Frosted => [
             new("Surface", "layers",
-                new("tint", "Tint", 76, Night: 82),
-                new("accent-tint", "Selected tint", 88),
-                new("frost", "Frost", 14, 0, 30, "px"),
-                new("saturation", "Saturation", 120, 50, 180),
-                new("rim", "Rim strength", 40),
-                new("hover-tint", "Hover tint", 88),
-                new("pressed-tint", "Pressed tint", 96),
-                new("fade", "Fade", 140, 0, 400, "ms")),
-            Editor, Lighting(false)],
-        MaterialPreset.Sculpted => [Lighting(true), Editor,
-            new("Press", "pointer", new StudioSetting("pressed", "Brightness", 94, 50, 110, "ratio"))],
+                new(Frosted.Tint with { Night = 82 }, "Tint"),
+                new(Frosted.AccentTint, "Selected tint"),
+                new(Frosted.Frost, "Frost", 0, 30, "px"),
+                new(Frosted.Saturation, "Saturation", 50, 180),
+                new(Frosted.Rim, "Rim strength"),
+                new(Frosted.HoverTint, "Hover tint"),
+                new(Frosted.PressedTint, "Pressed tint"),
+                new(Frosted.Fade, "Fade", 0, 400, "ms")),
+            Editor(Frosted.EditorRadius), Lighting(preset)],
+        MaterialPreset.Sculpted => [Lighting(preset), Editor(Sculpted.EditorRadius),
+            new("Press", "pointer", new StudioSetting(Sculpted.Pressed, "Brightness", 50, 110, "ratio"))],
         _ => []
     };
 
+    // Lighting size is independent of tint, lamp power and direction. Compare
+    // the live values so a manual adjustment never leaves a stale selection.
+    private static readonly (StudioToken Regular, StudioToken Small)[] LightingSizes =
+    [
+        (CardDefaults.LightBevel, SmallCardLighting.LightBevel),
+        (Liquid.LightBevelDarkIntensity, SmallCardLighting.LightBevelDarkIntensity),
+        (CardDefaults.ShadowDepth, SmallCardLighting.ShadowDepth),
+        (CardDefaults.ShadowIntensity, SmallCardLighting.ShadowIntensity)
+    ];
+
+    private static readonly HashSet<string> LightingSizeKeys = LightingSizes.Select(pair => pair.Regular.Key).ToHashSet();
+
+    public CardLightingPreset? CardLighting(bool dark)
+    {
+        if (_surface != StudioSurface.Card) return null;
+        var shade = Liquid.LightBevelDarkIntensity;
+        if (Read(shade.Key, shade.Initial, dark) == UnshadedCardBevel.LightBevelDarkIntensity.Initial)
+            return CardLightingPreset.Unshaded;
+        bool regular = true, small = true;
+        foreach (var (standard, compact) in LightingSizes)
+        {
+            var value = Read(standard.Key, standard.Initial, dark);
+            regular &= value == standard.Initial;
+            small &= value == compact.Initial;
+        }
+        if (regular) return CardLightingPreset.Regular;
+        if (small) return CardLightingPreset.Small;
+        return null;
+    }
+
+    public void ChooseCardLighting(CardLightingPreset preset, bool dark)
+    {
+        var values = dark ? _night : _day;
+        if (preset == CardLightingPreset.Unshaded)
+        {
+            var shade = UnshadedCardBevel.LightBevelDarkIntensity;
+            values[shade.Key] = shade.Initial;
+            return;
+        }
+        foreach (var (standard, compact) in LightingSizes)
+            values[standard.Key] = preset == CardLightingPreset.Small ? compact.Initial : standard.Initial;
+    }
+
+    // Presets change the focus cues only. Keep individually tuned colors,
+    // surface lighting, reflection geometry and timing in the active profile.
+    public FocusPreset? CurrentFocus(bool dark)
+    {
+        bool On(StudioToken token) => Read(token.Key, token.Initial, dark) != 0;
+        if (!On(Liquid.EditorFocusEnabled) || !On(Liquid.EditorFocusCaret)) return null;
+        return (On(Liquid.EditorFocusLine), On(Liquid.EditorFocusRing)) switch
+        {
+            (false, false) => FocusPreset.Natural,
+            (true, false) => FocusPreset.Accent,
+            (false, true) => FocusPreset.Ring,
+            _ => null
+        };
+    }
+
+    public void ChooseFocus(FocusPreset preset, bool dark)
+    {
+        var values = dark ? _night : _day;
+        values[Liquid.EditorFocusEnabled.Key] = 1;
+        values[Liquid.EditorFocusCaret.Key] = 1;
+        values[Liquid.EditorFocusLine.Key] = preset == FocusPreset.Accent ? 1 : 0;
+        values[Liquid.EditorFocusRing.Key] = preset == FocusPreset.Ring ? 1 : 0;
+    }
+
+    // Embedded profiles expose individual sliders. Treat the choices as
+    // presets for just those three tokens, leaving all other edits intact.
+    public static readonly ButtonTreatment[] ButtonTreatments = Enum.GetValues<ButtonTreatment>();
+    private static readonly StudioToken[] Adaptive = [Embedded.ButtonInk, Embedded.ButtonShade, Embedded.ButtonTintContrast];
+    private static readonly StudioToken[] Clear = [ClearButtons.ButtonInk, ClearButtons.ButtonShade, ClearButtons.ButtonTintContrast];
+    private static readonly StudioToken[] Muted = [MutedButtons.ButtonInk, MutedButtons.ButtonShade, MutedButtons.ButtonTintContrast];
+    private static StudioToken[] Tokens(ButtonTreatment treatment) => treatment switch
+    {
+        ButtonTreatment.Clear => Clear,
+        ButtonTreatment.Muted => Muted,
+        _ => Adaptive
+    };
+
+    private bool HasButtonFields => _surface is StudioSurface.Full or StudioSurface.Subtle or StudioSurface.EmbeddedTriggers
+        or StudioSurface.DialogControls or StudioSurface.SheetControls or StudioSurface.DrawerControls;
+    private ButtonTreatment _standaloneButtons;
+    public ButtonTreatment? Buttons
+    {
+        get
+        {
+            if (!HasButtonFields) return _standaloneButtons;
+            foreach (var choice in ButtonTreatments)
+                if (Tokens(choice).All(token => Read(_buttonFields[token.Key], false) == token.Initial))
+                    return choice;
+            return null;
+        }
+    }
+
+    public void ChooseButtons(ButtonTreatment treatment)
+    {
+        if (!HasButtonFields)
+        {
+            _standaloneButtons = treatment;
+            return;
+        }
+        foreach (var token in Tokens(treatment)) _day[token.Key] = token.Initial;
+    }
+
+    private readonly Dictionary<string, StudioSetting> _buttonFields;
     private readonly Dictionary<string, int> _day = new();
     // A missing override follows the live light value, including after a light edit.
     private readonly Dictionary<string, int> _night = new();
     public bool Overrides(StudioSetting field) => _night.ContainsKey(field.Key);
-    public int Read(StudioSetting field, bool dark) => dark && _night.TryGetValue(field.Key, out var value)
-        ? value : _day.GetValueOrDefault(field.Key, field.Initial);
+    private int Read(string key, int initial, bool dark) => dark && _night.TryGetValue(key, out var value)
+        ? value : _day.GetValueOrDefault(key, initial);
+    public int Read(StudioSetting field, bool dark) => Read(field.Key, field.Initial, dark);
 
     public void Set(StudioSetting field, bool dark, int value) =>
         (dark ? _night : _day)[field.Key] = value;
@@ -385,13 +572,13 @@ internal sealed class StudioSettings
 
     public void Reset(bool dark)
     {
-        if (!dark) { _day.Clear(); return; }
+        if (!dark) { _day.Clear(); _standaloneButtons = ButtonTreatment.Adaptive; return; }
         _night.Clear();
         foreach (var field in Groups.SelectMany(g => g.Fields))
             if (field.Night is int value) _night[field.Key] = value;
     }
 
-    public string Variables(bool dark, bool overridesOnly = false)
+    public string Variables(bool dark, bool overridesOnly = false, CardLightingPreset? lightingClass = null)
     {
         var prefix = _surface switch
         {
@@ -411,7 +598,14 @@ internal sealed class StudioSettings
             ? "--neo-liquid-renderer:css;--neo-liquid-embedded-backdrop:none;--neo-liquid-lighting:0;--neo-liquid-crystal-rim:0;"
             : "";
         return baseline + string.Join("", Groups.SelectMany(g => g.Fields)
+            // Preview the provider class directly. CSS export always includes the resolved numbers.
             .Where(f => !overridesOnly || Overrides(f))
+            .Where(f => lightingClass switch
+            {
+                null => true,
+                CardLightingPreset.Unshaded => f.Key != UnshadedCardBevel.LightBevelDarkIntensity.Key,
+                _ => !LightingSizeKeys.Contains(f.Key)
+            })
             // A theme color resolves at the field, including inside a dark subtree.
             .Where(f => !f.Color || Read(f, dark) >= 0 || (dark && Overrides(f)))
             .Select(f => $"--neo-{prefix}-{f.Key}:{f.Value(Read(f, dark))};"));

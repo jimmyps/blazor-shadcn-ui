@@ -24,5 +24,8 @@ public enum StyleVariant
     Mira,
 
     /// <summary>Luma — glassmorphism, modern SaaS aesthetic with soft blur overlays.</summary>
-    Luma
+    Luma,
+
+    /// <summary>Liquid — Luma layout with glass-specific control styling.</summary>
+    Liquid
 }

@@ -10,7 +10,7 @@
     Handles focus trap, escape key, scroll lock, and ARIA attributes.
 *@
 
-@if (Context.IsOpen)
+@if (Context.IsOpen || Context.CompleteExit != null)
 {
     <div @ref="_contentRef"
          id="@Context.ContentId"
@@ -20,7 +20,8 @@
          aria-describedby="@Context.DescriptionId"
          tabindex="-1"
          @attributes="AdditionalAttributes"
-         data-state="open">
+         inert="@(!Context.IsOpen)"
+         data-state="@(Context.IsOpen ? "open" : "closed")">
         @ChildContent
     </div>
 }
@@ -101,10 +102,13 @@
         Context.OnStateChanged += HandleContextStateChanged;
     }
 
+    private int _opening;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (Context.IsOpen && !_isInitialized)
         {
+            _opening++;
             _isInitialized = true;
 
             // Create DotNetObjectReference for JS callbacks
@@ -113,7 +117,7 @@
             // Set up keyboard handling in JavaScript (avoids C# roundtrip on every keystroke)
             try
             {
-                _dialogModule = await JSRuntime.InvokeAsync<IJSObjectReference>(
+                _dialogModule ??= await JSRuntime.InvokeAsync<IJSObjectReference>(
                     "import", "./_content/NeoUI.Blazor.Primitives/js/primitives/dialog.js");
                 await _dialogModule.InvokeVoidAsync(
                     "initializeKeyboardHandler",
@@ -144,7 +148,7 @@
             {
                 try
                 {
-                    _portalModule = await JSRuntime.InvokeAsync<IJSObjectReference>(
+                    _portalModule ??= await JSRuntime.InvokeAsync<IJSObjectReference>(
                         "import", "./_content/NeoUI.Blazor.Primitives/js/primitives/portal.js");
                     _scrollLockCleanup = await _portalModule.InvokeAsync<IJSObjectReference>("lockBodyScroll");
                 }
@@ -154,23 +158,28 @@
                 }
             }
         }
-        else if (!Context.IsOpen && _isInitialized)
+        else if (!Context.IsOpen && (_isInitialized || firstRender))
         {
+            var opening = _opening;
+            var complete = Context.CompleteExit;
             await CleanupAsync();
+            if (complete == null) return;
+            try
+            {
+                if (_dialogModule != null)
+                    await _dialogModule.InvokeVoidAsync("waitForExit", _contentRef);
+            }
+            catch (JSDisconnectedException) { }
+            finally
+            {
+                // A reopen cancels the previous exit and reuses this portal.
+                if (!Context.IsOpen && opening == _opening) complete();
+            }
         }
     }
 
     private void HandleContextStateChanged()
     {
-        if (!Context.IsOpen && _isInitialized)
-        {
-            // DialogPrimitive closed, clean up
-            _ = Task.Run(async () =>
-            {
-                await CleanupAsync();
-            });
-        }
-
         StateHasChanged();
     }
 

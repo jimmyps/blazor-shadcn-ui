@@ -34,6 +34,10 @@
     [Parameter]
     public bool ForceMount { get; set; } = false;
 
+    /// <summary>Keep the mounted portal through its CSS exit animations.</summary>
+    [Parameter]
+    public bool AnimateExit { get; set; }
+
     private string _portalId = string.Empty;
     private bool _isRegistered = false;
 
@@ -61,7 +65,7 @@
     protected override void OnParametersSet()
     {
         // Update portal registration based on open state
-        if (Context.IsOpen || ForceMount)
+        if (Context.IsOpen || ForceMount || Context.CompleteExit != null)
         {
             if (!_isRegistered)
             {
@@ -89,6 +93,8 @@
     {
         if (!_isRegistered && ChildContent != null)
         {
+            if (AnimateExit && !ForceMount)
+                Context.CompleteExit = UnregisterPortal;
             PortalService.RegisterPortal(_portalId, PortalCategory.Container, GetPortalContent());
             _isRegistered = true;
         }
@@ -107,6 +113,7 @@
     {
         if (_isRegistered)
         {
+            Context.CompleteExit = null;
             PortalService.UnregisterPortal(_portalId);
             _isRegistered = false;
         }

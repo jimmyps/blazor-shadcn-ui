@@ -84,7 +84,7 @@ export function mountField(root, {button, range, track, thumb, owner, studio=fal
     function mountSwitch() {
         const knob = thumb, grid = owner, switchGlass = glass;
         let switchStretch, drag, committing = false, scale = 1;
-        const checked = () => button.getAttribute('aria-checked') === 'true';
+        const checked = () => (button.getAttribute('aria-checked') ?? grid.dataset.initialChecked) === 'true';
         const travel = 30; // 72px rail minus 34px thumb and 4px insets
         let on = checked(), position = on ? 1 : 0;
         function drawSwitch() {
@@ -352,6 +352,8 @@ export function mountRangePair(root, owner, track, thumb) {
     function update() {
         const low = +handles[0].getAttribute('aria-valuemin'), high = +handles[1].getAttribute('aria-valuemax');
         const [start,end] = handles.map(handle=>clamp((Number(handle.getAttribute('aria-valuenow'))-low)/(high-low || 1)));
+        // Use the server-rendered range until the browser publishes both handles.
+        if (handles.some(handle=>!handle.hasAttribute('aria-valuenow'))) return;
         track.style.setProperty('--low',start*100+'%');
         track.style.setProperty('--high',end*100+'%');
         if (!current) return;

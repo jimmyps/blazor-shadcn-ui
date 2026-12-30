@@ -40,6 +40,17 @@
     <Exec Command="npm install" WorkingDirectory="$(MSBuildProjectDirectory)" />
   </Target>
 
+  <!-- Keep the lab in sync with the shipped stylesheet without a runtime fetch. -->
+  <ItemGroup>
+    <MaterialSource Include="../../src/NeoUI.Blazor/wwwroot/css/material-*.css" />
+    <Compile Include="$(IntermediateOutputPath)MaterialDefaults.g.cs" />
+  </ItemGroup>
+  <Target Name="GenerateMaterialDefaults" BeforeTargets="BeforeCompile"
+          Inputs="material-defaults.mjs;@(MaterialSource)"
+          Outputs="$(IntermediateOutputPath)MaterialDefaults.g.cs">
+    <Exec Command="node material-defaults.mjs &quot;$(IntermediateOutputPath)MaterialDefaults.g.cs&quot;" />
+  </Target>
+
   <!-- Build Tailwind CSS via npm -->
   <Target Name="BuildTailwindCSS" BeforeTargets="BeforeBuild" DependsOnTargets="NpmInstall">
     <Message Text="Building Tailwind CSS..." Importance="high" />

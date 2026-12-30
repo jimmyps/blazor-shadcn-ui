@@ -1,0 +1,15 @@
+@namespace NeoUI.Blazor
+@attribute [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+
+@* The resting field is part of the render tree. Motion upgrades these same nodes. *@
+<neo-field-face data-kind="@Kind" data-initial-checked="@(Checked ? "true" : null)" aria-hidden="true" inert>
+    <span class="neo-field-track"><span></span></span>
+    <span class="neo-field-thumb"><span></span></span>
+</neo-field-face>
+
+@code {
+    /// <summary>Field geometry to paint.</summary>
+    [Parameter, EditorRequired] public string Kind { get; set; } = default!;
+    /// <summary>Initial position until the browser field publishes aria-checked.</summary>
+    [Parameter] public bool Checked { get; set; }
+}

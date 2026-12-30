@@ -1,0 +1,221 @@
+/* Low-specificity theme defaults. A theme can override any subset on :root,
+   :root.dark or an ordinary subtree. Unspecified dark values keep the base. */
+@layer base {
+    /* @defaults root */
+    :where(:root) {
+        --neo-sculpted-lighting:1;
+        --neo-sculpted-pressed:.94;
+        --neo-frosted-lighting:0;
+        --neo-frosted-tint:76%;
+        --neo-frosted-frost:14px;
+        --neo-frosted-saturation:120%;
+        --neo-frosted-rim:40%;
+        --neo-frosted-hover-tint:88%;
+        --neo-frosted-pressed-tint:96%;
+        --neo-frosted-fade:140ms;
+        /* Compact controls. Larger surfaces keep their own optical settings. */
+        --neo-liquid-light-bevel:3px;
+        --neo-liquid-shadow-intensity:.53;
+        --neo-liquid-tint-contrast:90%;
+        --neo-liquid-accent-tint:70%;
+        --neo-liquid-panel-tint:80%;
+        --neo-liquid-panel-open:240ms;
+        --neo-liquid-panel-close:180ms;
+        --neo-liquid-drawer-snap:300ms;
+        --neo-liquid-dialog-tint:70%;
+        --neo-liquid-adaptive-contrast:0;
+        --neo-liquid-frost:4px;
+        --neo-liquid-fallback-frost:14px;
+        --neo-liquid-saturation:120%;
+        --neo-liquid-crystal-rim:1;
+        --neo-liquid-rim-taper:1;
+        --neo-liquid-rim-reach:90deg;
+        --neo-liquid-rim-bottom-reduction:20%;
+        --neo-liquid-adaptive-rim:1;
+        --neo-liquid-rim-chroma:100%;
+        --neo-liquid-rim-white:.32;
+        --neo-liquid-rim-light:1.4;
+        --neo-liquid-rim-width:10px;
+        --neo-liquid-renderer:auto;
+        --neo-liquid-quality:auto;
+        --neo-liquid-bend:200%;
+        --neo-liquid-depth:55%;
+        --neo-liquid-zoom:150%;
+        --neo-liquid-lift-zoom:122%;
+        --neo-liquid-lift-rim-width:10px;
+        --neo-liquid-press-lens:0;
+        --neo-liquid-thumb-zoom:120%;
+        --neo-liquid-thumb-rim-width:8px;
+        --neo-liquid-dispersion:140%;
+        --neo-liquid-squircle:0%;
+
+        /* Shared lamp. Each setting accepts a material-specific override. */
+        --neo-light-direction:315deg;
+        --neo-light-intensity:.7;
+        --neo-light-bevel:4px;
+        --neo-light-bevel-dark-intensity:.35;
+        --neo-light-bevel-dark-color:#3d4838;
+        --neo-shadow-offset:4px;
+        --neo-shadow-depth:4px;
+        --neo-shadow-intensity:1;
+
+        /* Button and Toggle share a gesture profile. Read at contact time. */
+        --neo-liquid-drag-tint:2%;
+        --neo-liquid-switch-off:color-mix(in srgb,currentColor 32%,transparent);
+        --neo-liquid-switch-stretch:21px;
+        --neo-liquid-switch-snap:100%;
+        --neo-liquid-switch-damping:85%;
+        --neo-liquid-color-on:380ms;
+        --neo-liquid-color-off:250ms;
+        --neo-liquid-slider-lift:14px;
+        --neo-liquid-slider-stretch:12px;
+        --neo-liquid-slider-fill:var(--primary);
+        --neo-liquid-slider-ticks:46%;
+        --neo-liquid-show-value:0;
+        --neo-liquid-value-zoom:120%;
+        --neo-liquid-thumb-flex:100%;
+        --neo-liquid-thumb-bounce:38%;
+        --neo-liquid-thumb-hold:220ms;
+        --neo-liquid-thumb-optics:100%;
+        --neo-liquid-press-style:auto;
+        --neo-liquid-press-depth:4px;
+        --neo-liquid-press-shadow-intensity:1;
+        --neo-liquid-press-compression:4%;
+        --neo-liquid-press-profile:auto;
+        --neo-liquid-press-track:1;
+        --neo-liquid-press-stretch:1;
+        --neo-liquid-press-elasticity:100;
+        --neo-liquid-press-extension:6;
+        --neo-liquid-press-travel:8;
+        --neo-liquid-press-slow:1;
+        --neo-liquid-press-touch-grow:15;
+        --neo-liquid-press-touch-k:515;
+        --neo-liquid-press-touch-d:27;
+        --neo-liquid-press-touch-return:250;
+        --neo-liquid-press-touch-settle:12;
+        --neo-liquid-press-mouse-grow:6;
+        --neo-liquid-press-mouse-k:418;
+        --neo-liquid-press-mouse-d:29;
+        --neo-liquid-press-mouse-return:230;
+        --neo-liquid-press-mouse-settle:24;
+        --neo-liquid-press-hold:80ms;
+        --neo-liquid-press-key-hold:120ms;
+        --neo-liquid-press-radius:64px;
+        --neo-liquid-highlight-rise:110ms;
+        --neo-liquid-highlight-fade:240ms;
+        --neo-liquid-hover:.28;
+        --neo-liquid-pressed:1;
+    }
+    /* Match the explicit palette used by the optics, including a light
+       preview inside a dark document. Popup faces inherit their trigger. */
+    /* @defaults root */
+    :where(:root, .dark [data-palette=light]:not(neo-material-face)) {
+        --neo-liquid-lighting:0;
+        --neo-liquid-tint:35%;
+        --neo-liquid-contrast-tint:52%;
+        --neo-liquid-contrast-highlight:100%;
+        --neo-liquid-rim:35%;
+        --neo-liquid-edge-contrast:1;
+        --neo-liquid-switch-on:#1ec76a;
+        --neo-liquid-press-intensity:40%;
+    }
+    :where(.dark [data-palette=light]:not(neo-material-face)) {
+        --neo-liquid-card-tint:initial;
+        --neo-liquid-card-lighting:initial;
+        --neo-liquid-card-light-intensity:initial;
+        --neo-liquid-card-rim:initial;
+        --neo-liquid-dialog-scrim:initial;
+        --neo-liquid-light-intensity:initial;
+    }
+    /* Put a size on one Card or on a group. Medium restores the Card face
+       defaults inside a small group. Neither size enables the lamp. */
+    /* @defaults card-small */
+    :where(.neo-card-lighting-sm) {
+        --neo-liquid-card-light-bevel:3px;
+        --neo-liquid-card-light-bevel-dark-intensity:.22;
+        --neo-liquid-card-shadow-depth:8px;
+        --neo-liquid-card-shadow-intensity:.15;
+    }
+    :where(.neo-card-lighting-md) {
+        --neo-liquid-card-light-bevel:initial;
+        --neo-liquid-card-light-bevel-dark-intensity:initial;
+        --neo-liquid-card-shadow-depth:initial;
+        --neo-liquid-card-shadow-intensity:initial;
+    }
+
+    /* This modifier follows both sizes so it wins on the same element.
+       Only the shaded inset changes. The cast shadow keeps its size and depth. */
+    /* @defaults card-unshaded */
+    :where(.neo-card-bevel-unshaded) {
+        --neo-liquid-card-light-bevel-dark-intensity:0;
+    }
+
+    /* @defaults embedded */
+    :where([data-neo-card=Liquid],[data-neo-dialog=Liquid]) {
+        --neo-liquid-tint-contrast:15%;
+    }
+    /* Apply the same presets to one button or to an entire group. A local
+       light palette (including a portal) takes precedence over a dark page. */
+    /* @defaults adaptive */
+    :where([data-neo-card=Liquid], [data-neo-dialog=Liquid],
+           :is(.neo-glass-adaptive,.neo-glass-muted):is([data-palette=light] *,:not(.dark *,[data-palette=dark] *))) {
+        --neo-liquid-button-ink:0%;
+        --neo-liquid-button-tint-contrast:90%;
+        --neo-liquid-button-shade:10%;
+    }
+    /* @defaults muted */
+    :where([data-neo-dialog=Liquid]:not(.neo-glass-adaptive),.neo-glass-muted):where([data-palette=light] *,:not(.dark *,[data-palette=dark] *)) {
+        --neo-liquid-button-ink:32%;
+        --neo-liquid-button-shade:0%;
+    }
+    /* @defaults clear */
+    :where(.neo-glass-clear):where([data-palette=light] *,:not(.dark *,[data-palette=dark] *)) {
+        --neo-liquid-button-ink:0%;
+        --neo-liquid-button-tint-contrast:0%;
+        --neo-liquid-button-shade:0%;
+    }
+    /* Subtle glass for dark interiors. The parent chrome has its own tokens. */
+    /* @defaults embedded-dark */
+    :where(.dark [data-neo-card=Liquid]:not([data-palette] *),
+           [data-palette=dark] [data-neo-card=Liquid],
+           [data-portal-id][data-palette=dark] [data-neo-dialog=Liquid]) {
+        --neo-liquid-tint:36%;
+        --neo-liquid-tint-contrast:75%;
+        --neo-liquid-button-ink:0%;
+        --neo-liquid-frost:2px;
+        --neo-liquid-rim-reach:80deg;
+        --neo-liquid-rim-width:4px;
+        --neo-liquid-rim:16%;
+        --neo-liquid-rim-light:.75;
+        --neo-liquid-bend:85%;
+        --neo-liquid-zoom:100%;
+        --neo-liquid-light-bevel:2px;
+        --neo-liquid-shadow-offset:2px;
+        --neo-liquid-shadow-depth:2px;
+        --neo-liquid-shadow-intensity:.25;
+    }
+    /* @defaults modal-dark */
+    :where([data-portal-id][data-palette=dark] [data-neo-dialog=Liquid]) {
+        --neo-liquid-button-white:32%;
+        --neo-liquid-editor-white:18%;
+        --neo-liquid-editor-focus-white:8%;
+        --neo-liquid-rim:22%;
+    }
+    /* @defaults dark */
+    :where(:root.dark) {
+        --neo-liquid-dialog-scrim:40%;
+        --neo-liquid-card-tint:68%;
+        --neo-liquid-card-lighting:0;
+        --neo-liquid-card-light-intensity:.5;
+        --neo-liquid-card-rim:32%;
+        --neo-liquid-switch-on:#31d66d;
+        --neo-liquid-lighting:0;
+        --neo-liquid-edge-contrast:1;
+        --neo-liquid-tint:58%;
+        --neo-liquid-rim:32%;
+        --neo-liquid-light-intensity:.5;
+        --neo-liquid-press-intensity:30%;
+        --neo-liquid-contrast-tint:80%;
+        --neo-liquid-contrast-highlight:16%;
+    }
+}

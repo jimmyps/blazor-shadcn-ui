@@ -239,6 +239,7 @@ public class DefaultLocalizer : ILocalizer
         ["ThemeSwitcher.Style.Lyra"] = "Lyra",
         ["ThemeSwitcher.Style.Mira"] = "Mira",
         ["ThemeSwitcher.Style.Luma"] = "Luma",
+        ["ThemeSwitcher.Style.Liquid"] = "Liquid",
 
         // ── ThemeSwitcher — RadiusPreset names ───────────────────────────────
         ["ThemeSwitcher.Radius.Default"] = "Default",

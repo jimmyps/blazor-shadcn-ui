@@ -20,6 +20,7 @@ public static class StyleVariantClasses
             [StyleVariant.Lyra]    = LyraClasses.All,
             [StyleVariant.Mira]    = MiraClasses.All,
             [StyleVariant.Luma]    = LumaClasses.All,
+            [StyleVariant.Liquid]  = LiquidClasses.All,
         };
 
     public static string? Get(StyleVariant variant, string key)

@@ -7,12 +7,13 @@
     Can handle click-outside-to-close if configured.
 *@
 
-@if (Context.IsOpen)
+@if (Context.IsOpen || Context.CompleteExit != null)
 {
     <div @ref="_overlayRef"
          id="@(Context.Id)-overlay"
          @onclick="HandleClick"
          @attributes="AdditionalAttributes"
+         inert="@(!Context.IsOpen)"
          data-state="@(Context.IsOpen ? "open" : "closed")">
         @ChildContent
     </div>

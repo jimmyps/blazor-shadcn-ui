@@ -56,6 +56,7 @@ function appearance(state, options) {
     if (state.element.localName === 'neo-material-face') {
         state.adaptiveRim=options.crystal;
         state.tintContrast=options.tintContrast;
+        state.neutralShade=bounded(options.neutralShade,0,0,1);
         state.paintDirty=true;
         if (options.rimTaper) attribute(state.element,'data-rim-taper',options.rimTaper);
         else state.element.removeAttribute('data-rim-taper');
@@ -134,9 +135,12 @@ function status(state, mode, reason, adaptive=false, live=false) {
         state.chroma=adaptive;
         state.element.toggleAttribute('data-chroma',adaptive);
     }
-    // A fallback/enhanced switch changes the blur seen by a nested lens.
-    // Re-sample after this frame's writes, without watching ordinary gestures.
-    if (state.element.parentElement?.dataset.neoChrome==='card' && state.element.dataset.glassMode!==mode) {
+    // Child WebGL lenses read the Card's fitted color response. Refresh after
+    // this frame's writes if their earlier geometry pass saw the previous fit.
+    if (state.element.parentElement?.dataset.neoChrome==='card' &&
+        (state.element.dataset.glassMode!==mode || state.panelGain!==state.tintGain || state.panelSaturation!==state.saturation)) {
+        state.panelGain=state.tintGain;
+        state.panelSaturation=state.saturation;
         const card = state.element.parentElement.parentElement;
         for (const face of card.querySelectorAll('neo-material-face')) {
             const child = instances.get(mounted.get(face));
@@ -195,7 +199,8 @@ function fitMaterial(state,covered) {
         const neutral=bounded((Math.min(paint[0],paint[1],paint[2])-.85)/.1,0,0,1);
         state.tintGain=1.8*state.tintContrast*neutral*Math.min(1,paint[3]/.35);
     }
-    state.finishKey=state.crystal || state.tintGain ? JSON.stringify([state.crystal,state.tintGain]) : '';
+    state.shade=state.tintGain ? state.neutralShade * Math.min(1,state.tintGain) : 0;
+    state.finishKey=state.crystal || state.tintGain ? JSON.stringify([state.crystal,state.tintGain,state.shade]) : '';
 }
 
 // A registered picture is the bottom of a local scene. Reconstruct the
@@ -226,6 +231,13 @@ function panelLayers(element, scene, box) {
         const filter=style.backdropFilter || style.webkitBackdropFilter || 'none';
         const blur=filter==='none' ? 0 : Number(/^blur\(([\d.]+)px\)$/.exec(filter)?.[1]);
         if (!add(scrim.getBoundingClientRect(),style,style.backgroundColor,blur)) return null;
+        // Edge panels sample the dimmer while it fades. Weight the tint and
+        // blur variance by its current opacity, just as for partial coverage.
+        if (dialog.hasAttribute('data-neo-edge')) {
+            const opacity=Number(style.opacity);
+            layers[0].paint[3]*=opacity;
+            layers[0].blur*=Math.sqrt(opacity);
+        }
         // Continue down the scope chain to composite an underlying Card
         // below the dimmer when the dialog was declared inside one.
     }
@@ -269,6 +281,10 @@ function panelLayers(element, scene, box) {
         const blur=paint ? parseFloat(paint.getPropertyValue(card.firstElementChild?.dataset.glassMode==='enhanced'
             ? '--neo-liquid-frost' : '--neo-liquid-fallback-frost')) : filter==='none' ? 0 : Number(/^blur\(([\d.]+)px\)$/.exec(filter)?.[1]);
         if (!add(r,css,color,blur)) return null;
+        if (card && card.firstElementChild?.dataset.glassMode==='enhanced') {
+            const parent=instances.get(mounted.get(card.firstElementChild));
+            if (parent?.tintGain) layers[0].tone=[parent.saturation/100,parent.tintGain];
+        }
     }
     return layers;
 }
@@ -288,6 +304,18 @@ function surroundFor(scene) {
     return null;
 }
 
+// A scrolling face can extend past a local image while the scene clips
+// every uncovered pixel. Keep the full lens bounds for its rim and UVs.
+function sceneCoversFace(scene,element,box,at) {
+    if (element.localName!=='neo-material-face' || element.neoAnchor || !scene.contains(element)) return false;
+    const clip=scene.getBoundingClientRect(), css=getComputedStyle(scene);
+    const clipsX=css.overflowX!=='visible', clipsY=css.overflowY!=='visible';
+    return (box.left>=at.left || (clipsX && clip.left>=at.left)) &&
+        (box.right<=at.right || (clipsX && clip.right<=at.right)) &&
+        (box.top>=at.top || (clipsY && clip.top>=at.top)) &&
+        (box.bottom<=at.bottom || (clipsY && clip.bottom<=at.bottom));
+}
+
 function backdropFor(element, overlap=false, box=element.getBoundingClientRect(), localOnly=false) {
     for (const image of document.querySelectorAll('img[data-glass-backdrop]')) {
         // A local illustration moves with its controls. Fixed overlays still
@@ -297,8 +325,9 @@ function backdropFor(element, overlap=false, box=element.getBoundingClientRect()
         if (local && !image.parentElement.contains(element.neoAnchor ?? element)) continue;
         if (!image.complete || !image.naturalWidth) continue;
         const at=image.getBoundingClientRect();
-        const contained=box.left>=at.left && box.right<=at.right && box.top>=at.top && box.bottom<=at.bottom;
-        if(contained || (overlap && box.right>at.left && box.left<at.right && box.bottom>at.top && box.top<at.bottom)) {
+        const inside=box.left>=at.left && box.right<=at.right && box.top>=at.top && box.bottom<=at.bottom;
+        if(inside || (overlap && box.right>at.left && box.left<at.right && box.bottom>at.top && box.top<at.bottom)) {
+            const contained=inside || (local && sceneCoversFace(image.parentElement,element,box,at));
             const layers=(local || element.hasAttribute('data-dialog')) && element.localName==='neo-material-face'
                 ? panelLayers(element,image.parentElement,box) : [];
             const live=!contained && (element.hasAttribute('data-dialog') || element.hasAttribute('data-panel'));
@@ -375,7 +404,7 @@ function crystalMask(state,w,h,r,c) {
 // Gate the adjustment per displaced pixel, fading from 75% to 95% mean
 // brightness. Deepen the original hue and reserve some room for the white
 // glint. The unmodified sample still feeds the highlight. See picture.js.
-function paleBackdrop(graph,gain) {
+function paleBackdrop(graph,gain,shade) {
     if (!gain) return 'SourceGraphic';
     const diagonal=1+gain*(.72-.46/3), cross=-gain*.46/3, bias=-gain*.30;
     graph.append(
@@ -386,11 +415,22 @@ function paleBackdrop(graph,gain) {
             5/3,5/3,5/3,0,-3.75
         ].join(' ')}),
         svg('feComposite',{in:'pale',in2:'SourceGraphic',operator:'over',result:'body'}));
-    return 'body';
+    if (!shade) return 'body';
+    // The positive parts of R-G, G-B and B-R sum to max(R,G,B)-min(R,G,B).
+    // Keep the existing brightness gate in alpha and fade the shade to zero
+    // over the first 6% of chroma. No thumbnail read or palette lookup.
+    const k=-shade/.06;
+    graph.append(
+        svg('feColorMatrix',{in:'pale',result:'delta',values:
+            '1 -1 0 0 0  0 1 -1 0 0  -1 0 1 0 0  0 0 0 1 0'}),
+        svg('feColorMatrix',{in:'delta',result:'shade',values:
+            '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0 '+[k,k,k,shade,0].join(' ')}),
+        svg('feComposite',{in:'shade',in2:'body',operator:'over',result:'shaded'}));
+    return 'shaded';
 }
 
 function adaptiveBand(graph,w,h,state) {
-    const body=paleBackdrop(graph,state.tintGain);
+    const body=paleBackdrop(graph,state.tintGain,state.shade);
     if (!state.crystal) return;
     const c=state.crystal;
     const {headroom:m,gain:k,paint}=c;
@@ -559,7 +599,7 @@ function render(state, geometry) {
     }
     if(state.contentLens){releaseContent(state);removeOptics(state);}
     const source=artwork && (artwork.contained || !state.webglFailed) ? artwork : null;
-    if(state.pictureLens && state.pictureLens.canvas.hidden!==!source)state.pictureLens.canvas.hidden=!source;
+    if(state.pictureLens && state.pictureLens.canvas.hidden !== !source)state.pictureLens.canvas.hidden=!source;
     // The native filter lives inside the transformed face. Fit once in
     // layout pixels and let CSS carry the map through lift and stretch.
     // WebGL still needs the live screen crop to sample the correct pixels.
@@ -587,6 +627,14 @@ function render(state, geometry) {
     // Native backdrops follow browser scrolling. Other engines retain the
     // small artwork SVG fallback; neither path invokes .NET while scrolling.
     const oversized=w>800 || h>(state.panel?640:260) || w*h>180000;
+    // Start tracking before the first overlap. Reuse the scroll task and
+    // picture texture, and release the animation as soon as the slide ends.
+    if (state.slide) {
+        if (state.slide.playState==='running' && !solid && !oversized && state.refract &&
+            !state.useNative && !state.webglFailed && !element.parentElement.parentElement.hasAttribute('data-neo-resizing'))
+            state.task.wake();
+        else state.slide=null;
+    }
     if (!state.refract || solid || (!source && !state.useNative) || w<1 || h<1 || oversized) {
         if(!state.refract || solid || oversized || state.inspector)removePicture(state);
         removeOptics(state);
@@ -821,6 +869,12 @@ export function mount(element, options={}, features) {
             document.removeEventListener('load',pictureLoaded,true);
         }};
         refresh();
+    }
+    // A CSS translation does not resize the lens. Native SVG travels with
+    // the panel, but a picture lens needs the live screen crop during entry.
+    if (!state.useNative && state.refract && hasArtwork && element.hasAttribute('data-dialog')) {
+        const panel=element.closest('[data-neo-edge]');
+        state.slide=panel?.getAnimations().find(a=>a.animationName==='neo-edge-enter');
     }
     paint(state);return id;
 }

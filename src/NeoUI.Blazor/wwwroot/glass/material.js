@@ -1,11 +1,14 @@
 // The custom element owns only decorative descendants. Blazor retains the
 // native button, accessible content, state and all activation events.
 import { createGlassSurface } from './surface.js';
-import { mount, update, refresh, cleanup } from './renderer.js';
 import { mountButtonPress } from './press.js';
+import { bindDialog } from './dialog.js';
 import { createFrameTask } from './frames.js';
 
-const renderer = { mount, update, refresh, cleanup };
+// Keep field geometry and portal theme binding independent of the heavier
+// optical module graph. CSS glass remains usable if the renderer fails.
+let renderer;
+const opticsReady = import('./renderer.js').then(module => renderer = module, () => null);
 
 // Read the same inherited theme as the CSS face, only on mount or theme changes.
 // Empty tokens before stylesheet load retain the CSS fallback.
@@ -57,6 +60,26 @@ function optics(face, css = getComputedStyle(face), lifted = false) {
 }
 
 if (globalThis.customElements && !customElements.get('neo-material-face')) {
+    // Text inputs also match :focus-visible after a mouse or touch press.
+    // Track navigation once for all editors, including focus moved by a
+    // dialog trap. Typing in an already focused field never changes its cue.
+    let keyboardNavigation = false;
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Tab' || event.key === 'Enter' || event.key === ' ' || event.key === 'Escape')
+            keyboardNavigation = true;
+    }, true);
+    function markEditor(target, keyboard) {
+        if (target.dataset?.neoEditor !== 'Liquid') return;
+        const chrome = target.nextElementSibling;
+        if (chrome?.dataset.neoChrome === 'editor')
+            chrome.toggleAttribute('data-keyboard-focus', keyboard);
+    }
+    document.addEventListener('pointerdown', event => {
+        keyboardNavigation = false;
+        markEditor(event.target, false);
+    }, true);
+    document.addEventListener('focusin', event => markEditor(event.target, keyboardNavigation), true);
+
     // A long gallery can contain hundreds of controls. Keep distant ones on
     // CSS until they approach the viewport. An upgraded face stays mounted.
     const near = globalThis.IntersectionObserver && new IntersectionObserver(entries => {
@@ -68,18 +91,26 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
     }, {rootMargin:'160px'});
     customElements.define('neo-material-face', class extends HTMLElement {
         connectedCallback() {
+            const ticket = this.ticket = {};
             if (this.hasAttribute('data-dialog')) {
-                const ticket = this.ticket = {};
-                import('./dialog.js').then(({bindDialog}) => {
-                    if (this.isConnected && ticket === this.ticket) {
+                // Read after the portal has its children but before the first paint.
+                queueMicrotask(() => {
+                    if (this.isConnected && ticket === this.ticket)
                         this.releaseDialog = bindDialog(this);
-                        this.activate();
-                    }
-                }).catch(() => { /* Keep CSS frost and the native dialog. */ });
+                });
+            }
+            if (renderer) this.enhance(ticket);
+            else opticsReady.then(loaded => {
+                if (loaded && this.isConnected && ticket === this.ticket) this.enhance(ticket);
+            });
+        }
+
+        enhance(ticket) {
+            if (this.hasAttribute('data-dialog')) {
+                this.activate();
                 return;
             }
             if (this.hasAttribute('data-panel')) {
-                const ticket = this.ticket = {};
                 import('./panel.js').then(({mountPanel}) => {
                     if (this.isConnected && ticket === this.ticket)
                         this.releasePanel = mountPanel(this, renderer, optics);
@@ -118,11 +149,13 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
                 // Use the panel size budget without portal or morph behavior.
                 settings.panel = owner.dataset.neoChrome === 'card';
                 settings.interactive = button;
+                if (button && settings.tintContrast)
+                    settings.neutralShade = parseFloat(css.getPropertyValue('--button-neutral-shade')) / 100;
                 settings.surfaceOnly = !this.features;
                 return () => {
                     if (button) this.toggleAttribute('data-recessed', recessed);
                     this.binding ??= createGlassSurface(this, this.features ? {
-                        ...renderer, mount:(element, options) => mount(element, options, this.features)
+                        ...renderer, mount:(element, options) => renderer.mount(element, options, this.features)
                     } : renderer);
                     this.binding.update(settings);
                 };
@@ -184,13 +217,9 @@ if (globalThis.customElements && !customElements.get('neo-field-face')) {
             const ticket = this.ticket = {};
             import('./field.js').then(({mountField, mountRangePair}) => {
                 if (!this.isConnected || this.ticket !== ticket) return;
-                const track = document.createElement('span');
-                track.className = 'neo-field-track';
-                track.append(document.createElement('span'));
-                const thumb = document.createElement('span');
-                thumb.className = 'neo-field-thumb';
-                thumb.append(document.createElement('span'));
-                this.replaceChildren(track,thumb);
+                const track = this.querySelector('.neo-field-track');
+                const thumb = this.querySelector('.neo-field-thumb');
+                if (!track || !thumb) return;
                 const kind = this.dataset.kind;
                 this.stop = kind === 'range' ? mountRangePair(this,owner,track,thumb) :
                     mountField(this, {owner:this,track,thumb,button:kind==='switch' ? owner : null,
@@ -203,7 +232,6 @@ if (globalThis.customElements && !customElements.get('neo-field-face')) {
             this.stop?.();
             this.stop = null;
             delete this.dataset.ready;
-            this.replaceChildren();
         }
     });
 }

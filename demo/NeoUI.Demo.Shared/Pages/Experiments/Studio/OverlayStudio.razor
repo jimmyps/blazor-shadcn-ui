@@ -19,7 +19,7 @@ else
         <div class="studio-row">
             <Select TValue="string" InteractionMode="InteractionMode.Browser" @bind-Value="Place">
                 <SelectTrigger aria-label="Location"><SelectValue Placeholder="Location" /></SelectTrigger>
-                <SelectContent>
+                <SelectContent Class="@(Liquid ? "w-max" : null)">
                     @foreach (var place in Places)
                     {
                         <SelectItem TValue="string" Value="@place" Text="@place">@place</SelectItem>

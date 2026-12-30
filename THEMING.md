@@ -496,6 +496,12 @@ Each layer is merged via a custom C# `tailwind-merge` implementation that resolv
 - **Full user overridability**: Pass any Tailwind class via `Class="..."` — it always layers on top of both base and variant classes
 - **Zero breaking changes**: Components that don't set a `StyleVariant` cascade parameter receive `Default` — identical to pre-v2 behavior
 
+#### Liquid
+
+`StyleVariant.Liquid` uses the existing C# class registry. `LiquidClasses` inherits Luma’s classes, adjusts checkable menu rows and omits competing fills, shadows and thumb sizes. Extend it in `StyleVariant/Variants/LiquidClasses.cs`. A component’s `Class` still takes precedence.
+
+Use `ThemePreset.Liquid` to pair the style with `MaterialPreset.Liquid` and Luma’s palette and typography. To keep the current colors and fonts, select the Liquid material alone. With the Default style, `AppProvider` resolves the Liquid variant for that scope, including its portals. Explicit style selections take precedence.
+
 #### Luma — The Flagship Variant
 
 `StyleVariant.Luma` demonstrates the full power of the system. Rather than simply adjusting `--radius`, Luma applies distinct per-component overrides that collectively produce a glassmorphism SaaS aesthetic:
@@ -560,6 +566,7 @@ Seven named visual styles control `--radius`, `--spacing-scale`, and shadow valu
 | `Lyra` | `0rem` | `1` | Sharp/boxy, developer tooling |
 | `Mira` | `0.25rem` | `0.7` | Ultra-dense, data-heavy |
 | `Luma` | `0.75rem` | `1` | Glassmorphism, modern SaaS |
+| `Liquid` | Per control | `1` | Luma spacing and Liquid control geometry |
 
 The `Default` style uses the pre-v2 pixel-subtraction radius scale (`calc(var(--radius) - 4px)`, etc.) rather than the new proportional scale. Apps that don't set a style variant remain on `Default` automatically — **no visual change after upgrading**.
 
@@ -734,7 +741,8 @@ Pairs well with a transparent or blurred page background for a full glassmorphis
 | Preset | Base | Style | Radius | Font | Menu Accent | Menu Color |
 |---|---|---|---|---|---|---|
 | `ThemePreset.Default` | Zinc | Default | Medium | System | Subtle | Default |
-| `ThemePreset.Luma` | Zinc | Luma | Medium | Inter | Subtle | Default |
+| `ThemePreset.Luma` | Zinc | Luma | Default | Inter | Subtle | Default |
+| `ThemePreset.Liquid` | Zinc | Liquid | Default | Inter | Subtle | Default |
 | `ThemePreset.Nova` | Zinc | Nova | Small | Geist | Subtle | Default |
 | `ThemePreset.Maia` | Mauve | Maia | Large | Plus Jakarta | Subtle | Default |
 | `ThemePreset.Lyra` | Slate | Lyra | None | Geist | Subtle | Default |

@@ -60,22 +60,22 @@ if [ ! -d "$PROJECT_PATH" ]; then
     exit 1
 fi
 
-# Check for uncommitted changes (excluding components.css which we handle automatically)
-CSS_FILE="$PROJECT_PATH/wwwroot/components.css"
-OTHER_CHANGES=$(git diff-index --name-only HEAD -- | grep -v "^$CSS_FILE$" || true)
+# Both generated stylesheets are rebuilt below.
+CSS_FILES=("$PROJECT_PATH/wwwroot/components.css" "$PROJECT_PATH/wwwroot/glass/material.css")
+OTHER_CHANGES=$(git diff-index --name-only HEAD -- . ":(exclude)${CSS_FILES[0]}" ":(exclude)${CSS_FILES[1]}")
 
 if [ -n "$OTHER_CHANGES" ]; then
     echo -e "${COLOR_RED}Error: You have uncommitted changes${COLOR_RESET}"
     echo "Please commit or stash your changes before creating a release"
     echo ""
-    echo "Uncommitted files (excluding components.css which is handled automatically):"
+    echo "Uncommitted files (excluding generated CSS):"
     echo "$OTHER_CHANGES" | sed 's/^/  /'
     exit 1
 fi
 
 # If CSS has uncommitted changes, note it (will be handled during release)
-if ! git diff --quiet -- "$CSS_FILE" 2>/dev/null; then
-    echo -e "${COLOR_YELLOW}Note: components.css has uncommitted changes - will be rebuilt and committed during release${COLOR_RESET}"
+if ! git diff --quiet HEAD -- "${CSS_FILES[@]}" 2>/dev/null; then
+    echo -e "${COLOR_YELLOW}Note: generated CSS has uncommitted changes - will be rebuilt and committed during release${COLOR_RESET}"
 fi
 
 # Check if tag already exists
@@ -158,25 +158,21 @@ echo ""
 echo -e "${COLOR_YELLOW}Building Tailwind CSS...${COLOR_RESET}"
 cd "$PROJECT_PATH"
 
-# Detect OS and use appropriate Tailwind CLI
-if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "win32" ]]; then
-    # Windows (Git Bash/MSYS)
-    ../../tools/tailwindcss.exe -i wwwroot/css/components-input.css -o wwwroot/components.css --minify
-else
-    # Linux/macOS
-    npx --yes @tailwindcss/cli@4.1.16 -i wwwroot/css/components-input.css -o wwwroot/components.css --minify
+if [ ! -d node_modules ]; then
+    npm ci
 fi
+npm run build:css
 
 cd - > /dev/null
 
 # Check if CSS has any changes (content or line endings) and commit if needed
 # Use git status instead of git diff to catch line-ending changes
-CSS_STATUS=$(git status --porcelain -- "$PROJECT_PATH/wwwroot/components.css")
+CSS_STATUS=$(git status --porcelain -- "${CSS_FILES[@]}")
 if [ -n "$CSS_STATUS" ]; then
     echo ""
     echo -e "${COLOR_YELLOW}CSS needs updating, committing...${COLOR_RESET}"
-    git add "$PROJECT_PATH/wwwroot/components.css"
-    git commit -m "chore: rebuild components.css for v${VERSION}"
+    git add -- "${CSS_FILES[@]}"
+    git commit -m "chore: rebuild component and material CSS for v${VERSION}"
     COMMITS_MADE=$((COMMITS_MADE + 1))
     echo -e "${COLOR_GREEN}✓ CSS rebuilt and committed${COLOR_RESET}"
 else

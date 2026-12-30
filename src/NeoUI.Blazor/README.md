@@ -80,7 +80,7 @@ and [Interaction Mode demo](https://demos.neoui.io/components/browser-interactio
 - **🔒 Type-Safe**: Full C# type safety with IntelliSense support
 - **📱 Responsive**: Mobile-first design with touch gesture support
 - **🎨 Style Variant System**: 3-layer CSS merge pipeline — base classes → per-variant overrides → user Class prop. 50+ components wired. tailwind-merge ensures user overrides always win.
-- **🎭 7 Style Presets**: Luma (glassmorphism), Nova (compact), Maia (spacious), Lyra (sharp), Mira (ultra-dense), Vega (balanced), Default (backward-compatible)
+- **🎭 8 Style Presets**: Liquid (Luma layout with refraction), Luma (glassmorphism), Nova (compact), Maia (spacious), Lyra (sharp), Mira (ultra-dense), Vega (balanced), Default (backward-compatible)
 - **🌈 8 Theme Dimensions**: Style variant, base color (9 options), primary color (17 options), radius preset (4 options), font preset (6 options), menu color (4 options), menu accent (2 options), dark mode
 
 ## 📦 Installation
@@ -236,6 +236,7 @@ await ThemeService.ApplyPresetAsync(ThemePreset.Luma);
 |---|---|
 | `Default` | Backward-compatible — no visual change |
 | `Luma` | Glassmorphism SaaS — pill shapes, frosted glass |
+| `Liquid` | Luma layout with glass-specific controls. Use `ThemePreset.Liquid` to enable refraction too. |
 | `Nova` | Compact — tight dashboard/admin aesthetic |
 | `Maia` | Spacious — generous rounding, consumer apps |
 | `Lyra` | Sharp — flat boxy look, developer tooling |

@@ -26,6 +26,8 @@
                 <a href="/experiments/neoui?demo=dialogs" aria-current="@(Dialogs ? "page" : null)">Dialogs</a>
                 <a href="/experiments/neoui?demo=sheets" aria-current="@(Sheets ? "page" : null)">Sheet &amp; Drawer</a>
                 <a href="/experiments/neoui?demo=containers" aria-current="@(Containers ? "page" : null)">Containers</a>
+                <a href="/experiments/neoui?demo=dashboard" aria-current="@(Demo == "dashboard" ? "page" : null)">Dashboard</a>
+                <a href="/experiments/neoui?demo=settings" aria-current="@(Demo == "settings" ? "page" : null)">Settings</a>
                 <a href="/experiments/neoui?demo=notifications" aria-current="@(Notification ? "page" : null)">Notifications</a>
                 <a href="/experiments/neoui?demo=editors" aria-current="@(Demo == "editors" ? "page" : null)">Text fields</a>
             </nav>
@@ -41,11 +43,15 @@
         </div>
     </header>
     <main class="studio-width studio-main">
-        <div class="studio-preview" style="@(Extended ? $"--studio-card-opacity:{CardOpacity}%" : null)">
+        <div class="studio-preview" style="@(Extended && !Composite ? $"--studio-card-opacity:{CardOpacity}%" : null)">
             <div class="studio-heading">
                 <h1>@Heading</h1>
                 <span class="studio-engine" aria-label="Active renderer">
-                    @if (LiquidDialogs)
+                    @if (Composite && !LiquidCard)
+                    {
+                        <span>@CardTreatment · CSS</span>
+                    }
+                    else if (LiquidDialogs)
                     {
                         <span class="dialog-engine">@(Sheets ? "Panel" : "Dialog") <b></b></span>
                     }
@@ -72,15 +78,26 @@
                     <span class="studio-solid">Solid</span>
                 </span>
             </div>
-            <AppProvider Material="@Preset">
-                <section class="studio-scene" aria-label="@(Extended ? Heading : Selection ? "Trip planner preview" : "Slideshow preview")" style="@(SceneVariables + (Floating ? null : Current.BackdropStyle))" data-material="@Preset"
+            @if (Composite && CardTreatment != StudioSurface.Card)
+            {
+                <style>@Block(".studio-scene[data-card-treatment=" + CardTreatment + "] [data-slot=card]", Settings.CardStyle(Dark))</style>
+            }
+            <AppProvider Material="@ScenePreset">
+                <section class="studio-scene @SceneButtonClass @SceneLightingClass" aria-label="@(Extended ? Heading : Selection ? "Trip planner preview" : "Slideshow preview")" style="@(SceneVariables + (Floating ? null : Current.BackdropStyle))" data-material="@ScenePreset" data-card-treatment="@(Composite ? CardLabel(CardTreatment) : null)"
                          data-preview-focus="@(Demo == "editors" && Preset == MaterialPreset.Liquid && EditorMode != "disabled" ? FocusPreview : null)"
                          data-accent-label="@Flag(AccentLabel)" data-solid="@Flag(!Floating && Current.Solid)" data-ink="@(Floating ? null : Current.Ink)">
                     @if (!Floating)
                     {
                         <img data-glass-backdrop="local" src="@Current.Image" alt="@Current.Description" />
                     }
-                    @if (Floating) { <FloatingStudio /> }
+                    @if (Composite)
+                    {
+                        <div class="card-workspace" tabindex="0" role="region" aria-label="@($"{Heading} preview")">
+                            @if (Demo == "dashboard") { <DashboardStudio Liquid="LiquidCard" /> }
+                            else { <SettingsStudio Liquid="LiquidCard" /> }
+                        </div>
+                    }
+                    else if (Floating) { <FloatingStudio /> }
                     else if (Dialogs) { <DialogStudio /> }
                     else if (Sheets) { <SheetStudio Side="SheetEdge" Direction="DrawerEdge" InitialSnap="InitialSnap" Compact="@(LiquidDialogs && CompactSheet)" /> }
                     else if (Containers) { <ContainerStudio /> }
@@ -151,7 +168,7 @@
                             @if (scene.Saved) { <LucideIcon Name="heart" Size="13" /> }
                         </button>
                     }
-                    @if (Preset == MaterialPreset.Liquid)
+                    @if (!Composite && Preset == MaterialPreset.Liquid)
                     {
                         <span><LucideIcon Name="pointer" Size="16" /> @(Notification ? "Expand the notification" : Containers ? "Edit the album" : Demo == "editors" ? "Edit the caption" : Sheets ? "Open a panel" : Dialogs ? "Open a dialog" : Demo == "overlays" ? "Open a menu" : Selection ? "Drag either selection" : "Press and drag a control")</span>
                     }
@@ -160,19 +177,39 @@
         </div>
         <aside class="studio-panel" aria-label="Material settings">
             <div class="studio-line">
-                <h2>Material</h2>
-                <button class="studio-action" title="@(LiquidCard || LiquidOverlays || LiquidDialogs ? "Reset the selected layer in this mode" : "Reset this material in the current mode")" @onclick="() => Settings.Reset(Dark)">
+                <h2>@(Composite ? "Card treatment" : "Material")</h2>
+                <button class="studio-action" title="@(Composite || LiquidCard || LiquidOverlays || LiquidDialogs ? "Reset the selected layer in this mode" : "Reset this material in the current mode")" @onclick="() => Settings.Reset(Dark)">
                     <LucideIcon Name="rotate-ccw" Size="15" /> Reset
                 </button>
             </div>
-            <div role="group" aria-label="Material" class="studio-swatches">
-                @foreach (var material in Presets)
+            @if (Composite)
+            {
+                <div role="group" aria-label="Card treatment" class="studio-swatches card-swatches">
+                    @foreach (var surface in CardTreatments)
+                    {
+                        <button aria-pressed="@Flag(CardTreatment == surface)" @onclick="() => CardTreatment = surface">
+                            <span class="studio-sample @CardLabel(surface)" aria-hidden="true"><i></i></span>@CardLabel(surface)
+                        </button>
+                    }
+                </div>
+                <p class="studio-tip">@(CardTreatment switch
                 {
-                    <button aria-pressed="@Flag(material == Preset)" @onclick="() => Preset = material">
-                        <span class="studio-sample @material" aria-hidden="true"><i></i></span>@material
-                    </button>
-                }
-            </div>
+                    StudioSurface.Solid => "An opaque surface with a fine border. Try it on forms or dense charts.",
+                    StudioSurface.Elevated => "A tonal surface with adjustable shadow and edge light. Try it on a grid of KPIs.",
+                    _ => "Switch to a picture backdrop to inspect refraction. Large cards can fall back to CSS frost."
+                })</p>
+            }
+            else
+            {
+                <div role="group" aria-label="Material" class="studio-swatches">
+                    @foreach (var material in Presets)
+                    {
+                        <button aria-pressed="@Flag(material == Preset)" @onclick="() => Preset = material">
+                            <span class="studio-sample @material" aria-hidden="true"><i></i></span>@material
+                        </button>
+                    }
+                </div>
+            }
             @if (Sheets)
             {
                 <h3 class="container-label">Customize</h3>
@@ -285,12 +322,12 @@
                     }
                 </div>
                 <div class="container-target" role="group" aria-label="Customize">
-                    <button aria-pressed="@Flag(EditCard)" @onclick="() => EditCard = true">Card</button>
-                    <button aria-pressed="@Flag(!EditCard)" @onclick="() => EditCard = false">Controls</button>
+                    <button aria-pressed="@Flag(Controls.EditCard)" @onclick="() => Controls.EditCard = true">Card</button>
+                    <button aria-pressed="@Flag(!Controls.EditCard)" @onclick="() => Controls.EditCard = false">Controls</button>
                 </div>
-                <p class="studio-tip">@(EditCard ? "Card settings apply across all four treatments." : $"Editing {TreatmentLabel(Treatment)}. Each treatment keeps its own settings.")</p>
+                <p class="studio-tip">@(Controls.EditCard ? "Card settings apply across all four treatments." : $"Editing {TreatmentLabel(Treatment)}. Each treatment keeps its own settings.")</p>
             }
-            else if (Extended && !Floating && !Containers && !Notification && !Dialogs && !Sheets)
+            else if (!Composite && Extended && !Floating && !Containers && !Notification && !Dialogs && !Sheets)
             {
                 <div class="studio-field">
                     <div class="studio-line">
@@ -301,6 +338,33 @@
                            @bind="CardOpacity" @bind:event="oninput" aria-valuetext="@($"{CardOpacity}%")"
                            style="--progress:@CardOpacity%" />
                 </div>
+            }
+            @if (ShowButtonTreatments)
+            {
+                var active = Settings.Buttons;
+                <h3 class="container-label">Neutral buttons</h3>
+                <div class="container-target overlay-target" role="group" aria-label="Neutral buttons">
+                    @foreach (var choice in StudioSettings.ButtonTreatments)
+                    {
+                        <button aria-pressed="@Flag(active == choice)" @onclick="() => Settings.ChooseButtons(choice)">@choice</button>
+                    }
+                </div>
+                <p class="studio-tip">
+                    @if (active is ButtonTreatment selected)
+                    {
+                        <code>@ButtonClass(selected)</code>
+                        @(selected switch
+                        {
+                            ButtonTreatment.Clear => "Keeps the background visible with a light tint.",
+                            ButtonTreatment.Muted => "Adds a subtle gray fill for actions.",
+                            _ => "Picks up the background color and shades near-white surfaces."
+                        })
+                    }
+                    else
+                    {
+                        <span>Custom mix. Choose a treatment to restore its button settings.</span>
+                    }
+                </p>
             }
             @if (Demo == "editors")
             {
@@ -324,7 +388,7 @@
                     </div>
                 </div>
             }
-            @if (Preset == MaterialPreset.Classic)
+            @if (!Composite && Preset == MaterialPreset.Classic)
             {
                 <p class="studio-tip">Classic uses the standard NeoUI styles. Choose Sculpted, Frosted or Liquid to adjust the material.</p>
             }
@@ -342,9 +406,26 @@
                     if (!ShowGroup(group.Name)) continue;
                     <details @key="group" open="@(group == Settings.Groups.First(g => ShowGroup(g.Name)))" class="studio-section">
                         <summary><LucideIcon Name="@group.Icon" Size="18" /> @group.Name <LucideIcon Name="chevron-down" Size="16" /></summary>
+                        @if (group.Name == "Focus style")
+                        {
+                            var focus = Settings.CurrentFocus(Dark);
+                            <div class="container-target overlay-target" role="group" aria-label="Focus preset">
+                                @foreach (var preset in Enum.GetValues<FocusPreset>())
+                                {
+                                    <button aria-pressed="@Flag(focus == preset)" @onclick="() => Settings.ChooseFocus(preset, Dark)">@preset</button>
+                                }
+                            </div>
+                            <p class="studio-tip">@(focus switch
+                            {
+                                FocusPreset.Natural => "Lights the glass and tints the caret. Tab into the field to see the keyboard outline.",
+                                FocusPreset.Accent => "Adds a colored reflection along the lower edge.",
+                                FocusPreset.Ring => "Outlines the field for pointer and keyboard focus.",
+                                _ => "Choose a preset to restore its focus cues and keep your other adjustments."
+                            })</p>
+                        }
                         @if (group.Name == "Lifted glass")
                         {
-                            <p class="studio-tip">@(HasNav || Demo == "choices" || Containers
+                            <p class="studio-tip">@(HasNav || Demo == "choices" || LiquidCard
                                 ? "Drag a selection to see the lifted lens. Label scale and the resting surface stay independent."
                                 : "Enable the lens to change the backdrop on press. Recessed buttons keep their resting optics.")</p>
                         }
@@ -381,10 +462,12 @@
                                     }
                                     else if (field.Color)
                                     {
-                                        var color = value < 0 ? (Dark ? "#73dfbb" : "#08755d") : field.Value(value);
+                                        var themeColor = field.Key == "fill" ? (Dark ? "#1b2322" : "#ffffff") : (Dark ? "#73dfbb" : "#08755d");
+                                        var color = value < 0 ? themeColor : field.Value(value);
                                         <div class="studio-color">
-                                            <button class="studio-action" disabled="@(blocked || value < 0)" title="Use theme color"
-                                                    @onclick="() => Settings.Set(field, Dark, -1)">Theme</button>
+                                            <button class="studio-action" disabled="@(blocked || value == field.Initial)"
+                                                    title="@(field.Initial < 0 ? "Use theme color" : "Restore default color")"
+                                                    @onclick="() => Settings.Set(field, Dark, field.Initial)">@(field.Initial < 0 ? "Theme" : "Default")</button>
                                             <input type="color" id="@id" value="@color" disabled="@blocked" @oninput="e => SetValue(field, e)" />
                                         </div>
                                     }
@@ -409,6 +492,43 @@
                                         style="--progress:@((value-field.Min)*100/(field.Max-field.Min))%" @oninput="e => SetValue(field, e)" />
                                 }
                             </div>
+                            @if (field.Key == "lighting" && LiquidCard && Controls.EditCard)
+                            {
+                                var lighting = Settings.CardLighting(Dark);
+                                <div class="container-target card-lighting-target" role="group" aria-label="Card lighting">
+                                    @foreach (var preset in Enum.GetValues<CardLightingPreset>())
+                                    {
+                                        <button aria-pressed="@Flag(lighting == preset)" disabled="@(value == 0)"
+                                                @onclick="() => Settings.ChooseCardLighting(preset, Dark)">
+                                            @(preset == CardLightingPreset.Unshaded ? "Unshaded bevel" : preset.ToString())
+                                        </button>
+                                    }
+                                </div>
+                                <p class="studio-tip">
+                                    @if (value == 0)
+                                    {
+                                        <text>Enable lighting to compare bevels and shadows.</text>
+                                    }
+                                    else if (lighting is null)
+                                    {
+                                        <text>Custom lighting. Choose a size to restore its bevel and shadow settings.</text>
+                                    }
+                                    else
+                                    {
+                                        <code>@SceneLightingClass</code>
+                                        @(lighting switch
+                                        {
+                                            CardLightingPreset.Small => "A finer edge and softer shadow for grouped cards.",
+                                            CardLightingPreset.Unshaded => "Removes the dark inner edge while keeping the bevel size, highlights and outer shadow.",
+                                            _ => "The standard bevel and shadow for a standalone card."
+                                        })
+                                    }
+                                </p>
+                            }
+                            @if (field.Key == "light-bevel-dark-color")
+                            {
+                                <p class="studio-tip">Adjust the shaded inner edge opposite the light. Light intensity scales both edges.</p>
+                            }
                             @if (field.Key == "editor-white")
                             {
                                 <p class="studio-tip">Mix white into the base color before applying tint. Primary and destructive buttons keep their own colors.</p>
@@ -416,6 +536,10 @@
                             @if (field.Key == "editor-focus-white")
                             {
                                 <p class="studio-tip">Adjust the focus layer independently. In dark mode, try 0% for a deeper field or 18% for a lighter one.</p>
+                            }
+                            @if (field.Key == "button-tint-contrast")
+                            {
+                                <p class="studio-tip">Deepen the color under neutral buttons. A strong foreground mix can mask the backdrop color.</p>
                             }
                             @if (field.Key == "tint-contrast")
                             {
@@ -429,10 +553,10 @@
                             {
                                 @if (value == 0)
                                 {
-                                    <p class="studio-tip">Only the text caret indicates focus. Validation and high-contrast outlines stay visible.</p>
+                                    <p class="studio-tip">Keyboard navigation, validation and high contrast keep their outlines.</p>
                                     break;
                                 }
-                                if (LiquidDialogs) continue;
+                                if (Demo != "editors") continue;
                                 <div class="studio-field">
                                     <div class="studio-line">
                                         <label for="studio-preview-focus">Preview focus</label>
@@ -450,6 +574,10 @@
                 }
                 <details class="studio-section studio-code">
                     <summary><LucideIcon Name="code" Size="18" /> Theme CSS <LucideIcon Name="chevron-down" Size="16" /></summary>
+                    @if (Composite)
+                    {
+                        <p class="studio-tip">Apply <code>neo-card-@CardLabel(CardTreatment).ToLowerInvariant()</code> to a Card under a @ScenePreset provider.</p>
+                    }
                     <textarea readonly aria-label="Theme CSS" rows="9" @ref="Code" value="@ThemeCss"></textarea>
                     <button class="studio-action" @onclick="Copy"><LucideIcon Name="copy" Size="15" /> Copy CSS</button>
                     <span role="status">@(LastCopy == ThemeCss ? CopyMessage : null)</span>
@@ -459,7 +587,7 @@
     </main>
     @* The context backdrop is attached to body. Keep portals outside the sticky preview's stacking context. *@
     @if (Dialogs || Sheets) { <ContainerPortalHost /> }
-    <div style="@(LiquidCard || LiquidOverlays || LiquidDialogs ? null : Settings.Variables(Dark))"><OverlayPortalHost /></div>
+    <div style="@(Composite || LiquidCard || LiquidOverlays || LiquidDialogs ? null : Settings.Variables(Dark))"><OverlayPortalHost /></div>
 </div>
 
 @code {
@@ -499,8 +627,9 @@
     private readonly Dictionary<StudioSurface, StudioSettings> Layers = new();
     private StudioSettings Layer(StudioSurface surface)
     {
-        if (!Layers.TryGetValue(surface, out var settings))
-            Layers[surface] = settings = new StudioSettings(MaterialPreset.Liquid, surface);
+        var profiles = Composite ? WorkspaceProfiles : Layers;
+        if (!profiles.TryGetValue(surface, out var settings))
+            profiles[surface] = settings = new StudioSettings(Composite ? ScenePreset : MaterialPreset.Liquid, surface);
         return settings;
     }
     private bool Dialogs => Demo == "dialogs";
@@ -518,6 +647,19 @@
     private IEnumerable<StudioSurface> ModalLayers => Sheets ? SheetLayers.Concat(DrawerLayers) : DialogLayers;
     private static readonly StudioSurface[] DialogLayers = [StudioSurface.Dialog, StudioSurface.Alert, StudioSurface.DialogControls, StudioSurface.Backdrop];
     private StudioSurface DialogLayer = StudioSurface.Dialog;
+    private bool Composite => Demo is "dashboard" or "settings";
+    private static readonly StudioSurface[] CardTreatments = [StudioSurface.Solid, StudioSurface.Elevated, StudioSurface.Card];
+    private static string CardLabel(StudioSurface surface) => surface == StudioSurface.Card ? "Liquid" : surface.ToString();
+    // Share edits between the two pages without changing the Containers or overlay profiles.
+    private readonly Dictionary<StudioSurface, StudioSettings> WorkspaceProfiles = new();
+    private StudioSurface? ChosenCard;
+    private StudioSurface CardTreatment
+    {
+        get => ChosenCard ?? (Demo == "dashboard" ? StudioSurface.Elevated : StudioSurface.Solid);
+        set => ChosenCard = value;
+    }
+    private MaterialPreset ScenePreset => !Composite ? Preset :
+        CardTreatment == StudioSurface.Card ? MaterialPreset.Liquid : MaterialPreset.Classic;
     private bool Notification => Demo == "notifications";
     private bool Containers => Demo == "containers";
     private bool LiquidEditors => Demo == "editors" && Preset == MaterialPreset.Liquid;
@@ -539,40 +681,83 @@
     };
     private StudioSettings TriggerSettings => Layer(ShowOverlayCard ? StudioSurface.EmbeddedTriggers : StudioSurface.OverlayTriggers);
     private StudioSettings PopupSettings => Layer(PopupTreatment);
-    private bool LiquidCard => Containers && Preset == MaterialPreset.Liquid;
-    private StudioSurface LightTreatment = StudioSurface.Full;
-    private StudioSurface DarkTreatment = StudioSurface.Subtle;
+    private bool LiquidCard => (Containers || Composite) && ScenePreset == MaterialPreset.Liquid;
+    private sealed class CardControls
+    {
+        public StudioSurface Light = StudioSurface.Full;
+        public StudioSurface Dark = StudioSurface.Subtle;
+        public bool EditCard = true;
+    }
+    private readonly CardControls ContainerControls = new(), WorkspaceControls = new();
+    private CardControls Controls => Composite ? WorkspaceControls : ContainerControls;
     private StudioSurface Treatment
     {
-        get => Dark ? DarkTreatment : LightTreatment;
+        get => Dark ? Controls.Dark : Controls.Light;
         set
         {
-            if (Dark) DarkTreatment = value;
-            else LightTreatment = value;
+            if (Dark) Controls.Dark = value;
+            else Controls.Light = value;
         }
     }
-    private bool EditCard = true;
-    private StudioSettings Settings => Preset != MaterialPreset.Liquid ? Profiles[Preset] : Demo switch
+    private StudioSettings Settings => LiquidCard ? Layer(Controls.EditCard ? StudioSurface.Card : Treatment) :
+        Composite ? Layer(CardTreatment) :
+        Preset != MaterialPreset.Liquid ? Profiles[Preset] : Demo switch
     {
         "dialogs" => Layer(DialogLayer),
         "sheets" => Layer((EditDrawer ? DrawerLayers : SheetLayers)[(int)EdgeLayer]),
         "editors" => Layer(StudioSurface.EmbeddedEditors),
         "overlays" => OverlaySettings,
         "notifications" => Layer(StudioSurface.Notification),
-        "containers" => Layer(EditCard ? StudioSurface.Card : Treatment),
         _ => Profiles[Preset]
     };
     private StudioSettings CardSettings => Layer(StudioSurface.Card);
+    private CardLightingPreset? SceneLighting => LiquidCard ? CardSettings.CardLighting(Dark) : null;
+    private string? SceneLightingClass => SceneLighting switch
+    {
+        CardLightingPreset.Regular => "neo-card-lighting-md",
+        CardLightingPreset.Small => "neo-card-lighting-sm",
+        CardLightingPreset.Unshaded => "neo-card-bevel-unshaded",
+        _ => null
+    };
     private string SceneVariables
     {
         get
         {
-            if (LiquidDialogs) return CardSettings.Variables(Dark) + string.Concat(ModalLayers.Select(l => Layer(l).Variables(Dark)));
+            if (Composite && !LiquidCard) return "";
+            if (LiquidDialogs)
+            {
+                // Launchers sit outside the modal control profiles. Use the same generated
+                // highlight on first paint even when the browser has an older stylesheet.
+                var highlight = MaterialDefaults.Liquid.PressIntensity;
+                var intensity = Dark ? highlight.Night ?? highlight.Initial : highlight.Initial;
+                return CardSettings.Variables(Dark) + $"--neo-liquid-{highlight.Key}:{intensity}%;" +
+                    string.Concat(ModalLayers.Select(l => Layer(l).Variables(Dark)));
+            }
             if (LiquidOverlays) return CardSettings.Variables(Dark) + TriggerSettings.Variables(Dark) + PopupSettings.Variables(Dark);
-            return (LiquidCard || LiquidEditors ? CardSettings.Variables(Dark) : "") +
+            return (LiquidCard || LiquidEditors ? CardSettings.Variables(Dark, lightingClass: SceneLighting) : "") +
                 (LiquidCard ? Layer(Treatment) : Settings).Variables(Dark);
         }
     }
+    private static string ButtonClass(ButtonTreatment choice) => $"neo-glass-{choice.ToString().ToLowerInvariant()}";
+    private bool Toolbar => Floating || (!Selection && !Extended);
+    private bool ShowButtonTreatments => !Dark && ScenePreset == MaterialPreset.Liquid &&
+        (Toolbar || (LiquidCard && !Controls.EditCard && Treatment is StudioSurface.Full or StudioSurface.Subtle)
+         || (LiquidOverlays && OverlayLayer == OverlayTarget.Triggers)
+         || (Dialogs && DialogLayer == StudioSurface.DialogControls) || (Sheets && EdgeLayer == EdgeTarget.Controls));
+
+    // Embedded settings are scoped by the Card or copied through a portal.
+    // Standalone controls can use the public class directly on their group.
+    private string? SceneButtonClass
+    {
+        get
+        {
+            if (Dark || Preset != MaterialPreset.Liquid) return null;
+            var profile = Toolbar ? Settings : LiquidOverlays && !ShowOverlayCard ? TriggerSettings : null;
+            return profile?.Buttons is ButtonTreatment choice
+                ? ButtonClass(choice) : null;
+        }
+    }
+
     private bool Dark;
     private bool HasOverrides => Settings.Groups.SelectMany(g => g.Fields).Any(Settings.Overrides);
     private static string Flag(bool value) => value ? "true" : "false";
@@ -592,18 +777,21 @@
             "editor-focus-width" or "editor-focus-offset" or "editor-focus-opacity" => Get("editor-focus-ring") == 0,
             "editor-focus-white" => Get("editor-focus-tint") == 0,
             "editor-focus-blur" => Get("editor-focus-glow") == 0,
+            "light-bevel-dark-intensity" or "light-bevel-dark-color" => Get("lighting") == 0 || Get("light-bevel") == 0,
             "light-direction" or "light-intensity" or "light-bevel" or "shadow-offset" or "shadow-depth" or "shadow-intensity" => Get("lighting") == 0,
-            "tint-contrast" => Dark || NoLens() || Get("tint") is 0 or 100,
+            "button-shade" => Dark || NoLens() || Get("button-tint-contrast") == 0 || Get("tint") is 0 or 100,
+            "tint-contrast" when ShowButtonTreatments && SceneButtonClass is not null && Settings.Buttons != ButtonTreatment.Adaptive => true,
+            "tint-contrast" or "button-tint-contrast" => Dark || NoLens() || Get("tint") is 0 or 100,
             "adaptive-rim" or "rim-chroma" or "rim-white" =>
                 Get("crystal-rim") == 0 || Get("rim-taper") == 0 || NoLens() ||
                 (field.Key != "adaptive-rim" && Get("adaptive-rim") == 0) ||
                 (field.Key == "rim-chroma" && Get("rim-white") == 100),
             "rim-reach" or "rim-bottom-reduction" => Get("crystal-rim") == 0 || Get("rim-taper") == 0,
-            "rim-light" or "rim" or "rim-taper" when Preset == MaterialPreset.Liquid => Get("crystal-rim") == 0,
+            "rim-light" or "rim" or "rim-taper" when ScenePreset == MaterialPreset.Liquid => Get("crystal-rim") == 0,
             "frost" or "bend" or "depth" or "quality" or "dispersion" or "squircle" when
-                Preset == MaterialPreset.Liquid && NoLens() => true,
+                ScenePreset == MaterialPreset.Liquid && NoLens() => true,
             "lift-zoom" or "lift-rim-width" => Get("renderer") == 2 ||
-                (!HasNav && Demo != "choices" && !Containers && (Get("press-lens") == 0 || Get("press-style") == 2)),
+                (!HasNav && Demo != "choices" && !LiquidCard && (Get("press-lens") == 0 || Get("press-style") == 2)),
             "nav-zoom" => Get("renderer") == 2 || Get("nav-rim-width") == 0,
             "zoom" => Get("renderer") == 2 || Get("rim-width") == 0,
             "contrast-tint" or "contrast-highlight" => Get("adaptive-contrast") == 0,
@@ -629,9 +817,10 @@
         await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/studio/selection-trace.js");
     }
 
-    private bool Extended => Sheets || Dialogs || Floating || Notification || Containers || Demo is "fields" or "choices" or "overlays" or "editors";
+    private bool Extended => Composite || Sheets || Dialogs || Floating || Notification || Containers || Demo is "fields" or "choices" or "overlays" or "editors";
     private string Heading => Demo switch
     {
+        "dashboard" => "Dashboard", "settings" => "Store settings",
         "dialogs" => "Dialogs",
         "sheets" => "Sheet & Drawer",
         "floating" => "Floating controls",
@@ -649,7 +838,7 @@
     {
         "Lifted glass" => Demo is not ("fields" or "editors"),
         "Field shape" => Demo == "editors" || Containers,
-        "Focus style" => Demo == "editors" || LiquidDialogs,
+        "Focus style" => Demo is "editors" or "containers" or "settings" || LiquidDialogs,
         "Track & thumb" => Demo == "fields",
         "Tabs & choices" => Demo == "choices",
         "Panel motion" => Demo == "overlays",
@@ -685,11 +874,16 @@
     }
     private bool AccentLabel;
     private int Index;
-    private Scene Current => Scenes[Index];
+    private Scene? WorkspaceBackdrop;
+    private Scene Current => Composite ? WorkspaceBackdrop ?? Scenes[Dark ? 7 : 6] : Scenes[Index];
     private PeriodicTimer? Timer;
     private bool Playing => Timer is not null;
     private void Move(int step) => Index = (Index + step + Scenes.Length) % Scenes.Length;
-    private void Select(Scene scene) => Index = Array.IndexOf(Scenes, scene);
+    private void Select(Scene scene)
+    {
+        if (Composite) WorkspaceBackdrop = scene;
+        else Index = Array.IndexOf(Scenes, scene);
+    }
     private async Task Play()
     {
         if (Timer is not null) { Stop(); return; }
@@ -706,24 +900,32 @@
     private ElementReference Code;
     private string? LastCopy;
     private string? CopyMessage;
-    private string ThemeCss
+    private string ThemeCss => SceneButtonClass is string name
+        ? $"/* Apply .{name} to the button or its group. */\n{ThemeValues}" : ThemeValues;
+    private string ThemeValues
     {
         get
         {
+            if (Composite && !LiquidCard)
+            {
+                var target = " .neo-card-" + CardLabel(CardTreatment).ToLowerInvariant();
+                return Block(":root" + target, Settings.CardStyle(false)) + "\n" +
+                    Block(":root.dark" + target, Settings.CardStyle(true));
+            }
             if (LiquidDialogs) return Export("", ModalLayers.Select(Layer).ToArray());
             if (LiquidOverlays) return ShowOverlayCard
                 ? Export("", CardSettings, PopupSettings) + "\n" + Export(" [data-neo-card=Liquid]", TriggerSettings)
                 : Export("", CardSettings, PopupSettings, TriggerSettings);
             if (LiquidCard)
             {
-                const string scope = " [data-neo-card=Liquid]";
+                var scope = Composite ? " .neo-card-liquid" : " [data-neo-card=Liquid]";
                 // A flat treatment disables refraction. Keep those tokens out of
                 // the other palette when the two treatments differ.
-                var controls = LightTreatment == DarkTreatment
-                    ? Export(scope, Layer(LightTreatment))
-                    : Block(":root:not(.dark)" + scope, Layer(LightTreatment).Variables(false)) + "\n" +
-                      Block(":root.dark" + scope, Layer(DarkTreatment).Variables(true));
-                return Export("", CardSettings) + "\n" + controls;
+                var controls = Controls.Light == Controls.Dark
+                    ? Export(scope, Layer(Controls.Light))
+                    : Block(":root:not(.dark)" + scope, Layer(Controls.Light).Variables(false)) + "\n" +
+                      Block(":root.dark" + scope, Layer(Controls.Dark).Variables(true));
+                return Export(Composite ? scope : "", CardSettings) + "\n" + controls;
             }
             if (LiquidEditors) return Export(" [data-neo-card=Liquid]", Settings);
             return Export(Notification && Preset == MaterialPreset.Liquid ? " .neo-notification" : "", Settings);

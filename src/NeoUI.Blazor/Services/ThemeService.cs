@@ -204,6 +204,14 @@ public record ThemePreset(
         StyleVariant: StyleVariant.Luma,
         FontPreset: FontPreset.Inter);
 
+    /// <summary>Luma's palette and typography with Liquid layout and refraction.</summary>
+    public static readonly ThemePreset Liquid = Luma with
+    {
+        Name = "Liquid",
+        StyleVariant = StyleVariant.Liquid,
+        Material = MaterialPreset.Liquid
+    };
+
     /// <summary>Nova — compact dashboard preset with Zinc base.</summary>
     public static readonly ThemePreset Nova = new("Nova",
         StyleVariant: StyleVariant.Nova,

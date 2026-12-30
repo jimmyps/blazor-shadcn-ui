@@ -1,0 +1,104 @@
+<div class="store-dashboard">
+    <Card Class="sales-chart">
+        <div class="sales-header">
+            <div>
+                <h2>Net sales</h2>
+                <div class="sales-total"><strong>@(Month ? "$48,620" : "$12,840")</strong>
+                    <span class="sales-change">@(Month ? "+18.6%" : "+8.4%")</span>
+                </div>
+            </div>
+            @if (Liquid)
+            {
+                <div class="sales-period" role="radiogroup" aria-label="Sales period">
+                    <ToggleGroup Type="ToggleGroupType.Single" InteractionMode="InteractionMode.Browser" Required @bind-Value="Period">
+                        <ToggleGroupItem Value="week">7 days</ToggleGroupItem>
+                        <ToggleGroupItem Value="month">30 days</ToggleGroupItem>
+                    </ToggleGroup>
+                </div>
+            }
+            else
+            {
+                <div class="sales-period" role="group" aria-label="Sales period">
+                    <button aria-pressed="@(!Month ? "true" : "false")" @onclick='() => Period = "week"'>7 days</button>
+                    <button aria-pressed="@(Month ? "true" : "false")" @onclick='() => Period = "month"'>30 days</button>
+                </div>
+            }
+        </div>
+        <div class="sales-plot">
+            <svg viewBox="0 0 600 112" preserveAspectRatio="none" role="img" aria-label="@($"Daily sales for the last {(Month ? 30 : 7)} days compared with the previous period")">
+                <defs>
+                    <linearGradient id="sales-fill" x2="0%" y2="100%">
+                        <stop stop-color="currentColor" stop-opacity=".24" />
+                        <stop offset="1" stop-color="currentColor" stop-opacity=".01" />
+                    </linearGradient>
+                </defs>
+                <path class="sales-guides" d="M0 12H600 M0 45H600 M0 78H600 M0 111H600" />
+                <path class="sales-previous" d="@(Month ? "M0 92 L28 81 54 86 92 63 114 74 145 69 174 88 204 81 245 63 274 69 312 61 350 69 386 48 409 56 436 40 469 67 495 60 528 42 566 52 600 39" : "M0 94 L100 70 200 78 300 42 400 74 500 68 600 40")" />
+                <path fill="url(#sales-fill)" d="@(Curve + " V112 H0Z")" />
+                <path class="sales-current" d="@Curve" />
+            </svg>
+            <div class="sales-axis">
+                @foreach (var day in Month ? MonthLabels : WeekLabels) { <span>@day</span> }
+            </div>
+        </div>
+        <div class="sales-key"><span>Current period</span><span>Previous period</span></div>
+    </Card>
+    @foreach (var metric in Metrics)
+    {
+        <Card Class="@($"sales-metric {metric.Tone}")">
+            <h3>@metric.Name</h3>
+            <strong>@(Month ? metric.Month : metric.Week)</strong>
+            <div>
+                <span>@(Month ? metric.Change : metric.WeeklyChange)</span>
+                <svg viewBox="0 0 100 30" aria-hidden="true" preserveAspectRatio="none">
+                    <path d="@(Month ? metric.Trend : metric.WeeklyTrend)" />
+                </svg>
+            </div>
+        </Card>
+    }
+    <div class="sales-breakdown">
+        <Card Class="sales-channels">
+            <h3>Sales by channel</h3>
+            @foreach (var channel in Channels)
+            {
+                var percent = Month ? channel.Month : channel.Week;
+                <div class="sales-source">
+                    <span>@channel.Name</span>
+                    <div><i style="width:@percent%"></i></div>
+                    <strong>@percent%</strong>
+                </div>
+            }
+        </Card>
+        <Card Class="sales-products">
+            <h3>Top prints</h3>
+            @foreach (var product in Products)
+            {
+                <div class="sales-product">
+                    <img src="@($"_content/NeoUI.Demo.Shared/studio/{product.Art}.svg")" alt="" />
+                    <span>@product.Name</span>
+                    <strong>@(Month ? product.Month : product.Week) sold</strong>
+                </div>
+            }
+        </Card>
+    </div>
+</div>
+
+@code {
+    [Parameter] public bool Liquid { get; set; }
+    private string? Period = "month";
+    private bool Month => Period == "month";
+    private static readonly string[] MonthLabels = ["Jun 1", "Jun 8", "Jun 15", "Jun 22", "Jun 30"];
+    private static readonly string[] WeekLabels = ["Jun 24", "25", "26", "27", "28", "29", "30"];
+    private string Curve => Month
+        ? "M0 86 L21 78 41 81 62 64 83 70 103 59 124 66 145 48 166 56 186 62 207 47 228 55 248 40 269 29 290 42 310 47 331 39 352 52 372 38 393 32 414 23 434 36 455 46 476 27 497 35 517 24 538 31 559 13 579 21 600 7"
+        : "M0 62 L100 77 200 53 300 68 400 29 500 46 600 15";
+    private static readonly (string Name, string Tone, string Month, string Week, string Change, string WeeklyChange, string Trend, string WeeklyTrend)[] Metrics = [
+        ("Orders", "mint", "884", "214", "+12.1%", "+6.5%", "M0 26L10 20 21 22 34 11 47 17 58 14 70 6 82 10 100 3", "M0 25L17 22 33 12 50 19 67 9 83 13 100 5"),
+        ("Avg. order", "violet", "$55.00", "$60.00", "+5.8%", "+1.8%", "M0 24L11 17 23 21 36 10 48 15 57 9 68 14 78 12 90 3 100 9", "M0 23L17 10 33 22 50 11 67 5 83 17 100 10"),
+        ("Conversion", "amber", "3.82%", "4.15%", "+0.4 pp", "+0.2 pp", "M0 22L13 25 25 15 36 21 45 19 58 7 66 12 77 6 90 13 100 4", "M0 21L17 26 33 14 50 7 67 15 83 10 100 4")
+    ];
+    private static readonly (string Name, int Month, int Week)[] Channels = [("Online",62,58), ("In store",26,33), ("Wholesale",12,9)];
+    private static readonly (string Name, string Art, int Month, int Week)[] Products = [
+        ("Stillwater","stillwater",248,64), ("Afterglow","afterglow",193,52), ("Quiet coast","coast",142,38)
+    ];
+}

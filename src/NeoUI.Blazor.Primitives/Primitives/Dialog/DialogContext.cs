@@ -55,6 +55,9 @@ public class DialogContext : PrimitiveContextWithEvents<DialogState>
     /// </summary>
     public bool IsOpen => State.IsOpen;
 
+    // Only an already-mounted, animated portal may render its closed state.
+    internal Action? CompleteExit { get; set; }
+
     /// <summary>
     /// Opens the dialog.
     /// </summary>

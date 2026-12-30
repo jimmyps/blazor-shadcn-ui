@@ -52,11 +52,29 @@ window.theme = {
         return document.documentElement.classList.contains('dark');
     },
 
+    // Start the provider's requests in the head. AppProvider still decides
+    // when to apply the stylesheet and activate the optional renderer.
+    preloadMaterial: function(material) {
+        if (!/^(liquid|sculpted|frosted)$/i.test(material)) return;
+        const preload = (file, rel) => {
+            const href = '_content/NeoUI.Blazor/glass/' + file;
+            if (document.querySelector(`link[href="${href}"]`)) return;
+            const link = document.createElement('link');
+            link.rel = rel;
+            if (rel === 'preload') link.as = 'style';
+            link.href = href;
+            document.head.append(link);
+        };
+        preload('material.css', 'preload');
+        if (/^liquid$/i.test(material)) preload('material.js', 'modulepreload');
+    },
+
     /**
      * Initializes theme before Blazor loads to prevent FOUC (Flash of Unstyled Content).
-     * Reads all 8 persisted localStorage keys and applies them immediately.
+     * Apply persisted theme values and warm only the selected material.
      */
     initialize: function() {
+        let savedMaterial     = null;
         let savedTheme        = null;
         let savedBaseColor    = 'Zinc';
         let savedPrimaryColor = 'Default';
@@ -68,6 +86,7 @@ window.theme = {
 
         try {
             if (typeof window !== 'undefined' && window.localStorage) {
+                savedMaterial     = window.localStorage.getItem('neoMaterial');
                 savedTheme        = window.localStorage.getItem('theme')        || null;
                 savedBaseColor    = window.localStorage.getItem('baseColor')    || 'Zinc';
                 savedPrimaryColor = window.localStorage.getItem('primaryColor') || 'Default';
@@ -81,6 +100,7 @@ window.theme = {
             // localStorage blocked — fall back to defaults
         }
 
+        this.preloadMaterial(savedMaterial);
         const prefersDark = window.matchMedia &&
             window.matchMedia('(prefers-color-scheme: dark)').matches;
 
@@ -95,7 +115,7 @@ window.theme = {
             'Default', 'Red', 'Rose', 'Orange', 'Amber', 'Yellow', 'Lime', 'Green', 'Emerald',
             'Teal', 'Cyan', 'Sky', 'Blue', 'Indigo', 'Violet', 'Purple', 'Fuchsia', 'Pink'
         ];
-        const allowedStyles  = ['Default', 'Vega', 'Nova', 'Maia', 'Lyra', 'Mira', 'Luma'];
+        const allowedStyles  = ['Default', 'Vega', 'Nova', 'Maia', 'Lyra', 'Mira', 'Luma', 'Liquid'];
         const allowedRadius  = ['Default', 'None', 'Small', 'Medium', 'Large'];
         const allowedFonts   = ['System', 'Inter', 'Geist', 'CalSans', 'DmSans', 'PlusJakarta'];
         const allowedMenuAccents = ['Subtle', 'Bold'];

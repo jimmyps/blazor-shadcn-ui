@@ -1,14 +1,15 @@
 @namespace NeoUI.Blazor
 
 <BrowserStateHost Enabled="@BrowserInteraction" Kind="slider" IsField Values="@(BrowserInteraction ? BrowserValues : Array.Empty<string>())" AcceptedValues="@AcceptedBrowserValues" Revision="@InteractionRevision" Disabled="@Disabled" Changed="ChangeBrowser" FieldOptions="@(BrowserInteraction ? BrowserOptions : null)">
-<div data-neo-slider="@Surface" class="@ContainerCssClass">
+<div data-neo-slider="@Surface" class="@ContainerCssClass"
+     style="@(Material == MaterialPreset.Liquid ? FormattableString.Invariant($"--exposure:{Fraction}") : null)">
     <input 
         type="range" aria-label="@AriaLabel"
         data-neo-value="@(Material == MaterialPreset.Liquid && !BrowserInteraction ? Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : null)"
         min="@Min" 
         max="@Max" 
         step="@Step" 
-        value="@(BrowserInteraction ? null : Value.ToString(System.Globalization.CultureInfo.InvariantCulture))"
+        value="@(BrowserInteraction ? InitialBrowserValue : Value.ToString(System.Globalization.CultureInfo.InvariantCulture))"
         data-neo-field-range="@(BrowserInteraction ? string.Empty : null)"
         @oninput="@(BrowserInteraction ? default(EventCallback<ChangeEventArgs>) : EventCallback.Factory.Create<ChangeEventArgs>(this, OnInputAsync))"
         @onchange="@(BrowserInteraction ? default(EventCallback<ChangeEventArgs>) : EventCallback.Factory.Create<ChangeEventArgs>(this, OnChangeAsync))"
@@ -17,7 +18,7 @@
         class="@CssClass" />
     @if (Material == MaterialPreset.Liquid)
     {
-        <neo-field-face data-kind="slider" aria-hidden="true" inert></neo-field-face>
+        <FieldSurface Kind="slider" />
     }
 </div>
 
@@ -25,5 +26,11 @@
 
 @code {
     [CascadingParameter] private MaterialPreset Material { get; set; }
+    // Seed the native range once. Later browser edits belong to BrowserStateHost.
+    private string? initialValue;
+    private string? InitialBrowserValue => Material == MaterialPreset.Liquid
+        ? initialValue ??= Value.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        : null;
+    private double Fraction => Max > Min ? Math.Clamp((Value - Min) / (Max - Min), 0, 1) : 0;
     private string? Surface => Material == MaterialPreset.Classic ? null : Material.ToString();
 }

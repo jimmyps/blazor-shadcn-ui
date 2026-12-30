@@ -42,6 +42,9 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
         const initialRenderer = wk ? 'webgl-picture' : 'native-svg-backdrop';
         await page.goto(url.href);
         await engine(initialRenderer);
+        // A second blur on the wrapper hides the refracted backdrop in Chromium.
+        assert.equal(await page.locator('.studio-play neo-material-face').evaluate(el =>
+            getComputedStyle(el).backdropFilter), 'none');
         await token('liquid-tint','35%');
         await token('liquid-accent-tint','70%');
         await token('liquid-lighting','0');
@@ -56,6 +59,7 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
         await token('liquid-frost','4px');
         await token('liquid-light-bevel','3px');
         await token('liquid-shadow-intensity','0.53');
+        assert.equal(await page.locator('#studio-press-intensity').inputValue(),'40');
         const boost = on => page.waitForFunction(on=>
             document.querySelector('.studio-play neo-material-face').hasAttribute('data-contrast-boost') === on,on);
         const protectedTint = () => page.locator('.studio-play neo-material-face').evaluate(el=>
@@ -173,7 +177,7 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
         assert.match(await code.inputValue(),/:root \{[^}]*--neo-liquid-tint: 43%;[^}]*\}\s*:root.dark \{[^}]*--neo-liquid-tint: 33%;/);
         await button('Use light settings').click();
         await token('liquid-lighting','0');
-        await token('liquid-press-intensity','72%');
+        await token('liquid-press-intensity','40%');
         assert.doesNotMatch(await code.inputValue(),/:root.dark/);
         await mode('Light');
         await tint.fill('51');
@@ -189,6 +193,7 @@ test('component lab scopes NeoUI controls, palettes and per-material overrides',
         await choose('Frosted');
         await tint.fill('72');
         await token('frosted-tint','72%');
+        assert.match(await button('Play').evaluate(el => getComputedStyle(el).backdropFilter), /blur\(/);
         await choose('Sculpted');
         await page.getByLabel('Lighting enabled').uncheck();
         await token('sculpted-lighting','0');

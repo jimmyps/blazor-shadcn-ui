@@ -2,7 +2,7 @@
 @inject DialogService DialogService
 @implements IDisposable
 
-@if (_isOpen)
+@if (_options != null)
 {
     <AlertDialog Open="_isOpen" OpenChanged="OnOpenChanged">
         <AlertDialogContent>

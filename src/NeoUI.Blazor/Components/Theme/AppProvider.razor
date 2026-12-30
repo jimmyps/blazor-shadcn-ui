@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="_content/NeoUI.Blazor/glass/material.css" />
 }
 
-<CascadingValue Value="@_styleVariant" Name="StyleVariant" IsFixed="false">
+<CascadingValue Value="@ResolvedStyle" Name="StyleVariant" IsFixed="false">
     <CascadingValue Value="ResolvedMaterial">@ChildContent</CascadingValue>
 </CascadingValue>
 
@@ -25,6 +25,11 @@
     [Parameter] public MaterialPreset? Material { get; set; }
 
     private MaterialPreset ResolvedMaterial => Material ?? ThemeService.CurrentMaterial;
+    // Resolve per provider so a pinned Liquid subtree and its portals share the
+    // same layout without changing the app's saved style or a sibling provider.
+    private StyleVariant ResolvedStyle => _styleVariant == StyleVariant.Default && ResolvedMaterial == MaterialPreset.Liquid
+        ? StyleVariant.Liquid : _styleVariant;
+
     private bool _requestedRenderer;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

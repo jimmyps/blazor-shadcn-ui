@@ -885,3 +885,16 @@
     font-style: italic !important;
   }
 }
+
+/* The animate-in/out shorthand otherwise uses 150ms ease-out, ignoring
+   the duration and easing utilities on the panel and overlay. */
+.neo-dialog-motion[data-state] {
+  animation-duration: var(--tw-animate-duration);
+  animation-timing-function: var(--tw-animate-ease);
+}
+.neo-dialog-motion[data-state="closed"] {
+  animation-fill-mode: forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .neo-dialog-motion[data-state] { animation: none; }
+}

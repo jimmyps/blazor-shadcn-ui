@@ -3,6 +3,16 @@
 
 const dialogKeyHandlers = new Map();
 
+// Only wait for the panel and scrim themselves. Descendant animations
+// (including spinners) must never hold the portal open.
+export async function waitForExit(panel) {
+    if (panel?.dataset.state !== 'closed') return;
+    const overlay = panel.previousElementSibling;
+    const elements = overlay?.matches('[data-slot="overlay"]') ? [panel, overlay] : [panel];
+    const exits = elements.flatMap(el => el.getAnimations()).filter(a => a.animationName === 'exit');
+    await Promise.allSettled(exits.map(a => a.finished));
+}
+
 // An alert can ignore outside clicks. Keep its keyboard focus in place so
 // the next Escape or Tab is still handled by the active dialog.
 function retainFocus(event) {
@@ -67,7 +77,7 @@ export function disposeKeyboardHandler(elementId) {
     scrim?.removeEventListener('mousedown', retainFocus);
     element.removeEventListener('keydown', keydownHandler, { capture: true });
     dialogKeyHandlers.delete(elementId);
-    if (element.dataset.neoDialog && opener?.isConnected &&
+    if ((element.dataset.neoDialog || element.classList.contains('neo-dialog-motion')) && opener?.isConnected &&
         (document.activeElement === document.body || element.contains(document.activeElement))) {
         opener.focus({preventScroll:true});
     }

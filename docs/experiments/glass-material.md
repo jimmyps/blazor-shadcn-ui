@@ -4,11 +4,15 @@ The feature branch integrates the material provider into **Button, Toggle, Botto
 
 ## Consumer contract
 
-Keep existing Razor, bindings and events. Apps using `AppProvider` can select a material through `ThemeSwitcher ShowStyles`, call `await ThemeService.SetMaterialAsync(MaterialPreset.Liquid)`, or use `ThemePreset.Default with { Material = MaterialPreset.Liquid }` as their startup theme. The existing constructor and deconstruction still work. The service restores a valid `neoMaterial` preference from local storage. Style, radius and palette remain independent. Without a provider the controls retain Classic behavior.
+Keep existing Razor, bindings and events. Apps using `AppProvider` can select a material through `ThemeSwitcher ShowStyles`, call `await ThemeService.SetMaterialAsync(MaterialPreset.Liquid)`, or use `ThemePreset.Default with { Material = MaterialPreset.Liquid }` as their startup theme. The existing constructor and deconstruction still work. The service restores a valid `neoMaterial` preference from local storage. Without a provider the controls retain Classic behavior.
+
+For the complete theme, use `builder.Services.AddNeoUIComponents(ThemePreset.Liquid)` or `await ThemeService.ApplyPresetAsync(ThemePreset.Liquid)`. The preset inherits Luma’s palette and typography and pairs `StyleVariant.Liquid` with `MaterialPreset.Liquid`. Selecting only the style changes component classes. Selecting only the material keeps the current colors and fonts. When the style is Default, `AppProvider` resolves Liquid styling locally for the Liquid material. An explicit style such as Nova keeps its own density. Changing the material back restores Default styling without writing a style preference.
+
+`LiquidClasses` copies `LumaClasses.All` once for the C# variant registry. Select, menus, submenus and command rows inherit Luma spacing. Liquid gives checkbox and radio rows the same vertical padding as actions while preserving space for the indicator. The variant omits Luma fills, shadows and sizing that would interfere with glass controls. Use the component’s `Class` parameter for a local override. The provider stylesheet and Component Lab continue to share the optical tokens.
 
 `AppProvider` cascades the resolved `MaterialPreset`. An optional `Material` parameter pins a subtree, as in the lab. Place portal hosts inside the intended provider. Detached portals inherit CSS from their physical ancestors. Liquid panels also copy the trigger’s scoped material variables when a trigger can be resolved by ID. Keep overlay hosts outside sticky or transformed containers so a body-level dismissal layer cannot cover the panel.
 
-Classic renders the original native elements and requests no material assets. The other three treatments share a stylesheet. Liquid imports the browser adapter on first use. A selection bar loads its motion and label overlay on demand. The browser registers the decorative face once and upgrades instances as they approach the viewport. Disconnecting cancels work, destroys the binding and drops observers. No script tag, consumer npm install, React runtime or per-frame Blazor call is required. Arbitrary HTML can refract on the native SVG path. WebGL needs a sampleable source such as a local `img[data-glass-backdrop="local"]` in the same scene. CSS supplies the fallback.
+Classic renders the original native elements and requests no material assets. The other three treatments share a stylesheet. On startup, `theme.js` preloads the stylesheet for a saved non-Classic preference and the browser adapter for Liquid. The WebAssembly Component Lab also preloads its scoped Liquid theme on direct visits. `AppProvider` applies the stylesheet and activates the adapter on first use. The adapter binds the scoped palette for Dialog, AlertDialog, Sheet and Drawer independently of the optical renderer. CSS paints the tint, frost and rim while refraction loads. A selection bar loads its motion and label overlay on demand. The browser registers the decorative face once and upgrades instances as they approach the viewport. Disconnecting cancels work, destroys the binding and drops observers. No script tag, consumer npm install, React runtime or per-frame Blazor call is required. Arbitrary HTML can refract on the native SVG path. WebGL needs a sampleable source such as a local `img[data-glass-backdrop="local"]` in the same scene. CSS supplies the fallback.
 
 ### Local pictures behind panels
 
@@ -20,9 +24,9 @@ This path supports solid sRGB fills with a uniform radius and optional blur. It 
 
 The [lab views](glass.md#component-lab) exercise the normal controls under the same provider. The raw camera, trip and Notes studies explicitly request Classic for the parts they paint themselves. This keeps each control on one rendering path.
 
-- **Switch, Slider and RangeSlider.** The internal `neo-field-face` upgrades on demand. The switch, native range input and both range handles retain their original bindings, steps and accessibility. The moving lens filters the local track using the same packed displacement map and motion code as the camera study. It needs no WebGL context. Only the active horizontal range handle uses the filter. A vertical pair uses lift without refraction. Reduced motion and reduced transparency suppress the dynamic lens.
+- **Switch, Slider and RangeSlider.** Blazor renders the resting track, thumb and initial values inside `neo-field-face`. The motion module reuses those nodes, so a delayed download leaves control sizes and positions unchanged. The switch, native range input and both range handles retain their original bindings, steps and accessibility. The moving lens filters the local track using the same packed displacement map and motion code as the camera study. It needs no WebGL context. Only the active horizontal range handle uses the filter. A vertical pair uses lift without refraction. Reduced motion and reduced transparency suppress the dynamic lens.
 - **Tabs and choices.** Horizontal Tabs use the existing selection overlay, tracking `aria-selected`. Vertical tabs retain the standard presentation. ButtonGroup uses one surface, with independent button press feedback. RadioGroupItem and Checkbox keep their checked, mixed and disabled semantics. The extra decoration is inert.
-- **Floating panels.** Select, Popover, DropdownMenu, ContextMenu and their menu branches retain the existing portal controllers. A force-mounted Liquid panel observes its open state and binds a surface on demand. The trigger's scope supplies palette and material tokens where its ID is available. Opening animates the face and fades content on one timeline. Liquid dropdown and context menus fade in place, including submenus. Their portals stop taking input immediately and release the glass after the fade. Select and Popover return to the trigger using a temporary inert sheet with no menu IDs or live controls. The mobile Select drawer continues to use Drawer. Custom AsChild triggers keep their own presentation.
+- **Floating panels.** Select, Popover, DropdownMenu, ContextMenu and their menu branches retain the existing portal controllers. A force-mounted Liquid panel observes its open state and binds a surface on demand. The trigger's scope supplies palette and material tokens where its ID is available. Opening animates the face and fades content on one timeline. Liquid Select lists, dropdown menus and context menus fade in place, including submenus. Their portals stop taking input immediately and release the glass after the fade. Select starts its opacity and visibility transitions together on the next frame so that updating the selected value leaves the fade duration intact. Popover returns to the trigger using a temporary inert sheet with no menu IDs or live controls. The mobile Select drawer continues to use Drawer. Custom AsChild triggers keep their own presentation.
 
 Set `--neo-liquid-switch-on`, `--neo-liquid-switch-off` and `--neo-liquid-slider-fill` for track colors. The lab exports the other field, choice and panel tokens under **Theme CSS**. In particular, `--neo-liquid-panel-open` and `--neo-liquid-panel-close` are independent durations. Use `0ms` to disable either animation. New settings can inherit the base light values or override them locally in dark mode.
 
@@ -45,7 +49,7 @@ Under a Liquid `AppProvider`, existing `DialogContent` (Default and Form) and `A
 
 | Component Lab layer | Theme variables | Behavior |
 | --- | --- | --- |
-| Dialog | `--neo-liquid-dialog-*` | Uses Card optics with 80% tint in both modes. Set `radius`, `tint`, `frost`, `renderer`, rim, lighting and refraction independently. |
+| Dialog | `--neo-liquid-dialog-*` | Uses Card optics with 70% tint in both modes. Set `radius`, `tint`, `frost`, `renderer`, rim, lighting and refraction independently. |
 | AlertDialog | `--neo-liquid-alert-*` | Inherits the dialog values unless overridden. The Lab exports a complete profile for independent comparison. |
 | Controls | `--neo-liquid-dialog-control-*` | Both modal interiors use Full Liquid in light mode and Subtle glass with brighter neutral fills in dark mode. This layer also controls field focus and press behavior. |
 | Backdrop | `--neo-liquid-dialog-scrim` and `--neo-liquid-dialog-blur` | Sets the black overlay opacity and blur. The Lab starts at 28% light, 40% dark and 2px blur. |
@@ -54,7 +58,7 @@ In **Dialogs → Controls → Surface**, dark mode uses a 22% rim and keeps the 
 
 Under **Focus style**, `--neo-liquid-dialog-control-editor-focus-white` sets the white mix for the focus layer independently (8% in dark mode). Try 0% for the base color. **Surface tint** sets the opacity of that layer (50% by default). All three white mixes start at 0% in light mode.
 
-For both modal profiles, `open` sets the fade duration (200ms) and `scale` sets the initial size (96%). The primitive removes the portal immediately on close. Reduced motion suppresses the built-in entry animation. Forced colors, reduced transparency and increased contrast use solid surfaces.
+Dialog and AlertDialog use NeoUI’s fade and zoom with cubic-out easing. The panel starts at 75% for Dialog and 90% for AlertDialog. Both exit to 95%. The panel takes 300ms each way and the backdrop fades over 200ms. **Dialog motion** sets `open`, `close` and `scale` independently for each Liquid profile. The closed panel is inert until the portal finishes its exit. Keep the dialog mounted and bind `Open` to allow dismissal to animate. Reduced motion skips both animations. Forced colors, reduced transparency and increased contrast use solid surfaces.
 
 Native SVG samples the browser backdrop. WebGL uses registered artwork, modeled Card fills and the dimmer. The dialog’s frost softens both Card and artwork edges before refraction. The area beyond the artwork uses the same frost and saturation settings through CSS. It cannot capture arbitrary DOM text. A nested alert over a live form and an oversized surface use CSS frost on the picture path. The existing surface limits are 800px wide, 640px tall and 180,000 CSS square pixels.
 
@@ -62,7 +66,7 @@ Native SVG samples the browser backdrop. WebGL uses registered artwork, modeled 
 
 The [Sheet & Drawer lab](/experiments/neoui?demo=sheets) opens the same album editor from any edge. Choose **Sheet** or **Drawer**, then **Surface**, **Controls** or **Backdrop**. Each panel has its own light settings, sparse dark overrides, reset and theme export. The Lab starts with a compact Sheet so the refraction stays within the renderer limits. Uncheck **Compact preview** for the full size. Size, edge and initial snap are sample choices.
 
-Existing `SheetContent` and `DrawerContent` use the Liquid provider and a container portal. The portal keeps the dimmer and panel outside the launcher's clipping and stacking context. One inert face stays behind the scrollable content. The declaration site supplies the palette and theme. The regular Dialog tokens provide defaults. A matching Sheet or Drawer token overrides that value for just that panel.
+Existing `SheetContent` and `DrawerContent` use the Liquid provider and a container portal. The portal keeps the dimmer and panel outside the launcher's clipping and stacking context. One inert face stays behind the scrollable content. The scrolling body positions each editor’s glass so it moves with the native input. The declaration site supplies the palette and theme. The regular Dialog tokens provide defaults. A matching Sheet or Drawer token overrides that value for just that panel.
 
 | Layer | Sheet | Drawer |
 | --- | --- | --- |
@@ -70,13 +74,17 @@ Existing `SheetContent` and `DrawerContent` use the Liquid provider and a contai
 | Controls | `--neo-liquid-sheet-control-*` | `--neo-liquid-drawer-control-*` |
 | Backdrop | `--neo-liquid-sheet-scrim`, `--neo-liquid-sheet-blur` | `--neo-liquid-drawer-scrim`, `--neo-liquid-drawer-blur` |
 
-Both surfaces start with 80% tint, 9px frost and a 28px radius. The dark profile keeps lighting off, with 32% white mix for neutral buttons, 18% for fields and 8% for the focus layer. Set `inset` to change the 10px gap from the viewport and `open` to change the 280ms slide. Bottom drawers also support `snap` (300ms), `handle-width` (42px) and `handle-height` (5px). Reduced motion disables the slide and snap animations.
+Both surfaces start with 70% tint in light and dark modes, 9px frost and a 28px radius. The dark profile keeps lighting off, with 32% white mix for neutral buttons, 18% for fields and 8% for the focus layer. Set `inset` to change the 10px gap from the viewport and `open` to change the 280ms slide. Bottom drawers also support `snap` (300ms), `handle-width` (42px) and `handle-height` (5px). Reduced motion disables the slide and snap animations.
+
+During the opening slide, native SVG moves with the panel. WebGL updates the picture crop and the fading dimmer on each animation frame from the first overlap with registered artwork. It reuses the picture texture and stops tracking at rest. Areas outside the artwork keep live CSS frost, as do panels above the existing size limits.
+
+To benchmark the compact Sheet, run `node tests/browser/materials-entry-bench.mjs` with `NEOUI_DEMO_URL` pointing at the Component Lab. Set `MATERIAL_CASE=drawer` for a bottom Drawer at 65% height in a 390 × 720 viewport. Set `NEOUI_BASE_URL` to compare a second build in alternating order. Each page warms up once. The benchmark forces WebGL 2 and reports elapsed time from mounting the face to first refraction and to the later of animation completion and the last canvas draw. Two quiet frames confirm the draw count has stabilized. These browser timings do not measure physical display latency.
 
 Configure bottom snap fractions through the existing `SnapPoints` and `SnapIndex` parameters. The handle captures one pointer. Cancellation restores the last committed height, and release commits the nearest snap using the final pointer position. Dragging and settling use live CSS frost to avoid regenerating the displacement map at every height. The face refits once at rest, within the same size limits as Dialog. The scroll area and draft survive the resize. The visual viewport determines available height when an on-screen keyboard appears.
 
 ### Shared geometry
 
-Classic omits the material hooks. Sculpted, Frosted and Liquid share the following defaults in `material.css`. The five sizing variables in the table have historical Liquid names. Setting one on an ancestor also affects the matching Sculpted and Frosted controls in that scope.
+Classic omits the material hooks. Sculpted, Frosted and Liquid share the following material defaults. The five sizing variables in the table have historical Liquid names. Setting one on an ancestor also affects the matching Sculpted and Frosted controls in that scope.
 
 | Control | Shared defaults |
 |---|---|
@@ -108,7 +116,17 @@ Both styles use the existing contact tracking, highlight and hold settings. The 
 
 ## Theme definitions and scoped defaults
 
-Use [the demo theme](../../demo/NeoUI.Demo.Shared/wwwroot/styles/theme.css) as a working example. [The material stylesheet](../../src/NeoUI.Blazor/wwwroot/glass/material.css) contains the low-specificity defaults. Write base values once. A sparse dark rule overrides only the properties it defines. Omit blank fields when generating a stylesheet. In a live editor use `style.removeProperty(name)` or `style.setProperty(name, '')` to clear a value. A literal whitespace-only CSS declaration can mask an inherited value.
+### Building and maintaining material styles
+
+Run `npm run build:css` in `src/NeoUI.Blazor` to compile both stylesheets with Tailwind v4, or `npm run watch:css` during development. Commit both generated outputs when they change. AppProvider links `glass/material.css` independently for non-Classic presets. The material entry point omits Preflight and utility generation so it can coexist with either NeoUI’s `components.css` or an application’s own Tailwind build.
+
+Keep semantic theme colors in the existing theme. Edit [material-variables.css](../../src/NeoUI.Blazor/wwwroot/css/material-variables.css) for the low-specificity base, dark and embedded defaults. Liquid uses its own `--neo-liquid-*` namespace alongside Sculpted and Frosted. [material-input.css](../../src/NeoUI.Blazor/wwwroot/css/material-input.css) imports these variables and defines the surface rules and face-specific fallbacks.
+
+The demo build runs [material-defaults.mjs](../../demo/NeoUI.Demo.Shared/material-defaults.mjs) to generate typed C# tokens in `obj`. The generator reads the unminified sources for CSS blocks marked `@defaults` and the numeric fallbacks of face-specific `var()` expressions. Keep the markers when reorganizing the stylesheet. It understands scalar values, shared lighting aliases and the initial Auto option. New computed expressions or units need a corresponding conversion and test. The Lab needs no additional runtime fetch or CSS parsing.
+
+[StudioSettings.cs](../../demo/NeoUI.Demo.Shared/Pages/Experiments/Studio/StudioSettings.cs) owns the labels, field ranges, display units, sample-only treatments and per-session edits. Each control group starts with the generated values. The Full Liquid and Subtle comparisons retain their independent edits. Dialog, Sheet and Drawer use the Card optics with their own overrides. To verify a change, rebuild the demo and compare **Theme CSS** before and after Reset in both palettes. Include Light inside a dark document. Liquid Outline buttons preserve their border space while the glass supplies the contour. Keyboard focus and accessibility borders remain independent.
+
+Use [the demo theme](../../demo/NeoUI.Demo.Shared/wwwroot/styles/theme.css) as a working example. Write base values once. A sparse dark rule overrides only the properties it defines. Omit blank fields when generating a stylesheet. In a live editor use `style.removeProperty(name)` or `style.setProperty(name, '')` to clear a value. A literal whitespace-only CSS declaration can mask an inherited value.
 
 ```css
 :root {
@@ -134,13 +152,13 @@ Use [the demo theme](../../demo/NeoUI.Demo.Shared/wwwroot/styles/theme.css) as a
     --neo-liquid-panel-rim-width: 10px;
     --neo-liquid-panel-zoom: 100%;
     --neo-liquid-panel-tint: 80%;
-    --neo-liquid-dialog-tint: 80%;
+    --neo-liquid-dialog-tint: 70%;
     --neo-liquid-card-rim-width: 12px;
     --neo-liquid-rim: 35%;
     --neo-liquid-rim-light: 1.4;
     --neo-liquid-edge-contrast: 1;
     --neo-liquid-press-touch-grow: 15;
-    --neo-liquid-press-intensity: 72%;
+    --neo-liquid-press-intensity: 40%;
     --neo-liquid-adaptive-contrast: 0;
     --neo-liquid-contrast-tint: 52%;
     --neo-liquid-contrast-highlight: 100%;
@@ -223,7 +241,7 @@ Each width applies to its own face. A panel inherits its setting through the por
 | `--neo-liquid-` optics | `renderer` (auto, webgl, css), `quality` (auto, standard, advanced), `bend`, `depth`, `zoom`, `dispersion`, `squircle` (optical curve). Auto uses the packed map for controls. Advanced adds dispersion. Disabling the glint retains displacement. A zero band width removes bending. |
 | `--neo-frosted-` | `color`, `tint`, `accent-tint`, `frost`, `saturation`, `rim`, `hover-tint`, `pressed-tint`, `fade` |
 | `--neo-sculpted-` | `color` and `pressed` brightness |
-| Each non-Classic material | `lighting` (0 or 1), `light-direction`, `light-intensity`, `light-bevel`, `shadow-offset`, `shadow-depth`, `shadow-intensity`. Shared lamp values use `--neo-light-*` and `--neo-shadow-*`. Overrides such as `--neo-liquid-shadow-offset` take precedence. |
+| Each non-Classic material | `lighting` (0 or 1), `light-direction`, `light-intensity`, `light-bevel`, `light-bevel-dark-intensity`, `light-bevel-dark-color`, `shadow-offset`, `shadow-depth`, `shadow-intensity`. Shared lamp values use `--neo-light-*` and `--neo-shadow-*`. Overrides such as `--neo-liquid-shadow-offset` take precedence. |
 | `--neo-liquid-press-` | `style` (auto, elastic, recessed), `depth`, `shadow-intensity`, `compression`, `profile` (auto, touch, mouse), `track`, `stretch`, `elasticity`, `extension`, `travel`, `slow`, `hold`, `key-hold`, `intensity`, `radius` and optional `radius-x`, `radius-y`. Each of `touch-` and `mouse-` takes `grow`, `k`, `d`, `return`, `settle`. |
 | `--neo-liquid-` feedback | `hover` and `pressed` set contact light opacity. `highlight-rise` (110ms) and `highlight-fade` (240ms) control press and release separately. `touch-action` defaults to manipulation. Reduced motion and contrast preferences take precedence. |
 
@@ -233,7 +251,7 @@ Primary buttons and pressed toggles use the accent fill. Destructive actions ret
 
 ### Adaptive contrast for compact Liquid controls
 
-**Adaptive contrast is off by default.** Enable it with `--neo-liquid-adaptive-contrast: 1` on the theme or an ancestor of the relevant controls. At zero the renderer skips the contrast estimate and thumbnail read. This option applies to neutral Button and Toggle faces and the shared base of each selection bar. Adaptive contrast adds tint behind dark labels on dark backdrops and light labels on bright backdrops. On a difficult patch, neutral controls use the higher of the requested tint and `--neo-liquid-contrast-tint` (52% light, 80% dark). The contact light is capped at `--neo-liquid-contrast-highlight` (100% light, 16% dark). The nominal press intensities are 72% and 30%. Stronger tints and dimmer highlights are respected. Set `--neo-liquid-adaptive-contrast: 0` on a scope to use the requested values directly. Edge contrast separately controls the crystal rim.
+**Adaptive contrast is off by default.** Enable it with `--neo-liquid-adaptive-contrast: 1` on the theme or an ancestor of the relevant controls. At zero the renderer skips the contrast estimate and thumbnail read. This option applies to neutral Button and Toggle faces and the shared base of each selection bar. Adaptive contrast adds tint behind dark labels on dark backdrops and light labels on bright backdrops. On a difficult patch, neutral controls use the higher of the requested tint and `--neo-liquid-contrast-tint` (52% light, 80% dark). The contact light is capped at `--neo-liquid-contrast-highlight` (100% light, 16% dark). The default press highlight is 40% in light mode and 30% in dark mode. Stronger tints and dimmer highlights are respected. Set `--neo-liquid-adaptive-contrast: 0` on a scope to use the requested values directly. Edge contrast separately controls the crystal rim.
 
 The browser estimates brightness near the label from a marked local still image with `object-fit: cover` and percentage positioning, or from an opaque RGB or neutral OKLCH ancestor background. Controls share one 48 × 48 thumbnail per image, refreshed when its source or filter changes. No image capture runs on pointer movement. This estimate cannot account for arbitrary overlapping HTML or video. Unreadable image data leaves the base values in place. Check custom foreground colors and busy backgrounds in both palettes.
 
@@ -272,26 +290,97 @@ Each treatment remembers its edits during the session. The Card keeps its settin
 
 The Card and its children reuse the regular renderer. Native SVG uses the browser backdrop. WebGL approximates the Card’s interior using its tint, radius and effective blur over the shared picture. The child does not replay the parent’s edge distortion, lighting, arbitrary HTML or sibling text. Test with a fully opaque Card to detect unwanted image bleed. Switching to either CSS treatment should remove the child picture canvases and keep the Card canvas when using WebGL.
 
+#### Dashboards and section cards
+
+Compare [Dashboard](/experiments/neoui?demo=dashboard) and [Store settings](/experiments/neoui?demo=settings) in the Component Lab. A direct visit starts with Elevated for the dashboard and Solid for settings. Once you select a treatment, it follows you between these two pages. Each treatment keeps independent light settings and dark overrides during the session. Reset affects the current treatment and palette. The existing Containers, overlay and dialog profiles stay separate.
+
+Solid and Elevated use the standard Classic Card. Customize the surface color, accent mix, radius and border. Elevated adds a top highlight and shadow controls. Liquid uses the provider’s Card optics and embedded Liquid controls. The **Theme CSS** section exports the selected treatment with a scoped class for use on a Card. Solid and Elevated remain Lab examples using the existing material presets.
+
+With Liquid selected, choose **Card** or **Controls** to edit each layer independently. The embedded controls start with Full Liquid in light mode and Subtle glass in dark mode. Translucent and Recessed are also available. The two pages share these choices and edits, separately from Containers. The exported `.neo-card-liquid` rules include both layers. Try the sales period selector on Dashboard or the fields, email schedule and action buttons in Store settings.
+
+Under **Liquid → Card → Lighting**, choose **Regular** (the default) or **Small**. Each size sets the bevel width, dark bevel intensity, shadow depth and shadow intensity. Both preserve the tint, refraction, crystal rim, bevel color, light direction, light intensity and shadow offset. Lighting stays off by default in dark mode.
+
+| Card lighting | Class | Bevel width | Dark bevel intensity | Shadow depth | Shadow intensity |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Regular | `neo-card-lighting-md` | 6px | 35% | 12px | 30% |
+| Small | `neo-card-lighting-sm` | 3px | 22% | 8px | 15% |
+
+**Unshaded bevel** (`neo-card-bevel-unshaded`) sets the dark bevel intensity to 0% on either size. It preserves the bevel width, bright highlights, crystal rim and outer shadow. In the Lab, choose a size first, then **Unshaded bevel**. Selecting a size again restores its default intensity. The CSS export includes the resolved values for each palette.
+
+**Dark bevel intensity** (0–100%) and **Dark bevel color** (default `#3D4838`) control the shaded inner edge opposite the light. At 315° this is the right and bottom edge. Light intensity scales the shade, so 35% at 89% light gives about 31% opacity. To fine-tune a group, override `--neo-liquid-card-light-bevel-dark-intensity` with a value from 0 to 1 and `--neo-liquid-card-light-bevel-dark-color` with a CSS color.
+
+Apply classes to a Liquid Card or a group. In this Small group, the featured card uses Regular and the last card keeps Small’s geometry with an unshaded bevel. Embedded controls retain their own settings.
+
+```razor
+<AppProvider Material="MaterialPreset.Liquid">
+    <div class="neo-card-lighting-sm">
+        <Card Class="neo-card-lighting-md"><CardContent>Sales overview</CardContent></Card>
+        <Card><CardContent>Orders</CardContent></Card>
+        <Card Class="neo-card-bevel-unshaded"><CardContent>Returns</CardContent></Card>
+    </div>
+</AppProvider>
+```
+
+Change the sales period to compare short and long figures, or edit the store profile, alerts and report schedule. The data is illustrative. Save and Revert work only within the mounted settings preview. No data is sent and no notifications are scheduled.
+
+For pages with several KPIs, start with a single `<AppProvider Material="MaterialPreset.Classic">` around the content grid. The existing Card uses the theme's card and foreground colors in both palettes. This also gives the grid's children Classic controls. Scope a separate Liquid provider to floating tools or a featured overlay when needed.
+
+| Content | Starting treatment |
+| --- | --- |
+| Small KPIs | Group related values on a shared surface with dividers. Align the figures and reserve accent color for changes. |
+| Large KPIs and charts | Give each chart a solid Card with a quiet border. Keep axes, labels and trend colors stable while scrolling. |
+| Stacked forms and settings | Use one Card per task. Separate internal groups with spacing or rules and use a single floating action bar for page-wide actions. |
+
+When the local scene clips a scrolling Card, the visible portion keeps the full Card’s WebGL tint and crystal rim. A surface extending visibly beyond the artwork still needs the surrounding backdrop.
+
+Reserve a refracting Card for a floating summary that crosses artwork or other content. The size limits above can otherwise make adjacent large and small glass cards switch between frost and refraction at different breakpoints.
+
+### Neutral Liquid buttons
+
+In light mode, apply a class to one button or a group such as a dialog footer. A class on the button takes precedence over an inherited treatment. Primary, selected and destructive actions keep their semantic fills. The classes leave dark mode unchanged, including its independent white mix in dialogs and edge panels.
+
+| Class | Appearance | Default use |
+| --- | --- | --- |
+| `neo-glass-adaptive` | Picks up the backdrop hue and adds shade near white | Cards and their launchers, including popup triggers |
+| `neo-glass-clear` | Light tint with no added shade or contrast boost | Optional for toolbar controls |
+| `neo-glass-muted` | Mixes 32% of the theme foreground into the translucent button fill | Dialog, AlertDialog, Sheet and Drawer interiors |
+
+```razor
+<DialogFooter Class="neo-glass-muted">
+    <Button Class="neo-glass-clear" Variant="ButtonVariant.Outline">Help</Button>
+    <Button Variant="ButtonVariant.Outline">Cancel</Button>
+    <Button>Save changes</Button>
+</DialogFooter>
+```
+
+In the Component Lab, select **Liquid** and **Light**, then find **Neutral buttons** in **Button & Toggle** or **Floating controls**, under **Triggers** in **Overlays**, or under **Controls** in **Dialogs**, **Sheet & Drawer** or **Containers**. Containers offers these choices for Full Liquid and Subtle glass. Dialog and AlertDialog share their control settings. Sheet and Drawer have independent settings.
+
+On Cards, Adaptive uses 90% **Neutral button backdrop contrast** (`--neo-liquid-button-tint-contrast`) independently of the 15% field setting. **Shade on near-white backgrounds** (`--neo-liquid-button-shade`) adds up to 10% shading on pale neutrals. The optical renderers fade that shade as the refracted color gains chroma. With CSS frost, light buttons with a tapered rim use a translucent foreground mix because CSS cannot measure the underlying chroma. **Neutral button foreground mix** (`--neo-liquid-button-ink`) starts at 0% for Adaptive and Clear. Changing one of these sliders creates a custom mix. Choosing a preset restores just these three settings.
+
 ### Text fields
 
 Standalone Input and Textarea keep their native editing element across live material changes. Classic renders the original field alone. For Sculpted, Frosted and Liquid, an inert sibling tracks the control’s border box with a unique CSS anchor. Liquid uses the existing material face behind the editor. It receives no press or drag controller. The browser continues to handle selection, caret movement, composition and resizing. No text or password values are copied into the glass.
 
 Set `--neo-liquid-editor-radius`, `--neo-frosted-editor-radius` or `--neo-sculpted-editor-radius` on the provider scope. Each defaults to 14px. The usual surface, lighting and refraction variables apply.
 
-Liquid uses a tinted caret and a soft lower reflection by default. In **Text fields → Focus style**, choose **Live** to follow actual focus or pin **Photo title** or **Caption** while tuning. Editing either field takes precedence over the pin. The pin is local to the lab and never moves keyboard focus.
+**Natural** is the default for Liquid fields. Focus tints the caret and brightens the glass. **Accent** adds a colored reflection along the lower edge. **Ring** outlines the field for both pointer and keyboard focus. Tabbing into a Natural or Accent field also shows a keyboard outline.
 
-Use the `--neo-liquid-editor-focus` color token to override the primary color. The following suffixes extend that token. For example, set `--neo-liquid-editor-focus-line: 0` and `--neo-liquid-editor-focus-ring: 1` for a ring without the lower reflection.
+Compare the presets in **Text fields → Focus style** or under **Controls → Focus style** for Liquid Cards in Containers and Settings, Dialog and AlertDialog, Sheet and Drawer. Dark mode inherits the light selection until you override it. Changing presets keeps your custom color, surface tint, reflection geometry and timing.
+
+In Text fields, choose **Live** to follow actual focus or pin **Photo title** or **Caption** while tuning. Editing either field takes precedence over the pin. The pin is local to the Lab and never moves keyboard focus.
+
+Use the `--neo-liquid-editor-focus` color token to override the primary color. The following suffixes extend that token. With Natural defaults, set `--neo-liquid-editor-focus-line: 1` for Accent or `--neo-liquid-editor-focus-ring: 1` for Ring.
 
 | Effect | Suffixes and defaults |
 | --- | --- |
 | Custom focus and caret tint | `-enabled: 1`, `-caret: 1` |
-| Lower reflection | `-line: 1`, `-length: 100%`, `-thickness: 2px`, `-strength: 60%`, `-bloom: 5%` |
+| Lower reflection | `-line: 0`, `-length: 100%`, `-thickness: 2px`, `-strength: 60%`, `-bloom: 5%` |
 | Ring | `-ring: 0`, `-width: 2px`, `-offset: 2px`, `-opacity: 85%` |
 | Outer glow | `-glow: 36%`, `-blur: 12px` |
 | Surface tint and top highlight | `-tint: 50%`, `-light: 47%` |
 | Fade in and out | `-rise: 211ms`, `-fade: 240ms` |
 
-Turning off custom focus leaves the native caret. Keep a visible focus indicator for keyboard users when designing an app theme. Invalid fields retain an error outline. Reduced motion skips the fades. The field becomes solid and shows a focus outline when the browser lacks anchor positioning or the user requests increased contrast, reduced transparency or forced colors.
+Turning off custom focus keeps the native caret and the keyboard outline. Invalid fields retain an error outline. Reduced motion skips the fades. The field becomes solid and shows a focus outline when the browser lacks anchor positioning or the user requests increased contrast, reduced transparency or forced colors.
 
 The Component Lab sample at `/experiments/neoui?demo=editors` uses browser interaction mode. In Liquid mode the Input and Textarea sit in the same NeoUI Card as the Containers sample. **Card background opacity** adjusts the shared Card tint for the current palette. The field controls and Theme CSS export still target the text fields. File inputs, formatted adapters and the embedded InputGroup and command search fields retain their existing chrome.
 

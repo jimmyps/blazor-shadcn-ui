@@ -8,7 +8,7 @@ import { takePopupPress } from './press.js';
 export function mountPanel(face, renderer, optics) {
     const panel = face.parentElement;
     const portal = panel.closest('[data-portal-content]');
-    const menu = panel.matches('[role=menu]') ? portal : null;
+    const fadePortal = panel.matches('[role=menu],[role=listbox]') ? portal : null;
     const state = {};
     let exit;
     const binding = createGlassSurface(face, renderer);
@@ -37,7 +37,7 @@ export function mountPanel(face, renderer, optics) {
     function update() {
         inherit();
         // The floating wrapper owns visibility, outside the scoped panel.
-        if (menu) menu.style.setProperty('--neo-menu-close',
+        if (fadePortal) fadePortal.style.setProperty('--neo-menu-close',
             getComputedStyle(panel).getPropertyValue('--neo-liquid-panel-close').trim() || '180ms');
         binding.update({...optics(face), panel:true, interactive:false});
     }
@@ -83,16 +83,30 @@ export function mountPanel(face, renderer, optics) {
         const labels = show ? [...panel.children].filter(el=>el!==face) : [];
         animatePopup(state,{open:show,target,box,start,end:show ? box : origin,radius,labels,textOpacity});
     }
-    function fadeMenu() {
+    function fadeInPlace() {
         // The portal is already non-interactive. Keep the actual glass and
         // rows together for the opacity transition, even across a whole stack.
-        const fade = menu.getAnimations().find(a=>a.transitionProperty === 'opacity');
+        const transitions = fadePortal.getAnimations();
+        const fade = transitions.find(a=>a.transitionProperty === 'opacity');
         if (!fade) {
             stop(state);
             binding.release();
             return;
         }
         exit = fade;
+        if (panel.matches('[role=listbox]')) {
+            // A Select commit can spend the first frame updating the bound
+            // value and trigger. Start both clocks together after that work.
+            // Input and ARIA are already dismissed by the portal controller.
+            const closing = transitions.filter(a=>a === fade || a.transitionProperty === 'visibility');
+            for (const a of closing) {
+                a.pause();
+                a.currentTime = 0;
+            }
+            frame = requestAnimationFrame(()=>{
+                if (exit === fade) for (const a of closing) a.play();
+            });
+        }
         state.flight?.pause();
         for (const a of state.fades ?? []) a.pause();
         const finish = () => {
@@ -111,7 +125,7 @@ export function mountPanel(face, renderer, optics) {
         if (!open) {
             theme.disconnect();
             placement.disconnect();
-            if (menu) fadeMenu();
+            if (fadePortal) fadeInPlace();
             else {
                 transition(false);
                 binding.release();
@@ -141,7 +155,7 @@ export function mountPanel(face, renderer, optics) {
         visible.disconnect();
         placement.disconnect();
         exit = null;
-        menu?.style.removeProperty('--neo-menu-close');
+        fadePortal?.style.removeProperty('--neo-menu-close');
         theme.disconnect();
         stop(state);
         binding.destroy();

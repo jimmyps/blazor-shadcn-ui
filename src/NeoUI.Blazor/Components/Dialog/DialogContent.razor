@@ -13,7 +13,7 @@
     @* This scope survives a menu trigger disappearing before the portal mounts. *@
     <span hidden data-neo-dialog-scope="@Context.ContentId"></span>
 }
-<DialogPortal>
+<DialogPortal AnimateExit="@(!UseCustomAnimations)">
     <DialogOverlay data-neo-scrim="@(Liquid ? "Liquid" : null)" data-slot="overlay" class="@GetOverlayClass()" style="@($"z-index: {GetEffectiveOverlayZIndex()}")" />
 
     <DialogContentPrimitive
@@ -162,7 +162,7 @@
         {
             baseClasses.AddRange(new[]
             {
-                "data-[state=open]:animate-in data-[state=closed]:animate-out",
+                "neo-dialog-motion data-[state=open]:animate-in data-[state=closed]:animate-out",
                 "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
                 "data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-75",
                 "animate-duration-300 animate-ease-cubic-out"
@@ -192,7 +192,7 @@
         {
             baseClasses.AddRange(new[]
             {
-                "data-[state=open]:animate-in data-[state=closed]:animate-out",
+                "neo-dialog-motion data-[state=open]:animate-in data-[state=closed]:animate-out",
                 "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
                 "animate-duration-200 animate-ease-out"
             });

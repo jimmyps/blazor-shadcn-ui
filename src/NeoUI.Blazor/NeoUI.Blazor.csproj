@@ -60,12 +60,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Remove="wwwroot/css/material-input.css;wwwroot/css/material-variables.css" />
     <Content Remove="package.json" />
     <Content Remove="package-lock.json" />
     <Content Remove="node_modules\**" />
   </ItemGroup>
 
-  <!-- Build Tailwind CSS before packing (local dev only; components.css is pre-committed for CI/NuGet) -->
+  <!-- Build Tailwind CSS before packing (local dev only; components.css and glass/material.css are pre-committed for CI/NuGet) -->
   <Target Name="NpmInstall" BeforeTargets="BeforeBuild;BeforeRebuild" Condition="'$(CI)' != 'true' AND !Exists('$(MSBuildProjectDirectory)\node_modules')">
     <Message Text="Restoring npm packages..." Importance="high" />
     <Exec Command="npm install" WorkingDirectory="$(MSBuildProjectDirectory)" />

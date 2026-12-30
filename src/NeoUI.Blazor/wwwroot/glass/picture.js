@@ -60,11 +60,13 @@ uniform vec4 crystal; // power, lip width, bottom scale, reach
 uniform vec3 rimMix; // white share, chroma gain, headroom
 uniform vec4 glassFill;
 uniform float tintGain;
+uniform float neutralShade;
 uniform int count;
 uniform vec4 boxes[4];
 uniform float rounds[4];
 uniform float blurs[4];
 uniform vec4 paints[4];
+uniform vec2 tones[4]; // fitted Card saturation and pale backdrop gain
 in vec2 st;
 out vec4 colour;
 
@@ -113,13 +115,30 @@ float outside(vec2 corner, float r, float e) {
   return sign(dot(at - near, facing(near, e))) * distance(at, near) * r;
 }
 
+// The same displaced color feeds the Card and the child lens. Apply the
+// pale backdrop response before each translucent tint, as in native SVG.
+vec3 deepen(vec3 src, float gain, float shade) {
+  float mean = dot(src, vec3(1.0 / 3.0));
+  float pale = clamp(5.0 * mean - 3.75, 0.0, 1.0);
+  vec3 rich = src + gain * (0.72 * src - 0.46 * mean - 0.30);
+  vec3 result = mix(src, clamp(rich, 0.0, 1.0), pale);
+  if (shade > 0.0) {
+    // Same low-chroma falloff as the SVG delta matrix in paleBackdrop.
+    float chroma = max(rich.r, max(rich.g, rich.b)) - min(rich.r, min(rich.g, rich.b));
+    result *= 1.0 - shade * clamp(pale - chroma / 0.06, 0.0, 1.0);
+  }
+  return result;
+}
+
 // What's under the glass at a point: the media, if there is any, then each
 // layer over it, a rounded box of one colour, softened as far as the frost.
-vec4 seen(vec2 point, float level) {
-  if (count == 0 && surround.a == 0.0) return vec4(media(point, level), 1.0);
+vec3 seen(vec2 point, float level) {
+  if (count == 0 && surround.a == 0.0) return media(point, level);
   // Composite the intermediate panel fills before the lens samples them.
   // Fold their frost into the source mip level to reuse the single texture.
-  vec4 paint = vec4(0.0);
+  vec4 areas = vec4(0.0);
+  int first = 0;
+  vec3 sampleColor = vec3(0.0);
   float variance = 0.0;
   // Approximate the Gaussian edge spread of the overlying frost on a
   // rounded fill. The fill's own blur affects only what lies behind it.
@@ -128,22 +147,36 @@ vec4 seen(vec2 point, float level) {
     if (i >= count) break;
     float away = outside(abs(point - boxes[i].xy) - boxes[i].zw + rounds[i], rounds[i], 2.0);
     float area = 1.0 - smoothstep(-feather, feather, away);
-    float cover = area * paints[i].a;
+    // Opaque layers hide the image and every layer below them.
+    if (area * paints[i].a >= 1.0) {
+      first = i + 1;
+      sampleColor = paints[i].rgb;
+    }
+    areas[i] = area;
     variance += area * blurs[i] * blurs[i];
-    paint = paint * (1.0 - cover) + vec4(paints[i].rgb * cover, cover);
   }
-  if (paint.a >= 1.0) return paint;
-  if (variance > 0.0) {
-    float base = exp2(level - finest);
-    level = finest + 0.5 * log2(base * base + 6.25 * variance);
+  if (first == 0) {
+    if (variance > 0.0) {
+      float base = exp2(level - finest);
+      level = finest + 0.5 * log2(base * base + 6.25 * variance);
+    }
+    sampleColor = media(point, level);
+    if (surround.a > 0.0) {
+      vec2 inside = min(point - liveBounds.xy, liveBounds.zw - point);
+      float band = sqrt(feather * feather + 4.0 * variance);
+      sampleColor = mix(surround.rgb, sampleColor, smoothstep(-band, band, min(inside.x, inside.y)));
+    }
   }
-  vec3 sampleColor = media(point, level);
-  if (surround.a > 0.0) {
-    vec2 inside = min(point - liveBounds.xy, liveBounds.zw - point);
-    float band = sqrt(feather * feather + 4.0 * variance);
-    sampleColor = mix(surround.rgb, sampleColor, smoothstep(-band, band, min(inside.x, inside.y)));
+  for (int i = first; i < 4; i++) {
+    if (i >= count) break;
+    vec3 below = sampleColor;
+    if (tones[i].y > 0.0) {
+      float grey = dot(below, vec3(0.2126, 0.7152, 0.0722));
+      below = deepen(clamp(mix(vec3(grey), below, tones[i].x), 0.0, 1.0), tones[i].y, 0.0);
+    }
+    sampleColor = mix(sampleColor, mix(below, paints[i].rgb, paints[i].a), areas[i]);
   }
-  return paint + vec4(sampleColor, 1.0) * (1.0 - paint.a);
+  return sampleColor;
 }
 
 void main() {
@@ -195,26 +228,22 @@ void main() {
   // the edge independently brings strokes of the underlying text into focus.
   float level = max(0.0, finest + soft);
 
-  vec4 shown;
-  if (dot(spread, spread) < 0.04) {
-    shown = seen(base, level);
-  } else {
-    // Read as softly as the readings are apart, so the colours run into each other and don't band.
-    float wide = max(level, finest + log2(max(length(spread) / 3.0, 1.0)));
-    vec4 a = seen(base + spread, wide);
-    vec4 b = seen(base + spread * 0.6667, wide);
-    vec4 c = seen(base + spread * 0.3333, wide);
-    vec4 d = seen(base, wide);
-    vec4 e = seen(base - spread * 0.3333, wide);
-    vec4 f = seen(base - spread * 0.6667, wide);
-    vec4 g = seen(base - spread, wide);
-    shown = vec4(
-      (a.r + b.r * 0.6667 + c.r * 0.3333) * 0.5,
-      (b.g * 0.3333 + c.g * 0.6667 + d.g + e.g * 0.6667 + f.g * 0.3333) / 3.0,
-      (e.b * 0.3333 + f.b * 0.6667 + g.b) * 0.5,
-      (a.a + b.a + c.a + d.a + e.a + f.a + g.a) / 7.0
-    );
+  // One call site keeps the layer compositor and nine-tap blur from being
+  // expanded seven times. The interior reads once. Preserve the rim's tap
+  // order, channel weights and blur as the dispersion widens.
+  bool disperse = dot(spread, spread) >= 0.04;
+  float wide = disperse ? max(level, finest + log2(max(length(spread) / 3.0, 1.0))) : level;
+  const float offsets[7] = float[7](1.0, 0.6667, 0.3333, 0.0, -0.3333, -0.6667, -1.0);
+  const vec3 weights[7] = vec3[7](
+    vec3(1,0,0), vec3(0.6667,0.3333,0), vec3(0.3333,0.6667,0),
+    vec3(0,1,0), vec3(0,0.6667,0.3333), vec3(0,0.3333,0.6667), vec3(0,0,1));
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < (disperse ? 7 : 1); i++) {
+    vec3 tap = seen(disperse ? base + spread * offsets[i] : base, wide);
+    sum += disperse ? tap * weights[i] : tap;
   }
+  // seen composites opaque RGB. Coverage is applied once at the boundary.
+  vec4 shown = vec4(disperse ? sum / vec3(2.0, 3.0, 2.0) : sum, 1.0);
 
   // Colours are held times their alpha.
   float grey = dot(shown.rgb, vec3(0.2126, 0.7152, 0.0722));
@@ -242,12 +271,7 @@ void main() {
   // Match paleBackdrop in renderer.js. Adjust only the refracted color
   // before tinting, so the lens and the highlight keep their original inputs.
   vec3 src = shown.rgb;
-  if (tintGain > 0.0) {
-    float mean = dot(src, vec3(1.0 / 3.0));
-    float pale = clamp(5.0 * mean - 3.75, 0.0, 1.0);
-    vec3 rich = src + tintGain * (0.72 * src - 0.46 * mean - 0.30);
-    shown.rgb = mix(src, clamp(rich, 0.0, 1.0), pale);
-  }
+  if (tintGain > 0.0) shown.rgb = deepen(src, tintGain, neutralShade);
   // Reuse the refracted sample and corner normal. Match adaptiveBand in
   // renderer.js, including the neutral highlight painted above the canvas.
   if (crystal.x >= 0.0) {
@@ -310,7 +334,7 @@ function createStage() {
         gl.useProgram(program);gl.uniform1i(gl.getUniformLocation(program,'under'),0);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
         const uniform=name=>gl.getUniformLocation(program,name);
-        const at=Object.fromEntries(['size','radius','curve','depth','bend','split','zoom','soft','finest','origin','span','liveBounds','surround','saturation','edgeContrast','pixelDensity','crystal','rimMix','glassFill','tintGain','light','count','boxes[0]','paints[0]','rounds[0]','blurs[0]'].map(n=>[n,uniform(n)]));
+        const at=Object.fromEntries(['size','radius','curve','depth','bend','split','zoom','soft','finest','origin','span','liveBounds','surround','saturation','edgeContrast','pixelDensity','crystal','rimMix','glassFill','tintGain','neutralShade','light','count','boxes[0]','paints[0]','tones[0]','rounds[0]','blurs[0]'].map(n=>[n,uniform(n)]));
 
         stage.addEventListener('webglcontextlost',lost);
         const maximum=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),8192);
@@ -444,6 +468,7 @@ export function createPictureLens(surface,image,changed) {
                 gl.uniform1f(at.saturation,options.saturation/100);
                 gl.uniform1f(at.edgeContrast,options.edgeContrast || 0);
                 gl.uniform1f(at.tintGain,options.tintGain || 0);
+                gl.uniform1f(at.neutralShade,options.shade || 0);
                 const c=options.crystal;
                 if(c) {
                     gl.uniform1f(at.pixelDensity,density);
@@ -456,6 +481,7 @@ export function createPictureLens(surface,image,changed) {
                 if (layers.length) {
                     gl.uniform4fv(at['boxes[0]'],layers.flatMap(l=>l.bounds.map(v=>v*density)));
                     gl.uniform4fv(at['paints[0]'],layers.flatMap(l=>l.paint));
+                    gl.uniform2fv(at['tones[0]'],layers.flatMap(l=>l.tone ?? [1,0]));
                     gl.uniform1fv(at['rounds[0]'],layers.map(l=>l.radius*density));
                     gl.uniform1fv(at['blurs[0]'],layers.map(l=>l.blur*density));
                 }

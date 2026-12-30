@@ -45,13 +45,15 @@ export function bindDialog(face) {
     const releaseEdge = edge && bindEdge(dialog, portal,
         trigger?.querySelector('button') ?? document.querySelector(`[aria-controls="${id}"]`));
     // Entry transforms change screen bounds without firing ResizeObserver.
-    // Refit once at rest instead of updating the filter every frame.
+    // Also settle the final crop when a slide is interrupted.
     const settled = event => {
-        if (event.target === dialog && ['neo-dialog-enter','neo-edge-enter'].includes(event.animationName)) face.binding?.refresh();
+        if (event.target === dialog && ['enter','neo-edge-enter'].includes(event.animationName)) face.binding?.refresh();
     };
     dialog.addEventListener('animationend', settled);
+    dialog.addEventListener('animationcancel', settled);
     return () => {
         dialog.removeEventListener('animationend', settled);
+        dialog.removeEventListener('animationcancel', settled);
         releaseEdge?.();
         theme.disconnect();
         delete face.neoAnchor;

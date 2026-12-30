@@ -1,0 +1,93 @@
+<div class="store-settings">
+    <Card Class="store-profile">
+        <h2><LucideIcon Name="store" Size="18" />Store profile</h2>
+        <div class="store-fields">
+            <div>
+                <label for="store-name">Store name</label>
+                <Input Id="store-name" InteractionMode="InteractionMode.Browser" @bind-Value="Draft.Name" ValueRevision="@Revision"
+                       UpdateOn="InputUpdateMode.Input" DebounceDelay="0" Required />
+            </div>
+            <div>
+                <label for="store-email">Contact email</label>
+                <Input Id="store-email" Type="InputType.Email" InteractionMode="InteractionMode.Browser" @bind-Value="Draft.Email" ValueRevision="@Revision"
+                       UpdateOn="InputUpdateMode.Input" DebounceDelay="0" Required />
+            </div>
+        </div>
+    </Card>
+    <Card Class="store-alerts">
+        <h2><LucideIcon Name="bell" Size="18" />Order alerts</h2>
+        <div class="store-row">
+            <label for="store-orders">New orders<small>Notify me when a customer checks out.</small></label>
+            <Switch Id="store-orders" AriaLabel="New orders" @bind-Checked="Draft.Orders" />
+        </div>
+        <div class="store-row">
+            <label for="store-stock">Low inventory<small>Flag prints with fewer than 10 copies left.</small></label>
+            <Switch Id="store-stock" AriaLabel="Low inventory" @bind-Checked="Draft.Stock" />
+        </div>
+    </Card>
+    <Card Class="store-reports">
+        <h2><LucideIcon Name="chart-no-axes-column" Size="18" />Sales reports</h2>
+        <div class="store-row">
+            <label for="@(Liquid ? null : "store-schedule")" id="schedule-label">Email summary<small>Send a sales breakdown to the contact email.</small></label>
+            @if (Liquid)
+            {
+                <StudioPositioning />
+                <Select TValue="string" InteractionMode="InteractionMode.Browser" InteractionRevision="@Revision" @bind-Value="Draft.Schedule">
+                    <SelectTrigger aria-labelledby="schedule-label"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                        @foreach (var period in Schedules)
+                        {
+                            <SelectItem TValue="string" Value="@period" Text="@period">@period</SelectItem>
+                        }
+                    </SelectContent>
+                </Select>
+            }
+            else
+            {
+                <select id="store-schedule" @bind="Draft.Schedule">
+                    @foreach (var period in Schedules)
+                    {
+                        <option>@period</option>
+                    }
+                </select>
+            }
+        </div>
+        <div class="store-actions">
+            <span role="status">@(Invalid ? "Check name and email" : Changed ? "Unsaved changes" : Saved ? "Saved in this demo" : "Demo only")</span>
+            <Button Variant="ButtonVariant.Secondary" OnClick="Revert" Disabled="@(!Changed)">Revert</Button>
+            <Button OnClick="Save" Disabled="@(Invalid || !Changed)">Save changes</Button>
+        </div>
+    </Card>
+</div>
+
+@code {
+    [Parameter] public bool Liquid { get; set; }
+    private static readonly string[] Schedules = ["Daily", "Weekly", "Monthly", "Off"];
+    private sealed record Preferences
+    {
+        public string? Name { get; set; } = "Northlight Prints";
+        public string? Email { get; set; } = "hello@northlight.example";
+        public bool Orders { get; set; } = true;
+        public bool Stock { get; set; }
+        public string Schedule { get; set; } = "Weekly";
+    }
+    private Preferences Snapshot = new(), Draft = new();
+    private bool Saved;
+    private long Revision;
+    private bool Changed => Snapshot != Draft;
+    private static readonly System.ComponentModel.DataAnnotations.EmailAddressAttribute Email = new();
+    private bool Invalid => string.IsNullOrWhiteSpace(Draft.Name) || string.IsNullOrWhiteSpace(Draft.Email) || !Email.IsValid(Draft.Email);
+
+    private void Save()
+    {
+        if (Invalid) return;
+        Snapshot = Draft with { };
+        Saved = true;
+    }
+
+    private void Revert()
+    {
+        Draft = Snapshot with { };
+        Revision++;
+    }
+}
