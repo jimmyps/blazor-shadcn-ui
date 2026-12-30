@@ -245,11 +245,16 @@
             _focusTrap = null;
         }
 
-        if (_scrollLockCleanup != null)
+        // Closing and disposal can overlap. Claim the lock before the first await.
+        if (_scrollLockCleanup is { } scrollLock)
         {
-            try { await _scrollLockCleanup.InvokeVoidAsync("apply"); } catch { }
-            await _scrollLockCleanup.DisposeAsync();
             _scrollLockCleanup = null;
+            try
+            {
+                await scrollLock.InvokeVoidAsync("apply");
+                await scrollLock.DisposeAsync();
+            }
+            catch { }
         }
 
         if (_drawerModule != null && _snapInitialized)

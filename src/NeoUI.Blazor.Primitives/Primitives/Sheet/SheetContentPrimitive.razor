@@ -167,19 +167,19 @@
             _focusTrap = null;
         }
 
-        // Unlock body scroll
-        if (_scrollLockCleanup != null)
+        // Closing and disposal can overlap. Claim the lock before the first await.
+        if (_scrollLockCleanup is { } scrollLock)
         {
+            _scrollLockCleanup = null;
             try
             {
-                await _scrollLockCleanup.InvokeVoidAsync("apply");
+                await scrollLock.InvokeVoidAsync("apply");
+                await scrollLock.DisposeAsync();
             }
             catch
             {
                 // Cleanup may already be disposed
             }
-            await _scrollLockCleanup.DisposeAsync();
-            _scrollLockCleanup = null;
         }
 
         _isInitialized = false;
