@@ -4,14 +4,21 @@
     Wraps the HoverCardContent primitive with shadcn/ui styling.
 *@
 
-<HoverCardContentPrimitive Side="@Side"
-                                                      Align="@Align"
-                                                      Offset="@Offset"
-                                                      class="@CssClass">
-    @ChildContent
+<HoverCardContentPrimitive class="@CssClass" Side="@Side" Align="@Align" Offset="@Offset"
+    data-neo-chrome="@(Liquid ? "panel" : null)" data-neo-material="@(Liquid ? "Liquid" : null)"
+    data-neo-hint="@(Liquid ? "hovercard" : null)" data-neo-anchor="@(Liquid ? Context?.TriggerId : null)">
+    @if (Liquid)
+    {
+        <neo-material-face data-panel aria-hidden="true" inert></neo-material-face>
+    }
+    <CascadingValue Value="Material">@ChildContent</CascadingValue>
 </HoverCardContentPrimitive>
 
 @code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private bool Liquid => Material == MaterialPreset.Liquid;
+    [CascadingParameter] private HoverCardContext? Context { get; set; }
+
     /// <summary>
     /// The child content to render inside the hover card.
     /// </summary>

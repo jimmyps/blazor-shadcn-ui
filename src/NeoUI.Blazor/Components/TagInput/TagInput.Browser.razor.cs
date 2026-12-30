@@ -23,7 +23,9 @@ public partial class TagInput
     private string[] AcceptedBrowserValues() => (AcceptedTagsAccessor != null ? AcceptedTagsAccessor() : TagsExpression != null ? TagsExpression.Compile().Invoke() : Tags ?? _currentTags)?.ToArray() ?? [];
     private object BrowserOptions => new { triggers = (int)AddTrigger, maxTags = MaxTags, maxLength = MaxTagLength, duplicates = AllowDuplicates,
         suggestions = Suggestions?.ToArray() ?? [], search = OnSearchSuggestions != null, debounce = Math.Max(0,SuggestionDebounceMs),
-        contentId = _contentId, removeLabel = Localizer["TagInput.RemoveTag", "{tag}"], badgeClass = Variant == TagInputVariant.Outline ? "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs" : "inline-flex items-center gap-1 rounded-md bg-secondary text-secondary-foreground px-2 py-0.5 text-xs" };
+        contentId = _contentId, removeLabel = Localizer["TagInput.RemoveTag", "{tag}"], badgeClass = TagBadgeVariant == BadgeVariant.Outline
+            ? "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs"
+            : "inline-flex items-center gap-1 rounded-md bg-secondary text-secondary-foreground px-2 py-0.5 text-xs neo-embedded-badge" };
     private async Task ChangeBrowser(string[] values)
     {
         var revision = InteractionRevision;

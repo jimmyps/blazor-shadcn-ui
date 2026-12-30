@@ -52,6 +52,7 @@ public partial class TagInput : ComponentBase, IAsyncDisposable
     private bool _lastSuggestionsOpen;
     private int _lastSuggestionIndex = -1;
     private bool _lastDisabled;
+    private MaterialPreset _lastMaterial;
     private int _lastTagsCount = -1;
 
     // ── Remove handler cache ───────────────────────────────────────────
@@ -205,6 +206,7 @@ public partial class TagInput : ComponentBase, IAsyncDisposable
             _lastSuggestionsOpen != _suggestionsOpen ||
             _lastSuggestionIndex != _suggestionIndex ||
             _lastDisabled != Disabled ||
+            _lastMaterial != Material ||
             _lastTagsCount != _currentTags.Count;
 
         if (changed)
@@ -213,6 +215,7 @@ public partial class TagInput : ComponentBase, IAsyncDisposable
             _lastSuggestionsOpen = _suggestionsOpen;
             _lastSuggestionIndex = _suggestionIndex;
             _lastDisabled = Disabled;
+            _lastMaterial = Material;
             _lastTagsCount = _currentTags.Count;
         }
         return changed;

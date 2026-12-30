@@ -6,6 +6,8 @@
 </CascadingValue>
 
 @code {
+    [CascadingParameter(Name = "ParentDialog")] private DialogContext? ParentDialog { get; set; }
+
     private DialogContext _context = new();
     private UseControllableState<bool> _state = null!;
 
@@ -69,6 +71,8 @@
 
     protected override void OnParametersSet()
     {
+        _context.Parent = ParentDialog;
+
         // Update controlled value if it changed
         if (_state.IsControlled && Open.HasValue)
         {

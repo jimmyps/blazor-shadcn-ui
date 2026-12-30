@@ -26,7 +26,7 @@ The [lab views](glass.md#component-lab) exercise the normal controls under the s
 
 - **Switch, Slider and RangeSlider.** Blazor renders the resting track, thumb and initial values inside `neo-field-face`. The motion module reuses those nodes, so a delayed download leaves control sizes and positions unchanged. The switch, native range input and both range handles retain their original bindings, steps and accessibility. The moving lens filters the local track using the same packed displacement map and motion code as the camera study. It needs no WebGL context. Only the active horizontal range handle uses the filter. A vertical pair uses lift without refraction. Reduced motion and reduced transparency suppress the dynamic lens.
 - **Tabs and choices.** Horizontal Tabs use the existing selection overlay, tracking `aria-selected`. Vertical tabs retain the standard presentation. ButtonGroup uses one surface, with independent button press feedback. RadioGroupItem and Checkbox keep their checked, mixed and disabled semantics. The extra decoration is inert.
-- **Floating panels.** Select, Popover, DropdownMenu, ContextMenu and their menu branches retain the existing portal controllers. A force-mounted Liquid panel observes its open state and binds a surface on demand. The trigger's scope supplies palette and material tokens where its ID is available. Opening animates the face and fades content on one timeline. Liquid Select lists, dropdown menus and context menus fade in place, including submenus. Their portals stop taking input immediately and release the glass after the fade. Select starts its opacity and visibility transitions together on the next frame so that updating the selected value leaves the fade duration intact. Popover returns to the trigger using a temporary inert sheet with no menu IDs or live controls. The mobile Select drawer continues to use Drawer. Custom AsChild triggers keep their own presentation.
+- **Floating panels.** Select, Popover, DropdownMenu, ContextMenu and their menu branches retain the existing portal controllers. A force-mounted Liquid panel observes its open state and binds a surface on demand. The trigger's scope supplies palette and material tokens where its ID is available. Opening animates the face and fades content on one timeline. All floating Liquid panels fade in place on close, including Popover, Combobox, MultiSelect, DatePicker, Select and nested menus. Their portals stop taking input immediately and release the glass after the fade. Matched-width panels retain their trigger width through dismissal, even when a selection rerenders the wrapper. Select starts its opacity and visibility transitions together on the next frame so that updating the selected value leaves the fade duration intact. The mobile Select drawer continues to use Drawer. Custom AsChild triggers keep their own presentation.
 
 Set `--neo-liquid-switch-on`, `--neo-liquid-switch-off` and `--neo-liquid-slider-fill` for track colors. The lab exports the other field, choice and panel tokens under **Theme CSS**. In particular, `--neo-liquid-panel-open` and `--neo-liquid-panel-close` are independent durations. Use `0ms` to disable either animation. New settings can inherit the base light values or override them locally in dark mode.
 
@@ -38,7 +38,7 @@ In [Application](/experiments/neoui?demo=application), scroll the store or press
 | --- | --- | --- | --- | --- | --- |
 | Standard | 60px | Opaque theme background | — | — | — |
 | Liquid | 60px | 55% / 65% | 9px | 8px | 100% |
-| Floating | 56px | 40% / 58% | 6px | 10px | 110% |
+| Floating | 56px | 40% / 58% | 6px | 14px | 110% |
 
 ```razor
 <AppProvider Material="MaterialPreset.Liquid">
@@ -58,6 +58,100 @@ Standard exposes the fill, accent mix and bottom border width. Set `ShowBorder="
 Native SVG follows the browser backdrop. For WebGL 2, place the sticky header and local pictures in the same scroll container and mark each source with `data-glass-backdrop="local"`. The renderer reuses the picture texture as the crop moves. Over ordinary page content without a registered picture it uses CSS frost. Shallow AppBars allow up to 1920 CSS pixels of width within the existing 180,000 pixel area limit. Reduced transparency, increased contrast and forced colors use a solid surface.
 
 Run `node --test tests/browser/materials-appbar.spec.mjs` with `NEOUI_DEMO_URL` set to the running demo. Set `NEOUI_WEBKIT=1` to repeat in WebKit.
+
+### Sidebars
+
+Under a Liquid provider, `Sidebar` defaults to `SidebarTreatment.Liquid`. Choose the layout with `SidebarProvider.Variant` and the surface with `Sidebar.Treatment`. Other material providers keep their existing Sidebar styles.
+
+```razor
+<SidebarProvider Variant="SidebarVariant.Inset">
+    <Sidebar Treatment="SidebarTreatment.Floating" aria-label="Store">
+        <SidebarContent>
+            <SidebarMenuButton Href="/orders">Orders</SidebarMenuButton>
+        </SidebarContent>
+    </Sidebar>
+    <SidebarInset>
+        <SidebarTrigger />
+    </SidebarInset>
+</SidebarProvider>
+```
+
+| Treatment | Light tint | Dark tint | Appearance |
+| --- | --- | --- | --- |
+| Standard | Opaque | Opaque | Fill, accent mix and divider, no lens |
+| Liquid | 72% | 78% | Edge to edge with 10px frost |
+| Floating | 62% | 70% | 12px inset, 24px corners, 14px rim and 9px frost |
+
+In [Application](/experiments/neoui?demo=application), choose **Navigation → Sidebar**. Each treatment remembers its own width, icon rail width, item radius and selection tint. The glass treatments also expose rim, refraction, renderer and lighting settings. Reset and CSS export target the selected surface. The playground starts with Floating on both surfaces and limits the expanded sidebar to 36% of the preview width on narrow screens.
+
+```css
+:root [data-neo-sidebar=Floating] { --neo-sidebar-width: 220px; --neo-sidebar-tint: 55%; }
+:root.dark [data-neo-sidebar=Floating] { --neo-sidebar-tint: 72%; }
+```
+
+The navigation button switches between expanded and compact navigation on desktop. On mobile it opens the existing Sheet. The Blazor sheet uses its own lens for the sidebar so blur is applied once. WebGL 2 refracts registered artwork where it overlaps the sidebar and uses live frost over the remaining content. Tall rails can reach 1200 CSS pixels within the shared 180,000 pixel limit. Oversized surfaces fall back to CSS frost.
+
+### Search and static bars
+
+In [Application](/experiments/neoui?demo=application), select **Search**. Put a `SearchBar` in the `SearchContent` slot to reuse the AppBar face. Render it outside the slot for its own floating lens. Both support `@bind-Value`, optional `Open` / `OpenChanged`, and an optional `OnVoice` callback. The application owns recording permissions, filtering and whether to retain the query.
+
+```razor
+<AppBar Title="Prints" Treatment="AppBarTreatment.Floating">
+    <SearchContent>
+        <SearchBar @bind-Value="query" Placeholder="Find prints" />
+    </SearchContent>
+</AppBar>
+```
+
+The integrated search reserves room for one trailing action by default. Set `--neo-search-trailing` on the header when using a wider action group. The two motion tokens are `--neo-appbar-search-open` and `--neo-appbar-search-close`. Reduced motion skips the transition.
+
+[Pill & toolbar](/experiments/neoui?demo=bars) uses the built-in `SidebarPillNav`. Set `CollapsedMode="SidebarCollapsedMode.Pill"` on SidebarProvider. Place each SplitButton inside a `SidebarPillNavItem AsChild` and put search and account actions in `TrailingContent`. The pill uses Floating AppBar tokens on `[data-sidebar=pill-nav]` and a single 14px lens. The example opens Spotlight with commands scoped to the store.
+
+Add `<SelectionIndicator Hover HoverTarget="[role^=menuitem]" />` after the items in a dropdown. For Select, use `Selector="[data-state=checked]"` and `HoverTarget="[role=option]"`. This keeps the moving highlight independent from the checkmark. Controls with their own Liquid selection face continue to own their highlight.
+
+### Toolbars
+
+In [Pill & toolbar](/experiments/neoui?demo=bars), choose **Toolbar** to compare Single, Grouped and Split layouts with icons, text, or both. Mixed shows labels on selected actions. Choose Prints to see the back action. On a narrow screen leave room for longer labels or let the groups wrap.
+
+`Toolbar` groups independently tabbable actions under a required accessible label. Put a `Button` with `Variant="ButtonVariant.Ghost"` directly inside the toolbar to share its glass and retain individual press feedback. Use `Size="ButtonSize.Icon"` and `AriaLabel` on icon-only actions. Labeled buttons size to their contents. Each floating group casts one shadow and draws one lens.
+
+```razor
+<div class="flex items-end justify-between">
+    <Toolbar Label="Navigation">
+        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="Back" OnClick="GoBack">
+            <LucideIcon Name="chevron-left" Size="20" />
+        </Button>
+    </Toolbar>
+    <Toolbar Label="Document actions">
+        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" AriaLabel="Refresh" OnClick="Refresh">
+            <LucideIcon Name="refresh-cw" Size="20" />
+        </Button>
+        <Button Variant="ButtonVariant.Ghost" OnClick="Share">
+            <LucideIcon Name="share" Size="18" /> Share
+        </Button>
+    </Toolbar>
+</div>
+```
+
+Position each toolbar through its parent. The floating toolbar shares the AppBar optics. Scope the following settings to `[data-neo-toolbar][data-neo-appbar=Floating]` to adjust it independently of the header and navigation pill.
+
+| Toolbar setting | CSS variable | Default |
+| --- | --- | --- |
+| Bar height | `--neo-appbar-height` | 44px |
+| Corner radius | `--neo-appbar-radius` | 22px |
+| Action spacing | `--neo-appbar-item-gap` | 16px |
+| Group side padding | `--neo-appbar-group-padding` | 5px per side |
+| Highlight inset | `--neo-appbar-highlight-inset` | 2px on all sides |
+
+Two or more direct buttons receive group padding. Three icon buttons form a 174 × 44px pill with centers 60px apart. A single icon stays circular at 44 × 44px. The inset leaves equal space above and below the hover and press highlight while keeping the entire button tappable.
+
+### Compact overlays and compound inputs
+
+[Compact overlays](/experiments/neoui?demo=compact) exposes the `--neo-liquid-tooltip-`, `--neo-liquid-hovercard-` and `--neo-liquid-toast-` prefixes. Each accepts `tint`, `frost`, `radius` and `rim-width`. Place variables on the trigger scope for portaled hints and on the toast host for notifications. Popup positioning, trigger delays and dismissal stay with the interaction primitives.
+
+[Form controls](/experiments/neoui?demo=forms) uses the popover trigger and panel for Combobox, MultiSelect and DatePicker. The embedded date grid is transparent. Standalone Calendar uses Card optics. InputGroup and TagInput share one anchored editor face per group. DateInput and TimeInput use the same face when their picker button is enabled. An editable field keeps its normal focus preset until its popup opens. While expanded, the face takes the same shallow inset as an open picker. Closing restores the preset if focus remains. Try typing “sun” in Tags, then press Escape.
+
+In light mode, **Form controls → Fields → Embedded badges** adjusts the foreground mix and inner border opacity separately for TagInput and MultiSelect. Both use the theme foreground over the glass already painted by the field. Shared defaults are `--neo-liquid-badge-ink` (8%) and `--neo-liquid-badge-border` (6%). Override them locally with `--neo-liquid-tag-badge-ink`, `--neo-liquid-tag-badge-border`, `--neo-liquid-multiselect-badge-ink` and `--neo-liquid-multiselect-badge-border`. Dark mode, outlined tags, custom tag templates and standalone badges retain their own styles.
 
 ### Floating panels
 
@@ -87,7 +181,7 @@ In **Dialogs → Controls → Surface**, dark mode uses a 22% rim and keeps the 
 
 Under **Focus style**, `--neo-liquid-dialog-control-editor-focus-white` sets the white mix for the focus layer independently (8% in dark mode). Try 0% for the base color. **Surface tint** sets the opacity of that layer (50% by default). All three white mixes start at 0% in light mode.
 
-Dialog and AlertDialog use NeoUI’s fade and zoom with cubic-out easing. The panel starts at 75% for Dialog and 90% for AlertDialog. Both exit to 95%. The panel takes 300ms each way and the backdrop fades over 200ms. **Dialog motion** sets `open`, `close` and `scale` independently for each Liquid profile. The closed panel is inert until the portal finishes its exit. Keep the dialog mounted and bind `Open` to allow dismissal to animate. Reduced motion skips both animations. Forced colors, reduced transparency and increased contrast use solid surfaces.
+Dialog and AlertDialog use NeoUI’s fade and zoom with cubic-out easing. The panel starts at 75% for Dialog and 90% for AlertDialog. Both exit to 95%. The panel takes 300ms each way and the backdrop fades over 200ms. **Dialog motion** sets `open`, `close` and `scale` independently for each Liquid profile. The closed panel is inert until the portal finishes its exit. If a parent and nested alert close together, both panels and both backdrops start their exits together. Focus returns to the outer launcher. Dismissing just the alert returns focus to its trigger inside the dialog. Keep the dialog mounted and bind `Open` to allow dismissal to animate. Reduced motion skips both animations. Forced colors, reduced transparency and increased contrast use solid surfaces.
 
 Centered Liquid dialogs fit the lens to the final layout dimensions before the zoom. During the fade the panel filters the page directly, since its opacity isolates descendant filters. After entry the same filter moves to the decorative face so embedded controls can sample the glass. The portal and its animation timing are unchanged.
 
@@ -123,7 +217,8 @@ Classic omits the material hooks. Sculpted, Frosted and Liquid share the followi
 | Fixed BottomNav | 12px side and bottom insets plus the bottom safe area, 640px maximum width, centered. |
 | ButtonGroup | 16px outer radius from `--neo-liquid-group-radius`. The 4px inset on pressed choices is Liquid-only. |
 | RadioGroupItem and Checkbox | 22px square from `--neo-liquid-choice-size`. Checkbox uses a 7px radius from `--neo-liquid-check-radius`. |
-| Select, DropdownMenu and Popover triggers | Pill corners from `--neo-liquid-trigger-radius` (999px). Custom AsChild triggers retain their styling. |
+| Liquid Select, Combobox, MultiSelect and picker triggers | At rest, use the same glass and radius as text fields (`--neo-liquid-editor-radius`, 14px). Set `--neo-liquid-trigger-radius` to override the corners. An open popup uses the recessed state. |
+| DropdownMenu and ordinary Popover triggers | Pill corners from `--neo-liquid-trigger-radius` (999px). Custom AsChild triggers retain their styling. |
 | Floating panels, including context menus and submenus | 19px radius from `--neo-liquid-panel-radius`. Only Liquid derives the highlight radius from the panel inset. |
 | Keyboard focus | 2px outline with 3px offset on material buttons, −3px on bar items and 4px on switch and slider controls. |
 
@@ -131,9 +226,9 @@ Classic omits the material hooks. Sculpted, Frosted and Liquid share the followi
 
 In the Overlays lab at `/experiments/neoui?demo=overlays`, open **Press & stretch → Press style**. Hold the location selector, then release it to open the menu. The same setting appears in Button & Toggle and Choices. Theme CSS exports the choice and any dark override.
 
-Set `--neo-liquid-press-style` on the theme, a subtree or an individual control. The default `auto` uses `recessed` on Select and `elastic` on the other Liquid buttons. Elastic uses the pointer profile and stretch settings. Recessed uses an inset shadow, a lower reflection and slight compression. The open trigger keeps a shallower inset until dismissal. Select shows one outline on keyboard focus in either style.
+Set `--neo-liquid-press-style` on the theme, a subtree or an individual control. The default `auto` uses `recessed` for Select, Combobox, MultiSelect, DatePicker, DateRangePicker, TimePicker and ColorPicker. Other Liquid buttons retain `elastic` feedback, including menu and general popover actions. Elastic uses the pointer profile and stretch settings. Recessed uses an inset shadow, a lower reflection and slight compression. The open trigger keeps a shallower inset until dismissal. Select shows one outline on keyboard focus in either style.
 
-The **Press & stretch** sliders preserve the original recessed appearance at their defaults. With Auto selected, use Overlays to tune Select. Choose Recessed to tune any supported button.
+The **Press & stretch** sliders preserve the original recessed appearance at their defaults. With Auto selected, use **Overlays → Triggers** or **Form controls → Fields** to tune picker feedback. Choose Recessed to tune any supported button.
 
 | Setting | CSS variable | Default | Range and effect |
 |---|---|---|---|
@@ -178,7 +273,7 @@ Use [the demo theme](../../demo/NeoUI.Demo.Shared/wwwroot/styles/theme.css) as a
     --neo-liquid-rim-width: 10px;
     --neo-liquid-bend: 200%;
     --neo-liquid-zoom: 150%;
-    --neo-liquid-nav-rim-width: 10px;
+    --neo-liquid-nav-rim-width: 14px;
     --neo-liquid-nav-zoom: 110%;
     --neo-liquid-panel-rim-width: 10px;
     --neo-liquid-panel-zoom: 100%;
@@ -252,7 +347,7 @@ Standard controls and the Full Liquid treatment use 200% bend, 55% depth and 140
 
 | Surface | Width | Zoom |
 | --- | --- | --- |
-| BottomNav in Nav & segments | `nav-rim-width` 10px | `nav-zoom` 110% |
+| BottomNav in Nav & segments | `nav-rim-width` 14px | `nav-zoom` 110% |
 | Standard controls, including segmented bars and popup triggers | `rim-width` 10px | `zoom` 150% |
 | Floating panels, including nested menus | `panel-rim-width` 10px | `panel-zoom` 100% |
 | Liquid Card in Containers | `card-rim-width` 12px | `card-zoom` 100% |
@@ -308,7 +403,7 @@ Use `--neo-liquid-card-*` for the Card face. To adjust only the controls inside 
 
 In **Containers** the same album, input, segmented control and buttons stay mounted while comparing four sets of CSS variables. Controls start with **Full Liquid** in light mode and **Subtle glass** in dark mode. Each mode remembers its own treatment selection. The Card uses a 12px rim, 9px frost, 80% pale backdrop contrast and 60% tint. In light mode the lamp uses 315°, 89% intensity and a 6px bevel. Its shadow uses a 22px offset, 12px depth and 30% intensity. Dark mode disables the lamp, sets its stored intensity to 50% and uses 68% tint and 32% rim strength.
 
-In light mode, embedded controls keep the regular Liquid optics with 15% pale backdrop contrast. In dark mode, Subtle glass uses 36% tint, 2px frost, a 4px rim at 16% strength, 85% bend and 100% zoom. The 22px button radius stays the same. Standalone controls retain 90% pale backdrop contrast. Override `--neo-liquid-tint-contrast` on `[data-neo-card=Liquid]` to change the embedded treatment. The Notifications example keeps its separate profile.
+In light mode, embedded controls use 15% pale backdrop contrast as a base. Fields and buttons have independent overrides. In dark mode, Subtle glass uses 36% tint, 2px frost, a 4px rim at 16% strength, 85% bend and 100% zoom. The 22px button radius stays the same. Standalone controls retain 90% pale backdrop contrast. Override `--neo-liquid-tint-contrast` on `[data-neo-card=Liquid]` to change the embedded treatment. The Notifications example keeps its separate profile.
 
 | Embedded treatment | Rendering |
 | --- | --- |
@@ -372,9 +467,9 @@ In light mode, apply a class to one button or a group such as a dialog footer. A
 
 | Class | Appearance | Default use |
 | --- | --- | --- |
-| `neo-glass-adaptive` | Picks up the backdrop hue and adds shade near white | Cards and their launchers, including popup triggers |
+| `neo-glass-adaptive` | Picks up the backdrop hue and adds shade near white | Cards, launchers, Dialog, AlertDialog, Sheet and Drawer |
 | `neo-glass-clear` | Light tint with no added shade or contrast boost | Optional for toolbar controls |
-| `neo-glass-muted` | Mixes 32% of the theme foreground into the translucent button fill | Dialog, AlertDialog, Sheet and Drawer interiors |
+| `neo-glass-muted` | Mixes 32% of the theme foreground into the translucent button fill | Optional for actions that need a consistent gray tint |
 
 ```razor
 <DialogFooter Class="neo-glass-muted">
@@ -386,7 +481,18 @@ In light mode, apply a class to one button or a group such as a dialog footer. A
 
 In the Component Lab, select **Liquid** and **Light**, then find **Neutral buttons** in **Button & Toggle** or **Floating controls**, under **Triggers** in **Overlays**, or under **Controls** in **Dialogs**, **Sheet & Drawer** or **Containers**. Containers offers these choices for Full Liquid and Subtle glass. Dialog and AlertDialog share their control settings. Sheet and Drawer have independent settings.
 
-On Cards, Adaptive uses 90% **Neutral button backdrop contrast** (`--neo-liquid-button-tint-contrast`) independently of the 15% field setting. **Shade on near-white backgrounds** (`--neo-liquid-button-shade`) adds up to 10% shading on pale neutrals. The optical renderers fade that shade as the refracted color gains chroma. With CSS frost, light buttons with a tapered rim use a translucent foreground mix because CSS cannot measure the underlying chroma. **Neutral button foreground mix** (`--neo-liquid-button-ink`) starts at 0% for Adaptive and Clear. Changing one of these sliders creates a custom mix. Choosing a preset restores just these three settings.
+In light mode, Liquid editors and picker triggers use **Field backdrop contrast** (`--neo-liquid-field-tint-contrast`, 90%). Adaptive neutral buttons have an independent **Neutral button backdrop contrast** (`--neo-liquid-button-tint-contrast`, 90%). The resting shade depends on the container.
+
+| Container | Field shade (`--neo-liquid-field-shade`) | Neutral button shade (`--neo-liquid-button-shade`) |
+| --- | --- | --- |
+| Card | 6% | 10% |
+| Dialog, AlertDialog, Sheet and Drawer | 8% | 14% |
+
+In the four overlays, a colored backdrop receives the same shade as a neutral one of equivalent brightness. The controls retain the refracted hue. In the Component Lab, choose **Controls** and adjust **Field shade** or **Neutral button shade**. Focused fields keep the standard 6% under the focus effect. Keyboard-focused neutral buttons keep the standard 10% limit. Both retain the standard color response.
+
+On Cards, the optical renderers reduce the shade as the backdrop gains color. Field shade fades between 2% and 6% channel spread. The CSS frost fallback uses a translucent foreground mix because CSS cannot measure the underlying color. Set field contrast to 0% to disable field shading and contrast adjustments.
+
+**Neutral button foreground mix** (`--neo-liquid-button-ink`) starts at 0% for Adaptive and Clear. Adjusting button contrast, shade or foreground mix creates a custom mix. Choosing a preset restores just these three settings.
 
 ### Text fields
 

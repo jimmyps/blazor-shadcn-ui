@@ -116,6 +116,9 @@ public class DefaultLocalizer : ILocalizer
 
         // ── Dialog / AlertDialog / Sheet / Drawer ────────────────────────────
         ["Dialog.Close"] = "Close",
+        ["SearchBar.Search"] = "Search",
+        ["SearchBar.Close"] = "Close search",
+        ["SearchBar.Voice"] = "Voice search",
 
         // ── Toast ────────────────────────────────────────────────────────────
         ["Toast.Close"] = "Close",

@@ -53,7 +53,12 @@ public class DialogContext : PrimitiveContextWithEvents<DialogState>
     /// <summary>
     /// Gets whether the dialog is currently open.
     /// </summary>
-    public bool IsOpen => State.IsOpen;
+    public bool IsOpen => State.IsOpen && Parent?.IsOpen != false;
+
+    // A closing DialogBody freezes its last content, including the nested
+    // Open binding. The separate child portal still reads this live ancestry
+    // in the same host render, without evaluating a cleared parent model.
+    internal DialogContext? Parent { get; set; }
 
     // Only an already-mounted, animated portal may render its closed state.
     internal Action? CompleteExit { get; set; }

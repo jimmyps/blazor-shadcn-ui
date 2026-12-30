@@ -2,55 +2,160 @@
 @inject IJSRuntime JS
 
 <StudioPositioning />
-<div class="application-scroll" role="region" aria-label="Store preview" tabindex="0" @ref="Viewport">
+<div class="application-scroll" style="@SideStyle" role="region" aria-label="Store preview" tabindex="0" @ref="Viewport">
     <div class="application-header">
-        <AppBar Treatment="Treatment" Style="@BarStyle" Class="store-bar">
-            <StartContent>
-                <Sheet Side="SheetSide.Left" @bind-Open="MenuOpen">
-                    <SheetTriggerPrimitive aria-label="Store navigation" OnClick="Pause">
-                        <LucideIcon Name="menu" Size="20" />
-                    </SheetTriggerPrimitive>
-                    <SheetContent Class="studio-edge-panel edge-compact">
-                        <SheetHeader>
-                            <SheetTitle>Northlight</SheetTitle>
-                            <SheetDescription>Store navigation</SheetDescription>
-                        </SheetHeader>
-                        <nav class="store-menu" aria-label="Store sections">
-                            <button @onclick="Restart"><LucideIcon Name="layout-dashboard" Size="17" /> Overview</button>
-                            <button @onclick="ShowCatalog"><LucideIcon Name="images" Size="17" /> Prints</button>
-                            <button @onclick="ToggleSearch"><LucideIcon Name="search" Size="17" /> Find prints</button>
-                        </nav>
-                    </SheetContent>
-                </Sheet>
-                <button aria-label="@(Playing ? "Pause" : "Play")" title="@(Playing ? "Pause scrolling" : "Play scrolling")" @onclick="Play">
-                    <LucideIcon Name="@(Playing ? "pause" : "play")" Size="17" />
-                </button>
-            </StartContent>
-            <TitleContent>
-                @if (Searching)
+        <Sidebar Class="store-sidebar" Treatment="Side" Style="@SideStyle" aria-label="Store sidebar">
+            <SidebarHeader Class="store-brand">
+                <LucideIcon Name="store" Size="20" /><span>Workspace</span>
+                @if (Navigation.IsMobile)
                 {
-                    <input @ref="SearchBox" type="search" placeholder="Find prints" aria-label="Find prints" @bind="Query" @bind:event="oninput" @onkeydown="SearchKey" />
+                    <button type="button" aria-label="Close navigation" @onclick="() => Navigation.SetOpenMobile(false)">
+                        <LucideIcon Name="x" Size="18" />
+                    </button>
                 }
-                else
+                else if (Pills && Navigation.IsOpen)
                 {
-                    <button class="store-wordmark" aria-label="Back to top" @onclick="Restart">Northlight</button>
+                    <SidebarTrigger aria-label="Show navigation pill" OnClick="Pause"><LucideIcon Name="panel-left-close" Size="18" /></SidebarTrigger>
                 }
-            </TitleContent>
-            <RightContent>
-                <button aria-label="@(Searching ? "Close search" : "Search prints")" @onclick="ToggleSearch" @ref="SearchButton">
-                    <LucideIcon Name="@(Searching ? "x" : "search")" Size="19" />
-                </button>
-                <DropdownMenu InteractionMode="InteractionMode.Browser">
-                    <DropdownMenuTriggerPrimitive class="store-avatar" aria-label="Store profile" @onfocus="Pause">JD</DropdownMenuTriggerPrimitive>
-                    <DropdownMenuContent>
-                        <DropdownMenuItem OnClick="ShowUpdates" Class="gap-2"><LucideIcon Name="bell" Size="16" /> Notifications</DropdownMenuItem>
-                        <DropdownMenuItem OnClick="Restart" Class="gap-2"><LucideIcon Name="arrow-up" Size="16" /> Back to top</DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            </RightContent>
-        </AppBar>
+            </SidebarHeader>
+            <SidebarContent>
+                <nav aria-label="Store sections" class="store-menu">
+                    <SidebarMenuButton IsActive="@(!Searching && !Catalog)" aria-label="Overview" title="Overview" @onclick="Restart">
+                        <LucideIcon Name="layout-dashboard" /><span>Overview</span>
+                    </SidebarMenuButton>
+                    <SidebarMenuButton IsActive="@(Catalog && !Searching)" aria-label="Prints" title="Prints" @onclick="ShowCatalog">
+                        <LucideIcon Name="images" /><span>Prints</span>
+                    </SidebarMenuButton>
+                    <SidebarMenuButton IsActive="Searching" aria-label="Find prints" title="Find prints" @onclick="() => Pills ? OpenSpotlight() : SetSearch(true)">
+                        <LucideIcon Name="search" /><span>Find prints</span>
+                    </SidebarMenuButton>
+                </nav>
+            </SidebarContent>
+            <SidebarFooter>
+                <SidebarMenuButton Class="store-updates" aria-label="Store notifications" title="Notifications" @onclick="ShowUpdates">
+                    <LucideIcon Name="bell" /><span>Notifications</span>
+                </SidebarMenuButton>
+            </SidebarFooter>
+        </Sidebar>
+        <div class="store-header-stack">
+            @if (Pills)
+            {
+                <SidebarPillNav Class="store-pills" style="@PillStyle" InteractionMode="InteractionMode.Browser">
+                    <ChildContent>
+                        <SidebarPillNavItem AsChild>
+                            <SplitButton DropdownContentClass="store-pill-menu" AriaLabel="Overview" DropdownAriaLabel="Workspace menu" Size="ButtonSize.Icon"
+                                         Variant="@(!Catalog ? ButtonVariant.Default : ButtonVariant.Outline)" OnClick="Restart">
+                                <ChildContent><LucideIcon Name="layout-dashboard" Size="18" /></ChildContent>
+                                <DropdownContent>
+                                    <SplitButtonItem OnClick="Restart"><LucideIcon Name="layout-dashboard" Size="16" /> Overview</SplitButtonItem>
+                                    <SplitButtonItem OnClick="ShowUpdates"><LucideIcon Name="bell" Size="16" /> Notifications</SplitButtonItem>
+                                    <SplitButtonSeparator />
+                                    <DropdownMenuLabel>Storefront</DropdownMenuLabel>
+                                    <SplitButtonItem OnClick="ShowCatalog"><LucideIcon Name="images" Size="16" /> All prints</SplitButtonItem>
+                                    <SplitButtonItem OnClick="OpenSpotlight"><LucideIcon Name="search" Size="16" /> Spotlight</SplitButtonItem>
+                                    @MenuHighlight
+                                </DropdownContent>
+                            </SplitButton>
+                        </SidebarPillNavItem>
+                        <SidebarPillNavItem AsChild>
+                            <SplitButton DropdownContentClass="store-pill-menu" AriaLabel="Prints" DropdownAriaLabel="Print menu" Size="ButtonSize.Icon"
+                                         Variant="@(Catalog ? ButtonVariant.Default : ButtonVariant.Outline)" OnClick="ShowCatalog">
+                                <ChildContent><LucideIcon Name="images" Size="18" /></ChildContent>
+                                <DropdownContent>
+                                    @foreach (var print in Prints)
+                                    {
+                                        <SplitButtonItem OnClick="() => ShowPrint(print)">@print.Name</SplitButtonItem>
+                                    }
+                                    @MenuHighlight
+                                </DropdownContent>
+                            </SplitButton>
+                        </SidebarPillNavItem>
+                        <SidebarPillNavItem AsChild>
+                            <SplitButton DropdownContentClass="store-pill-menu" AriaLabel="Featured print" DropdownAriaLabel="Feature a print" Class="store-extra"
+                                         Size="ButtonSize.Icon" Variant="ButtonVariant.Outline" OnClick="() => ShowPrint(Featured)">
+                                <ChildContent><LucideIcon Name="star" Size="18" /></ChildContent>
+                                <DropdownContent>
+                                    <DropdownMenuLabel>Feature a print</DropdownMenuLabel>
+                                    @foreach (var print in Prints)
+                                    {
+                                        <SplitButtonItem OnClick="() => Feature(print)">
+                                            @if (print == Featured) { <LucideIcon Name="check" Size="16" /> }
+                                            @print.Name
+                                        </SplitButtonItem>
+                                    }
+                                    @MenuHighlight
+                                </DropdownContent>
+                            </SplitButton>
+                        </SidebarPillNavItem>
+                        <SidebarPillNavItem AsChild>
+                            <SplitButton DropdownContentClass="store-pill-menu" AriaLabel="Change print order" DropdownAriaLabel="Sort prints" Class="store-extra"
+                                         Size="ButtonSize.Icon" Variant="ButtonVariant.Outline" OnClick="() => Sort(!ByName)">
+                                <ChildContent><LucideIcon Name="sliders-horizontal" Size="18" /></ChildContent>
+                                <DropdownContent>
+                                    <SplitButtonItem OnClick="() => Sort(false)">Most sold</SplitButtonItem>
+                                    <SplitButtonItem OnClick="() => Sort(true)">Print name</SplitButtonItem>
+                                    @MenuHighlight
+                                </DropdownContent>
+                            </SplitButton>
+                        </SidebarPillNavItem>
+                    </ChildContent>
+                    <TrailingContent>
+                        <button type="button" aria-label="Open Spotlight" @onclick="OpenSpotlight"><LucideIcon Name="search" Size="19" /></button>
+                        <button type="button" aria-label="Store updates" class="store-bell" @onclick="ShowUpdates">
+                            <LucideIcon Name="bell" Size="18" /><span aria-hidden="true">1</span>
+                        </button>
+                        <DropdownMenu>
+                            <DropdownMenuTriggerPrimitive class="store-avatar" aria-label="Store profile">JD</DropdownMenuTriggerPrimitive>
+                            <DropdownMenuContent>
+                                <DropdownMenuItem OnClick="ShowUpdates">Notifications</DropdownMenuItem>
+                                <DropdownMenuItem OnClick="Restart">Back to top</DropdownMenuItem>
+                                @MenuHighlight
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </TrailingContent>
+                </SidebarPillNav>
+            }
+            else
+            {
+                <AppBar Treatment="Treatment" Style="@(BarStyle + (FloatingSearch ? null : SearchStyle))"
+                        SearchContent="@(FloatingSearch ? null : SearchControl)" Class="store-bar">
+                    <StartContent>
+                        <SidebarTrigger aria-label="Store navigation" aria-expanded="@(Navigation.IsOpen ? "true" : "false")" OnClick="Pause">
+                            <LucideIcon Name="@(Navigation.IsMobile ? "menu" : Navigation.Open ? "panel-left-close" : "panel-left-open")" Size="20" />
+                        </SidebarTrigger>
+                        <button aria-label="@(Playing ? "Pause" : "Play")" title="@(Playing ? "Pause scrolling" : "Play scrolling")" @onclick="Play">
+                            <LucideIcon Name="@(Playing ? "pause" : "play")" Size="17" />
+                        </button>
+                    </StartContent>
+                    <TitleContent>
+                        <button class="store-wordmark" aria-label="Back to top" @onclick="Restart">Northlight</button>
+                    </TitleContent>
+                    <RightContent>
+                        <DropdownMenu InteractionMode="InteractionMode.Browser">
+                            <DropdownMenuTriggerPrimitive class="store-avatar" aria-label="Store profile" @onfocus="Pause">JD</DropdownMenuTriggerPrimitive>
+                            <DropdownMenuContent>
+                                <DropdownMenuItem OnClick="ShowUpdates" Class="gap-2"><LucideIcon Name="bell" Size="16" /> Notifications</DropdownMenuItem>
+                                <DropdownMenuItem OnClick="Restart" Class="gap-2"><LucideIcon Name="arrow-up" Size="16" /> Back to top</DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </RightContent>
+                </AppBar>
+            }
+            @if (FloatingSearch) { @SearchControl }
+            @if (Searching)
+            {
+                <div class="store-results">
+                    <div class="store-section-heading">
+                        <h2>Search results</h2>
+                        <span role="status">@Results.Count() @(Results.Count() == 1 ? "print" : "prints")</span>
+                    </div>
+                    @foreach (var print in Results) { @PrintRow(print) }
+                    @if (!Results.Any()) { <p>No prints match “@Query”.</p> }
+                </div>
+            }
+        </div>
     </div>
-    @if (!Searching && !Catalog)
+    @if (!Catalog)
     {
         <img class="store-art" data-glass-backdrop="local" src="@Art(Featured)" alt="@Featured.Name" draggable="false" />
         <div class="store-summary">
@@ -69,41 +174,72 @@
             </div>
         </div>
     }
-    <div class="store-catalog" data-compact="@((Searching || Catalog) ? "true" : "false")">
+    <div class="store-catalog" inert="@Searching" data-compact="@(Catalog ? "true" : "false")">
         <div class="store-section-heading">
-            <h2>@(Searching ? "Search results" : "Top prints")</h2>
-            <span>@Results.Count() @(Results.Count() == 1 ? "print" : "prints")</span>
+            <h2>Top prints</h2>
+            <span>@Prints.Length prints</span>
         </div>
-        @foreach (var print in Results)
+        @foreach (var print in OrderedPrints)
         {
-            <button class="print-row" @key="print" @onclick="() => ShowPrint(print)">
-                <img src="@Art(print)" alt="" />
-                <span><strong>@print.Name</strong><small>@print.Collection</small></span>
-                <strong>@print.Sales sold</strong>
-                <LucideIcon Name="chevron-right" Size="16" />
-            </button>
+            @PrintRow(print)
         }
-        @if (!Results.Any()) { <p role="status">No prints match “@Query”.</p> }
     </div>
-    @if (!Searching)
+    @foreach (var print in Prints.Where(item => Catalog || item != Featured))
     {
-        @foreach (var print in Prints.Where(item => Catalog || item != Featured))
-        {
-            <img class="store-art" data-glass-backdrop="local" src="@Art(print)" alt="@print.Name" draggable="false" />
-            <div class="store-feature">
-                <div><small>@print.Collection</small><h2>@print.Name</h2></div>
-                <button @onclick="() => Feature(print)">Feature print <LucideIcon Name="arrow-up" Size="15" /></button>
-            </div>
-        }
+        <img class="store-art" data-glass-backdrop="local" src="@Art(print)" alt="@print.Name" draggable="false" />
+        <div class="store-feature" inert="@Searching">
+            <div><small>@print.Collection</small><h2>@print.Name</h2></div>
+            <button @onclick="() => Feature(print)">Feature print <LucideIcon Name="arrow-up" Size="15" /></button>
+        </div>
     }
-    <div class="studio-nav store-tabs">
-        <BottomNav Fixed="false" AriaLabel="Store tabs" ActiveTab="@(Searching ? "search" : Catalog ? "prints" : "store")"
-                   ActiveTabChanged="ChangeTab">
-            <BottomNavItem Value="store" Icon="store" Label="Store" />
-            <BottomNavItem Value="prints" Icon="images" Label="Prints" />
-            <BottomNavItem Value="search" Icon="search" Label="Search" />
-        </BottomNav>
-    </div>
+    @if (Pills)
+    {
+        <SpotlightCommandPalette @ref="Spotlight" CommandSelected="RunCommand">
+            <Commands>
+                <CommandGroup Heading="Workspace">
+                    <CommandItem Value="overview"><LucideIcon Name="layout-dashboard" Size="16" /> Overview</CommandItem>
+                    <CommandItem Value="prints"><LucideIcon Name="images" Size="16" /> All prints</CommandItem>
+                    <CommandItem Value="notifications"><LucideIcon Name="bell" Size="16" /> Notifications</CommandItem>
+                </CommandGroup>
+                <CommandSeparator />
+                <CommandGroup Heading="Feature a print">
+                    @foreach (var print in Prints)
+                    {
+                        <CommandItem Value="@print.File" SearchText="@($"{print.Name} {print.Collection}")">
+                            <LucideIcon Name="image" Size="16" /> @print.Name
+                        </CommandItem>
+                    }
+                </CommandGroup>
+            </Commands>
+        </SpotlightCommandPalette>
+        <div class="store-tools" data-layout="@Tools" data-labels="@Labels">
+            @if (Tools != ToolLayout.Grouped)
+            {
+                <Toolbar Label="Store navigation" Style="@BarStyle" Treatment="Treatment">
+                    @Tool(Catalog ? "Back" : "Top", Catalog ? "chevron-left" : "arrow-up", Restart, Tools == ToolLayout.Single)
+                </Toolbar>
+            }
+            @if (Tools != ToolLayout.Single)
+            {
+                <Toolbar Label="Store actions" Style="@BarStyle" Treatment="Treatment">
+                    @Tool(Playing ? "Pause" : "Play", Playing ? "pause" : "play", Play)
+                    @Tool("Alerts", "bell", ShowUpdates)
+                    @if (Catalog && Tools == ToolLayout.Grouped)
+                    {
+                        @Tool("Back", "chevron-left", Restart, true)
+                    }
+                    else
+                    {
+                        @Tool("Prints", "compass", ShowCatalog, true)
+                    }
+                </Toolbar>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="studio-nav store-tabs" inert="@Searching">@Tabs</div>
+    }
     @* Keep the declaration in the artwork scope. The portal still renders outside the scroller. *@
     <Dialog @bind-Open="DetailsOpen">
         <DialogContent Class="studio-modal" ShowClose="false">
@@ -129,8 +265,64 @@
 </div>
 
 @code {
+    [CascadingParameter] private SidebarContext Navigation { get; set; } = default!;
+    [Parameter] public SidebarTreatment Side { get; set; }
+    [Parameter] public string? SideStyle { get; set; }
     [Parameter] public AppBarTreatment Treatment { get; set; }
     [Parameter] public string? BarStyle { get; set; }
+
+    public enum ToolLayout { Single, Grouped, Split }
+    public enum ToolLabels { Icons, Both, Text, Mixed }
+    [Parameter] public ToolLayout Tools { get; set; }
+    [Parameter] public ToolLabels Labels { get; set; }
+    [Parameter] public bool Pills { get; set; }
+
+    private RenderFragment Tool(string label, string icon, Func<Task> action, bool showInMixed = false)
+    {
+        var iconOnly = Labels == ToolLabels.Icons || (Labels == ToolLabels.Mixed && !showInMixed);
+        return @<Button Variant="ButtonVariant.Ghost" Size="@(iconOnly ? ButtonSize.Icon : ButtonSize.Default)"
+                        AriaLabel="@label" OnClick="() => action()">
+            @if (Labels != ToolLabels.Text) { <LucideIcon Name="@icon" Size="@(iconOnly ? 21 : 17)" /> }
+            @if (!iconOnly) { <span>@label</span> }
+        </Button>;
+    }
+
+    [Parameter] public string? PillStyle { get; set; }
+    [Parameter] public bool FloatingSearch { get; set; }
+    [Parameter] public string? SearchStyle { get; set; }
+    private RenderFragment SearchControl => @<SearchBar Open="@Searching" OpenChanged="SetSearch" @bind-Value="Query"
+        Label="Search prints" Placeholder="Find prints" Style="@SearchStyle" />;
+    private RenderFragment Tabs => @<BottomNav Fixed="false" AriaLabel="Store tabs" ActiveTab="@(Searching ? "search" : Catalog ? "prints" : "store")"
+                   ActiveTabChanged="ChangeTab">
+            <BottomNavItem Value="store" Icon="store" Label="Store" />
+            <BottomNavItem Value="prints" Icon="images" Label="Prints" />
+            <BottomNavItem Value="search" Icon="search" Label="Search" />
+        </BottomNav>;
+    private RenderFragment<Print> PrintRow => print => @<button class="print-row" @key="print" @onclick="() => ShowPrint(print)">
+                <img src="@Art(print)" alt="" />
+                <span><strong>@print.Name</strong><small>@print.Collection</small></span>
+                <strong>@print.Sales sold</strong>
+                <LucideIcon Name="chevron-right" Size="16" />
+            </button>;
+
+    private static RenderFragment MenuHighlight => @<SelectionIndicator Hover HoverTarget="[role=menuitem]" />;
+    private SpotlightCommandPalette? Spotlight;
+    private bool ByName;
+    private IEnumerable<Print> OrderedPrints => ByName ? Prints.OrderBy(print => print.Name) : Prints;
+    private async Task Sort(bool byName) { ByName = byName; await ShowCatalog(); }
+    private async Task OpenSpotlight()
+    {
+        Navigation.SetOpenMobile(false);
+        await Stop();
+        Spotlight?.Open();
+    }
+    private Task RunCommand(string value) => value switch
+    {
+        "overview" => Restart(),
+        "prints" => ShowCatalog(),
+        "notifications" => ShowUpdates(),
+        _ => Prints.FirstOrDefault(print => print.File == value) is { } print ? Feature(print) : Task.CompletedTask
+    };
 
     private sealed record Print(string Name, string Collection, string File, int Sales);
     private static readonly Print[] Prints = [
@@ -148,19 +340,14 @@
     private string Query = "";
     private IEnumerable<Print> Results => Prints.Where(p => p.Name.Contains(Query, StringComparison.OrdinalIgnoreCase)
         || p.Collection.Contains(Query, StringComparison.OrdinalIgnoreCase));
-    private ElementReference Viewport, SearchBox, SearchButton;
+    private ElementReference Viewport;
     private IJSObjectReference? Playback;
-    private bool Playing, Searching, Catalog, MenuOpen, DetailsOpen, FocusSearch;
+    private bool Playing, Searching, Catalog, DetailsOpen;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
             Playback = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/studio/floating.js");
-        if (FocusSearch)
-        {
-            FocusSearch = false;
-            await SearchBox.FocusAsync(preventScroll: true);
-        }
     }
 
     private async Task Stop(bool rewind = false)
@@ -169,7 +356,8 @@
     }
     private async Task Restart()
     {
-        MenuOpen = Searching = Catalog = false;
+        Navigation.SetOpenMobile(false);
+        Searching = Catalog = false;
         Query = "";
         await Stop(true);
     }
@@ -177,29 +365,28 @@
     {
         if (Playback is null) return;
         if (Playing) { await Stop(); return; }
-        MenuOpen = false;
+        Navigation.SetOpenMobile(false);
         if (Searching) await Restart();
         Playing = true;
         try { await Playback.InvokeVoidAsync("play", Viewport); }
         finally { Playing = false; }
     }
-    private async Task ToggleSearch()
+    private async Task SetSearch(bool open)
     {
-        var open = !Searching || MenuOpen;
-        await Restart();
-        Searching = FocusSearch = open;
-        if (!open) await SearchButton.FocusAsync(preventScroll: true);
+        Navigation.SetOpenMobile(false);
+        Searching = open;
+        if (!open) Query = "";
+        if (Playback is not null) await Playback.InvokeVoidAsync("search", Viewport, open);
     }
-    private async Task SearchKey(KeyboardEventArgs e) { if (e.Key == "Escape") await ToggleSearch(); }
     private Task Pause() => Stop();
     private async Task ShowCatalog() { await Restart(); Catalog = true; }
     private Task ChangeTab(string? tab) => tab switch
     {
-        "search" => ToggleSearch(),
+        "search" => SetSearch(true),
         "prints" => ShowCatalog(),
         _ => Restart()
     };
-    private async Task ShowUpdates() { MenuOpen = false; await ShowPrint(null); }
+    private async Task ShowUpdates() { Navigation.SetOpenMobile(false); await ShowPrint(null); }
     private async Task ShowPrint(Print? print)
     {
         await Stop();

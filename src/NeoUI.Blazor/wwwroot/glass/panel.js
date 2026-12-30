@@ -1,6 +1,6 @@
 import { portalTokens, applyTokens, palette } from './portal-theme.js';
 import { createGlassSurface } from './surface.js';
-import { motion, stop, labelOpacity, animatePopup, popupOrigin } from './popup-motion.js';
+import { motion, stop, animatePopup, popupOrigin } from './popup-motion.js';
 import { takePopupPress } from './press.js';
 
 // A force-mounted portal can be hidden for the lifetime of the application.
@@ -8,9 +8,9 @@ import { takePopupPress } from './press.js';
 export function mountPanel(face, renderer, optics) {
     const panel = face.parentElement;
     const portal = panel.closest('[data-portal-content]');
-    const fadePortal = panel.matches('[role=menu],[role=listbox]') ? portal : null;
+    const hint = panel.dataset.neoHint;
     const state = {};
-    let exit;
+    let exit, restoreInput, closeDuration;
     const binding = createGlassSurface(face, renderer);
     let trigger, frame, inherited = new Map(), overrides = new Map(), open = false;
 
@@ -22,7 +22,7 @@ export function mountPanel(face, renderer, optics) {
         for (const [name, value] of tokens) {
             // Keep ordinary Liquid tokens intact for controls inside the popup.
             // Geometry, tint and timing already resolve in CSS or on the panel.
-            if (name.startsWith('--neo-liquid-panel-')) {
+            if (!hint && name.startsWith('--neo-liquid-panel-')) {
                 const key = name.slice('--neo-liquid-panel-'.length);
                 if (!['radius','open','close','tint','rim-width','zoom'].includes(key))
                     optics.set('--neo-liquid-' + key, value);
@@ -37,8 +37,8 @@ export function mountPanel(face, renderer, optics) {
     function update() {
         inherit();
         // The floating wrapper owns visibility, outside the scoped panel.
-        if (fadePortal) fadePortal.style.setProperty('--neo-menu-close',
-            getComputedStyle(panel).getPropertyValue('--neo-liquid-panel-close').trim() || '180ms');
+        closeDuration = getComputedStyle(panel).getPropertyValue('--neo-liquid-panel-close').trim() || '180ms';
+        portal?.style.setProperty('--neo-panel-close',closeDuration);
         binding.update({...optics(face), panel:true, interactive:false});
     }
     const theme = new MutationObserver(update);
@@ -47,51 +47,40 @@ export function mountPanel(face, renderer, optics) {
     const placement = new MutationObserver(() => {
         if (face.dataset.glassRenderer !== 'native-svg-backdrop') binding.refresh();
     });
-    function transition(show) {
-        const box = show ? panel.getBoundingClientRect() : state.box;
-        const current = (state.ghost || (state.flight && face))?.getBoundingClientRect();
-        const textOpacity = labelOpacity(state,show);
-        stop(state);
-        state.box = box;
-        if (!box?.width || !box.height || motion.matches || !trigger?.isConnected) return;
+    function animateOpen() {
+        if (motion.matches || !trigger?.isConnected) return;
+        const box = panel.getBoundingClientRect();
+        if (!box.width || !box.height) return;
         const css = getComputedStyle(panel);
-        const time = css.getPropertyValue('--neo-liquid-panel-'+(show ? 'open' : 'close')).trim();
-        state.duration = time ? parseFloat(time) * (time.endsWith('ms') ? 1 : 1000) : show ? 240 : 180;
+        const time = css.getPropertyValue('--neo-liquid-panel-open').trim();
+        state.duration = time ? parseFloat(time) * (time.endsWith('ms') ? 1 : 1000) : 240;
         if (!(state.duration > 0)) return;
         const rect = trigger.getBoundingClientRect();
         const context = trigger.matches('[aria-haspopup=menu]:not(button,[role=menuitem])');
-        const origin = context ? {top:box.top,left:box.left,width:12,height:12} :
-            popupOrigin(show ? takePopupPress(trigger,rect) : rect,box,trigger.matches('[role=menuitem]'));
-        if (!origin.width || !origin.height) return;
+        const start = context ? {top:box.top,left:box.left,width:12,height:12} :
+            popupOrigin(takePopupPress(trigger,rect),box,trigger.matches('[role=menuitem]'));
+        if (!start.width || !start.height) return;
         const radius = parseFloat(css.borderTopLeftRadius) || 0;
-        const start = current?.width && current.height ? current : show ? origin : box;
-        let target = face;
-        if (!show) {
-            // No cloned menu IDs, focusable controls or second renderer.
-            target = state.ghost = document.createElement('div');
-            target.inert = true;
-            target.setAttribute('aria-hidden','true');
-            const paint = getComputedStyle(face);
-            Object.assign(target.style, {
-                position:'fixed', pointerEvents:'none', transformOrigin:'0 0',
-                left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px',
-                background:'color-mix(in srgb,'+css.getPropertyValue('--neo-fill')+' '+css.getPropertyValue('--glass-tint')+',transparent)',
-                boxShadow:paint.boxShadow,backdropFilter:'blur(10px)',zIndex:'2147483646'
-            });
-            document.body.append(target);
-        }
-        const labels = show ? [...panel.children].filter(el=>el!==face) : [];
-        animatePopup(state,{open:show,target,box,start,end:show ? box : origin,radius,labels,textOpacity});
+        const labels = [...panel.children].filter(el=>el!==face);
+        animatePopup(state,{open:true,target:face,box,start,end:box,radius,labels,textOpacity:0});
     }
     function fadeInPlace() {
-        // The portal is already non-interactive. Keep the actual glass and
-        // rows together for the opacity transition, even across a whole stack.
-        const transitions = fadePortal.getAnimations();
+        // Blazor can replace the wrapper's inline style on dismissal. Restore
+        // the scoped timing before the browser resolves the exit transition.
+        if (portal && !portal.style.getPropertyValue('--neo-panel-close'))
+            portal.style.setProperty('--neo-panel-close',closeDuration);
+        const transitions = portal?.getAnimations() ?? [];
         const fade = transitions.find(a=>a.transitionProperty === 'opacity');
         if (!fade) {
             stop(state);
             binding.release();
             return;
+        }
+        // Browser interaction already makes the portal inert. A Blazor
+        // portal normally relies on visibility:hidden, delayed by the fade.
+        if (!portal.inert && !panel.inert) {
+            panel.inert = true;
+            restoreInput = () => { panel.inert = false; restoreInput = null; };
         }
         exit = fade;
         if (panel.matches('[role=listbox]')) {
@@ -112,6 +101,7 @@ export function mountPanel(face, renderer, optics) {
         const finish = () => {
             if (exit !== fade) return;
             exit = null;
+            restoreInput?.();
             stop(state);
             binding.release();
         };
@@ -125,15 +115,11 @@ export function mountPanel(face, renderer, optics) {
         if (!open) {
             theme.disconnect();
             placement.disconnect();
-            if (fadePortal) fadeInPlace();
-            else {
-                transition(false);
-                binding.release();
-            }
+            fadeInPlace();
             trigger = face.neoAnchor = face.neoParentFace = null;
             return;
         }
-        trigger = document.getElementById(panel.getAttribute('aria-labelledby')) ||
+        trigger = document.getElementById(panel.dataset.neoAnchor || panel.getAttribute('aria-labelledby')) ||
             (panel.id && document.querySelector('[aria-controls="'+CSS.escape(panel.id)+'"]'));
         for (let el=trigger?.parentElement; el; el=el.parentElement)
             theme.observe(el,{attributeFilter:['style','class','data-palette']});
@@ -143,9 +129,10 @@ export function mountPanel(face, renderer, optics) {
             // Reopening cancels the CSS fade. Keep the live binding and
             // resume any interrupted opening without jumping to the trigger.
             exit = null;
+            restoreInput?.();
             state.flight?.play();
             for (const a of state.fades ?? []) a.play();
-        } else frame = requestAnimationFrame(()=>transition(true));
+        } else if (!hint) frame = requestAnimationFrame(animateOpen);
     }
     const visible = new MutationObserver(sync);
     visible.observe(panel,{attributeFilter:['data-state']});
@@ -155,7 +142,8 @@ export function mountPanel(face, renderer, optics) {
         visible.disconnect();
         placement.disconnect();
         exit = null;
-        fadePortal?.style.removeProperty('--neo-menu-close');
+        restoreInput?.();
+        portal?.style.removeProperty('--neo-panel-close');
         theme.disconnect();
         stop(state);
         binding.destroy();

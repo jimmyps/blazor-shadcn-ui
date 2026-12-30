@@ -56,7 +56,9 @@ function appearance(state, options) {
     if (state.element.localName === 'neo-material-face') {
         state.adaptiveRim=options.crystal;
         state.tintContrast=options.tintContrast;
+        state.uniformShade=!!options.uniformShade;
         state.neutralShade=bounded(options.neutralShade,0,0,1);
+        state.fieldTone=Number.isFinite(options.fieldShade) ? 1-bounded(options.fieldShade,0,0,1) : null;
         state.paintDirty=true;
         if (options.rimTaper) attribute(state.element,'data-rim-taper',options.rimTaper);
         else state.element.removeAttribute('data-rim-taper');
@@ -211,7 +213,8 @@ function fitMaterial(state,covered) {
         state.tintGain=1.8*state.tintContrast*neutral*Math.min(1,paint[3]/.35);
     }
     state.shade=state.tintGain ? state.neutralShade * Math.min(1,state.tintGain) : 0;
-    state.finishKey=state.crystal || state.tintGain ? JSON.stringify([state.crystal,state.tintGain,state.shade]) : '';
+    state.fieldMix=state.crystal && state.fieldTone!=null ? Math.min(1,state.tintGain) : 0;
+    state.finishKey=state.crystal || state.tintGain ? JSON.stringify([state.crystal,state.tintGain,state.shade,state.fieldTone,state.uniformShade]) : '';
 }
 
 // A registered picture is the bottom of a local scene. Reconstruct the
@@ -327,6 +330,34 @@ function sceneCoversFace(scene,element,box,at) {
         (box.bottom<=at.bottom || (clipsY && clip.bottom<=at.bottom));
 }
 
+// A portal can extend beyond its trigger's scrollport. Keep the image rect
+// intact for texture coordinates and clip only the area it can actually paint.
+function visibleArtwork(image, at, box) {
+    let {left,top,right,bottom}=at;
+    for (let node=image.parentElement; node && node!==document.body; node=node.parentElement) {
+        const css=getComputedStyle(node);
+        const clipX=css.overflowX!=='visible', clipY=css.overflowY!=='visible';
+        if (!clipX && !clipY) continue;
+        const rect=node.getBoundingClientRect();
+        if (clipX) {
+            const x=rect.left+node.clientLeft;
+            left=Math.max(left,x);
+            right=Math.min(right,x+node.clientWidth);
+        }
+        if (clipY) {
+            const y=rect.top+node.clientTop;
+            top=Math.max(top,y);
+            bottom=Math.min(bottom,y+node.clientHeight);
+        }
+        if (Math.max(left,box.left)>=Math.min(right,box.right) ||
+            Math.max(top,box.top)>=Math.min(bottom,box.bottom)) return null;
+    }
+    // clientWidth/Height round to whole CSS pixels. A fractional scene
+    // that exactly fits its clip still has a known page color beyond it.
+    return left===at.left && at.right-right<=.5 && top===at.top && at.bottom-bottom<=.5
+        ? at : {left,top,right,bottom};
+}
+
 function backdropFor(element, overlap=false, box=element.getBoundingClientRect(), localOnly=false) {
     for (const image of document.querySelectorAll('img[data-glass-backdrop]')) {
         // A local illustration moves with its controls. Fixed overlays still
@@ -336,15 +367,20 @@ function backdropFor(element, overlap=false, box=element.getBoundingClientRect()
         if (local && !image.parentElement.contains(element.neoAnchor ?? element)) continue;
         if (!image.complete || !image.naturalWidth) continue;
         const at=image.getBoundingClientRect();
-        const inside=box.left>=at.left && box.right<=at.right && box.top>=at.top && box.bottom<=at.bottom;
-        if(inside || (overlap && box.right>at.left && box.left<at.right && box.bottom>at.top && box.top<at.bottom)) {
-            const contained=inside || (local && sceneCoversFace(image.parentElement,element,box,at));
-            const layers=(local || element.hasAttribute('data-dialog')) && element.localName==='neo-material-face'
-                ? panelLayers(element,image.parentElement,box) : [];
-            const live=!contained && (element.hasAttribute('data-dialog') || element.hasAttribute('data-panel'));
-            const surround=live && surroundFor(image.parentElement);
-            return layers && {image,at,box,contained,local,layers,live,surround};
-        }
+        if (box.right<=at.left || box.left>=at.right || box.bottom<=at.top || box.top>=at.bottom) continue;
+        const portal=element.hasAttribute('data-dialog') || element.hasAttribute('data-panel');
+        const visible=portal ? visibleArtwork(image,at,box) : at;
+        if (!visible) continue;
+        const inside=box.left>=visible.left && box.right<=visible.right && box.top>=visible.top && box.bottom<=visible.bottom;
+        if (!inside && !overlap) continue;
+        const contained=inside || (local && !portal && sceneCoversFace(image.parentElement,element,box,at));
+        const layers=(local || element.hasAttribute('data-dialog')) && element.localName==='neo-material-face'
+            ? panelLayers(element,image.parentElement,box) : [];
+        const live=!contained && (portal || element.parentElement?.dataset.neoChrome==='sidebar');
+        // Beyond a scrollport the page may contain text or other surfaces.
+        // Let the browser frost those pixels instead of synthesizing a fill.
+        const surround=live && visible===at && surroundFor(image.parentElement);
+        return layers && {image,at,visible,box,contained,local,layers,live,surround};
     }
     return null;
 }
@@ -415,7 +451,7 @@ function crystalMask(state,w,h,r,c) {
 // Gate the adjustment per displaced pixel, fading from 75% to 95% mean
 // brightness. Deepen the original hue and reserve some room for the white
 // glint. The unmodified sample still feeds the highlight. See picture.js.
-function paleBackdrop(graph,gain,shade) {
+function paleBackdrop(graph,gain,shade,uniformShade) {
     if (!gain) return 'SourceGraphic';
     const diagonal=1+gain*(.72-.46/3), cross=-gain*.46/3, bias=-gain*.30;
     graph.append(
@@ -427,21 +463,46 @@ function paleBackdrop(graph,gain,shade) {
         ].join(' ')}),
         svg('feComposite',{in:'pale',in2:'SourceGraphic',operator:'over',result:'body'}));
     if (!shade) return 'body';
-    // The positive parts of R-G, G-B and B-R sum to max(R,G,B)-min(R,G,B).
-    // Keep the existing brightness gate in alpha and fade the shade to zero
-    // over the first 6% of chroma. No thumbnail read or palette lookup.
-    const k=-shade/.06;
+    // Modal actions retain the brightness gate but skip the chroma falloff.
+    // Elsewhere, the positive parts of R-G, G-B and B-R sum to max(rgb)-min(rgb).
+    if (!uniformShade) graph.append(svg('feColorMatrix',{in:'pale',result:'delta',values:
+        '1 -1 0 0 0  0 1 -1 0 0  -1 0 1 0 0  0 0 0 1 0'}));
+    const k=uniformShade ? 0 : -shade/.06;
     graph.append(
-        svg('feColorMatrix',{in:'pale',result:'delta',values:
-            '1 -1 0 0 0  0 1 -1 0 0  -1 0 1 0 0  0 0 0 1 0'}),
-        svg('feColorMatrix',{in:'delta',result:'shade',values:
+        svg('feColorMatrix',{in:uniformShade?'pale':'delta',result:'shade',values:
             '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0 '+[k,k,k,shade,0].join(' ')}),
         svg('feComposite',{in:'shade',in2:'body',operator:'over',result:'shaded'}));
     return 'shaded';
 }
 
+// Anchor the shade to the white Card reference and follow the refracted
+// sample as a scrim dims the glass. A fixed near-white target would make a
+// resting field brighter than its Dialog. Keep in sync with picture.js.
+function fieldBody(graph, body, tone, strength, uniformShade) {
+    const gain=.83, bias=tone-gain*.97;
+    // In a modal, apply the same brightness response for every hue.
+    graph.append(svg('feColorMatrix',{in:'SourceGraphic',result:'field',values:[
+        gain,0,0,0,bias, 0,gain,0,0,bias, 0,0,gain,0,bias, 7*.2126,7*.7152,7*.0722,0,-5.2
+    ].join(' ')}));
+    if (!uniformShade) graph.append(
+        // Measure the adaptive body before the glass tint dilutes its color.
+        // Full correction through 2% chroma, none at the button cutoff of 6%.
+        svg('feColorMatrix',{in:body,result:'spread',values:
+            '1 -1 0 0 0  0 1 -1 0 0  -1 0 1 0 0  0 0 0 1 0'}),
+        svg('feColorMatrix',{in:'spread',result:'neutral',values:
+            '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -25 -25 -25 0 1.5'}),
+        svg('feComposite',{in:'field',in2:'neutral',operator:'in',result:'paleField'}));
+    const fill=uniformShade?'field':'paleField';
+    if (strength<1) {
+        const opacity=svg('feComponentTransfer',{in:fill,result:fill});
+        opacity.append(svg('feFuncA',{type:'linear',slope:strength}));
+        graph.append(opacity);
+    }
+    graph.append(svg('feComposite',{in:fill,in2:'tinted',operator:'over',result:'tinted'}));
+}
+
 function adaptiveBand(graph,w,h,state) {
-    const body=paleBackdrop(graph,state.tintGain,state.shade);
+    const body=paleBackdrop(graph,state.tintGain,state.shade,state.uniformShade);
     if (!state.crystal) return;
     const c=state.crystal;
     const {headroom:m,gain:k,paint}=c;
@@ -451,8 +512,9 @@ function adaptiveBand(graph,w,h,state) {
     // Preserve the weighted brightness of the specular return. Allow extra
     // room in the dominant channel before clipping to the display gamut.
     const weights=c.dark?[.16,.715,.125]:[1/3,1/3,1/3];
+    graph.append(matrix(body,'tinted',(i,j)=>i===j?1-tint:0,v=>v*tint));
+    if (state.fieldMix) fieldBody(graph,body,state.fieldTone,state.fieldMix,state.uniformShade);
     graph.append(
-        matrix(body,'tinted',(i,j)=>i===j?1-tint:0,v=>v*tint),
         matrix('SourceGraphic','shine',(i,j)=>(((i===j?1:0)-weights[j])*k+(i===j?(m-1)*(1-tint):0))/m,
             v=>((c.dark?1:1.055)+(m-1)*v*tint)/m),
         svg('feImage',{href:crystalMask(state,w,h,state.radius,c),x:0,y:0,width:w,height:h,preserveAspectRatio:'none',result:'shineMask'}),
@@ -650,9 +712,12 @@ function render(state, geometry) {
     }
     // Native backdrops follow browser scrolling. Other engines retain the
     // small artwork SVG fallback; neither path invokes .NET while scrolling.
-    // A full-width AppBar is shallow. Keep the same pixel budget as other lenses.
-    const maxWidth = element.parentElement?.dataset.neoChrome === 'appbar' ? 1920 : 800;
-    const oversized=w>maxWidth || h>(state.panel?640:260) || w*h>180000;
+    // Shallow bars and tall rails can fit the same pixel budget as other lenses.
+    const chrome=element.parentElement?.dataset.neoChrome;
+    const maxWidth=chrome==='appbar' ? 1920 : 800;
+    const maxHeight=chrome==='sidebar' || element.parentElement?.parentElement?.hasAttribute('data-neo-sidebar')
+        ? 1200 : state.panel ? 640 : 260;
+    const oversized=w>maxWidth || h>maxHeight || w*h>180000;
     // Start tracking before the first overlap. Reuse the scroll task and
     // picture texture, and release the animation as soon as the slide ends.
     if (state.slide) {

@@ -1,0 +1,91 @@
+@namespace NeoUI.Blazor
+@inject ILocalizer Localizer
+
+<div class="@Class" style="@Style" role="search" aria-label="@SearchLabel"
+     data-neo-search="@(Integrated ? "integrated" : "floating")"
+     data-neo-appbar="@(Glass ? "Floating" : null)"
+     data-open="@(Active ? "true" : "false")"
+     @onkeydown="HandleKey">
+    @if (Glass)
+    {
+        <div data-neo-chrome="appbar" data-neo-material="Liquid" aria-hidden="true" inert>
+            <neo-material-face aria-hidden="true" inert></neo-material-face>
+        </div>
+    }
+    <button type="button" class="neo-search-launch" aria-label="@SearchLabel" @ref="_trigger"
+            inert="@Active" @onclick="() => ChangeOpen(true)">
+        <LucideIcon Name="search" Size="20" />
+        @if (!Integrated)
+        {
+            <span>@(string.IsNullOrEmpty(Text) ? Hint : Text)</span>
+        }
+    </button>
+    <div class="neo-search-field" inert="@(!Active)">
+        <input type="text" role="searchbox" inputmode="search" enterkeyhint="search"
+               autocomplete="off" aria-label="@Hint" placeholder="@Hint" @ref="_input"
+               value="@Text" @oninput="ChangeText" />
+        <button type="button" aria-label="@Localizer["SearchBar.Close"]" @onclick="() => ChangeOpen(false)">
+            <LucideIcon Name="x" Size="19" />
+        </button>
+    </div>
+    @if (OnVoice.HasDelegate)
+    {
+        <button type="button" class="neo-search-voice" aria-label="@Localizer["SearchBar.Voice"]" @onclick="OnVoice">
+            <LucideIcon Name="mic" Size="19" />
+        </button>
+    }
+</div>
+
+@code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    [CascadingParameter(Name = "NeoAppBarSearch")] private bool Integrated { get; set; }
+    /// <summary>Search text. The caller decides whether to retain it after dismissal.</summary>
+    [Parameter] public string? Value { get; set; }
+    /// <summary>Reports edits while the user types.</summary>
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    /// <summary>Whether the editor is active. Omit for internal state.</summary>
+    [Parameter] public bool? Open { get; set; }
+    /// <summary>Reports activation or dismissal with Escape or the close button.</summary>
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+    /// <summary>Visible hint and accessible name of the editor.</summary>
+    [Parameter] public string? Placeholder { get; set; }
+    /// <summary>Accessible name for the search region and trigger.</summary>
+    [Parameter] public string? Label { get; set; }
+    /// <summary>Optional application voice action. Omit to hide the microphone.</summary>
+    [Parameter] public EventCallback OnVoice { get; set; }
+    /// <summary>Additional classes for the search container.</summary>
+    [Parameter] public string? Class { get; set; }
+    /// <summary>Scoped styling, including the standalone glass profile.</summary>
+    [Parameter] public string? Style { get; set; }
+
+    private ElementReference _input, _trigger;
+    private bool _open, _wasOpen;
+    private string _text = "";
+    private bool Active => Open ?? _open;
+    private bool Glass => !Integrated && Material == MaterialPreset.Liquid;
+    private string Text => Value ?? _text;
+    private string Hint => Placeholder ?? Localizer["SearchBar.Search"];
+    private string SearchLabel => Label ?? Hint;
+
+    private Task ChangeText(ChangeEventArgs e)
+    {
+        _text = e.Value?.ToString() ?? "";
+        return ValueChanged.InvokeAsync(_text);
+    }
+
+    private Task ChangeOpen(bool open)
+    {
+        _open = open;
+        return OpenChanged.InvokeAsync(open);
+    }
+
+    private Task HandleKey(KeyboardEventArgs e) =>
+        Active && e.Key == "Escape" && !e.IsComposing ? ChangeOpen(false) : Task.CompletedTask;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Active == _wasOpen) return;
+        _wasOpen = Active;
+        await (Active ? _input : _trigger).FocusAsync(preventScroll: true);
+    }
+}

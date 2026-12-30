@@ -204,6 +204,8 @@ export async function computePosition(reference, floating, options = {}) {
           matchedWidths.set(elements.floating, elements.floating.style.width);
         }
       }));
+    } else {
+      matchedWidths.delete(floating);
     }
 
     // Add viewport constraint middleware to ensure element stays within viewport bounds.
@@ -424,13 +426,27 @@ function observePosition(lib, reference, floating, update, options) {
   // position calculation. Mutation delivery runs before paint and is outside
   // ResizeObserver delivery; equality checks make these writes idempotent.
   const styles = options.matchReferenceWidth ? new MutationObserver(() => {
-    if (!disposed && floating.isConnected) applyMatchedWidth(floating, matchedWidths.get(floating));
+    if (floating.isConnected) applyMatchedWidth(floating, matchedWidths.get(floating));
   }) : null;
   styles?.observe(floating, { attributes: true, attributeFilter: ['style'] });
   const anchor = reference?.nodeType === 1 ? reference : reference?.contextElement;
   if (anchor) observer?.observe(anchor);
   observer?.observe(floating);
-  return () => { disposed = true; observer?.disconnect(); styles?.disconnect(); if (frame !== null) cancelAnimationFrame(frame); cleanup(); };
+  return () => {
+    disposed = true;
+    observer?.disconnect();
+    if (frame !== null) cancelAnimationFrame(frame);
+    cleanup();
+    // Both Blazor and browser interaction can replace the wrapper style on
+    // close. Stop positioning immediately, but retain the width guard until
+    // the exit transition finishes or is cancelled by a rapid reopen.
+    if (styles) requestAnimationFrame(() => {
+      const fade = floating.isConnected && floating.getAnimations().find(a => a.transitionProperty === 'opacity');
+      const disconnect = () => styles.disconnect();
+      if (fade) fade.finished.then(disconnect, disconnect);
+      else disconnect();
+    });
+  };
 }
 
 /**

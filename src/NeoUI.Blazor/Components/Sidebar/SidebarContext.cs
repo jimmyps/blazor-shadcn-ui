@@ -1,5 +1,16 @@
 namespace NeoUI.Blazor;
 
+/// <summary>Visual treatment independent of the SidebarProvider layout variant.</summary>
+public enum SidebarTreatment
+{
+    /// <summary>Opaque navigation with a divider.</summary>
+    Standard,
+    /// <summary>Edge-to-edge glass.</summary>
+    Liquid,
+    /// <summary>Detached, rounded glass.</summary>
+    Floating
+}
+
 /// <summary>
 /// Determines what happens when the sidebar is toggled closed on desktop.
 /// </summary>

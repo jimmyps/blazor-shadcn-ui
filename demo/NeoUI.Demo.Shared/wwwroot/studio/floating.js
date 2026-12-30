@@ -4,7 +4,7 @@ const sessions = new WeakMap();
 
 export function stop(view, rewind = false) {
     sessions.get(view)?.();
-    if (rewind) view.scrollTop = 0;
+    if (rewind) { searches.delete(view); view.scrollTop = 0; }
 }
 
 export function play(view) {
@@ -40,4 +40,17 @@ export function play(view) {
         document.addEventListener('visibilitychange', pause, options);
         frame = requestAnimationFrame(advance);
     });
+}
+
+// Sticky controls can be scrolled into view by focus, especially while the
+// close button is moving. Keep the original section and offset on dismissal.
+const searches = new WeakMap();
+export function search(view, open) {
+    stop(view);
+    if (open) {
+        if (!searches.has(view)) searches.set(view, view.scrollTop);
+        return;
+    }
+    if (searches.has(view)) view.scrollTop = searches.get(view);
+    searches.delete(view);
 }

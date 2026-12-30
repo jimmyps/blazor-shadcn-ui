@@ -26,6 +26,19 @@ public partial class Sidebar : ComponentBase, IDisposable
 
     private SidebarContext? _subscribedContext;
 
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+
+    /// <summary>Surface under a Liquid provider. Layout and collapse behavior remain with SidebarProvider.</summary>
+    [Parameter] public SidebarTreatment? Treatment { get; set; }
+
+    /// <summary>Scoped Sidebar custom properties, including for the mobile sheet.</summary>
+    [Parameter] public string? Style { get; set; }
+
+    private SidebarTreatment? Surface => Material == MaterialPreset.Liquid
+        ? Treatment ?? SidebarTreatment.Liquid : null;
+    private string? SidebarLabel => AdditionalAttributes?.GetValueOrDefault("aria-label")?.ToString();
+    private bool Glass => Surface is SidebarTreatment.Liquid or SidebarTreatment.Floating;
+
     /// <summary>
     /// The content to render inside the sidebar.
     /// </summary>

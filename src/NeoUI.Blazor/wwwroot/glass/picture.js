@@ -61,6 +61,8 @@ uniform vec3 rimMix; // white share, chroma gain, headroom
 uniform vec4 glassFill;
 uniform float tintGain;
 uniform float neutralShade;
+uniform bool uniformShade;
+uniform vec2 fieldTone;
 uniform int count;
 uniform vec4 boxes[4];
 uniform float rounds[4];
@@ -125,7 +127,7 @@ vec3 deepen(vec3 src, float gain, float shade) {
   if (shade > 0.0) {
     // Same low-chroma falloff as the SVG delta matrix in paleBackdrop.
     float chroma = max(rich.r, max(rich.g, rich.b)) - min(rich.r, min(rich.g, rich.b));
-    result *= 1.0 - shade * clamp(pale - chroma / 0.06, 0.0, 1.0);
+    result *= 1.0 - shade * (uniformShade ? pale : clamp(pale - chroma / 0.06, 0.0, 1.0));
   }
   return result;
 }
@@ -275,7 +277,17 @@ void main() {
   // Reuse the refracted sample and corner normal. Match adaptiveBand in
   // renderer.js, including the neutral highlight painted above the canvas.
   if (crystal.x >= 0.0) {
-    shown.rgb = mix(shown.rgb, glassFill.rgb, glassFill.a);
+    vec3 body = shown.rgb;
+    shown.rgb = mix(body, glassFill.rgb, glassFill.a);
+    // Match fieldBody in renderer.js using the same displaced sample.
+    if (fieldTone.y > 0.0) {
+      float luma = dot(src, vec3(0.2126, 0.7152, 0.0722));
+      float chroma = max(body.r, max(body.g, body.b)) - min(body.r, min(body.g, body.b));
+      float amount = clamp(7.0 * luma - 5.2, 0.0, 1.0);
+      if (!uniformShade) amount *= clamp(1.5 - 25.0 * chroma, 0.0, 1.0);
+      vec3 field = fieldTone.x + 0.83 * (src - 0.97);
+      shown.rgb = mix(shown.rgb, clamp(field, 0.0, 1.0), amount * fieldTone.y);
+    }
     if (rim && -edge <= crystal.y && edge <= 0.0) {
       float n = abs(out_.y);
       float u = -edge / max(0.001, crystal.y * n * n);
@@ -334,7 +346,7 @@ function createStage() {
         gl.useProgram(program);gl.uniform1i(gl.getUniformLocation(program,'under'),0);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
         const uniform=name=>gl.getUniformLocation(program,name);
-        const at=Object.fromEntries(['size','radius','curve','depth','bend','split','zoom','soft','finest','origin','span','liveBounds','surround','saturation','edgeContrast','pixelDensity','crystal','rimMix','glassFill','tintGain','neutralShade','light','count','boxes[0]','paints[0]','tones[0]','rounds[0]','blurs[0]'].map(n=>[n,uniform(n)]));
+        const at=Object.fromEntries(['size','radius','curve','depth','bend','split','zoom','soft','finest','origin','span','liveBounds','surround','saturation','edgeContrast','pixelDensity','crystal','rimMix','glassFill','tintGain','neutralShade','uniformShade','fieldTone','light','count','boxes[0]','paints[0]','tones[0]','rounds[0]','blurs[0]'].map(n=>[n,uniform(n)]));
 
         stage.addEventListener('webglcontextlost',lost);
         const maximum=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),8192);
@@ -421,7 +433,7 @@ export function createPictureLens(surface,image,changed) {
         },
         draw(options,source) {
             if(!clients.has(client)||gl.isContextLost())return false;
-            const {box,at:scene,rasterKey,layers=[],live,surround}=source;
+            const {box,at:scene,visible=scene,rasterKey,layers=[],live,surround}=source;
             const css=rasterKey ? null : getComputedStyle(image);
             const own=rasterKey ? [image.width,image.height] : [image.naturalWidth,image.naturalHeight];
             if ((!rasterKey && !image.complete)||!own[0]||!own[1])return false;
@@ -432,7 +444,7 @@ export function createPictureLens(surface,image,changed) {
             const position=rasterKey ? [0,0] : css.objectPosition.split(' ').map(v=>parseFloat(v)/100);
             const x=scene.left+(scene.width-iw)*(position[0]??.5),y=scene.top+(scene.height-ih)*(position[1]??.5);
             const rim=rasterKey ? 0 : rimLight(surface.parentElement);
-            const bounds=live ? [scene.left-box.left,scene.top-box.top,scene.right-box.left,scene.bottom-box.top] : null;
+            const bounds=live ? [visible.left-box.left,visible.top-box.top,visible.right-box.left,visible.bottom-box.top] : null;
             const key=[textureKey,bounds,surround,layers.length && JSON.stringify(layers),width,height,(box.left-x).toFixed(3),(box.top-y).toFixed(3),iw,ih,options.depth,options.bend,options.dispersion,options.zoom,options.lensBlur,options.squircle,options.saturation,rim,options.radius,options.edgeContrast,options.finishKey].join('|');
             if(last===key)return true;
 
@@ -469,6 +481,8 @@ export function createPictureLens(surface,image,changed) {
                 gl.uniform1f(at.edgeContrast,options.edgeContrast || 0);
                 gl.uniform1f(at.tintGain,options.tintGain || 0);
                 gl.uniform1f(at.neutralShade,options.shade || 0);
+                gl.uniform1i(at.uniformShade,options.uniformShade ? 1 : 0);
+                gl.uniform2f(at.fieldTone,options.fieldTone ?? 0,options.fieldMix || 0);
                 const c=options.crystal;
                 if(c) {
                     gl.uniform1f(at.pixelDensity,density);

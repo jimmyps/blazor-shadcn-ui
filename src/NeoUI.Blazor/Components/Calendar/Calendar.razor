@@ -6,6 +6,8 @@
 
 @* Calendar - accessible month/day grid for date selection *@
 <div @ref="_calendarRef" @attributes="GetAttributes()" role="application" aria-label="@Localizer["Calendar.AriaLabel"]" tabindex="0" 
+     data-neo-calendar-embedded="@(Material == MaterialPreset.Liquid && Embedded ? "true" : null)"
+     data-neo-card="@(Glass ? "Liquid" : null)"
      data-neo-calendar="@(BrowserInteraction ? "true" : null)"
      data-neo-calendar-focus="@_focusedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
      data-neo-calendar-month="@_displayedMonth.ToString("yyyy-MM", CultureInfo.InvariantCulture)"
@@ -16,6 +18,12 @@
      @onfocus="@(BrowserInteraction ? default(EventCallback<FocusEventArgs>) : EventCallback.Factory.Create<FocusEventArgs>(this, OnFocus))"
      @onblur="@(BrowserInteraction ? default(EventCallback<FocusEventArgs>) : EventCallback.Factory.Create<FocusEventArgs>(this, OnBlur))"
      @onfocusin="@(BrowserInteraction ? default(EventCallback<FocusEventArgs>) : EventCallback.Factory.Create<FocusEventArgs>(this, OnFocusIn))">
+    @if (Glass)
+    {
+        <div data-neo-chrome="card" data-neo-material="Liquid" inert aria-hidden="true">
+            <neo-material-face aria-hidden="true" inert></neo-material-face>
+        </div>
+    }
     @* Header with navigation *@
     <div class="flex flex-col space-y-4 sm:flex-row sm:space-x-4 sm:space-y-0">
         <div class="space-y-4">
@@ -123,6 +131,11 @@
 </div>
 
 @code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    /// <summary>Use the parent panel as the calendar surface instead of adding another glass layer.</summary>
+    [Parameter] public bool Embedded { get; set; }
+    private bool Glass => Material == MaterialPreset.Liquid && !Embedded;
+
     [CascadingParameter] private PopoverContext? PopoverContext { get; set; }
     [CascadingParameter(Name = "NeoUIDateRangeCalendarBrowser")] private bool DateRangeSheetBrowser { get; set; }
     private bool BrowserInteraction => DateRangeSheetBrowser || PopoverContext?.InteractionMode == InteractionMode.Browser;

@@ -9,7 +9,11 @@
 <BrowserStateHost Enabled="true" Kind="mobile-sheet" Values="@(Context.OpenMobile ? new[] { "open" } : Array.Empty<string>())" Revision="@Context.InteractionRevision" Changed="Changed" Preparing="Prepare" Ready="Ready" InitializationFailed="Failed">
     <div data-neo-sheet-owner="@Context.BrowserId" data-neo-sheet-navigate="@CloseOnNavigate.ToString().ToLowerInvariant()" style="display:contents">
         <button type="button" tabindex="-1" aria-label="@Localizer["Dialog.Close"]" data-neo-sheet-overlay @onclick="@(_owned ? default(EventCallback) : EventCallback.Factory.Create(this, Dismiss))" style="@(_renderOpen ? null : "display:none")" hidden="@(!_renderOpen)" inert="@(!_renderOpen)" data-state="@(_renderOpen ? "open" : "closed")" class="cursor-pointer fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"></button>
-        <div id="@(Context.BrowserId + "-sheet")" role="dialog" aria-modal="true" aria-label="@Localizer["Sidebar.Pill.AriaLabel"]" @ref="_panel" @onkeydown="@(_owned ? default(EventCallback<KeyboardEventArgs>) : EventCallback.Factory.Create<KeyboardEventArgs>(this, KeyDown))" tabindex="-1" style="@(_renderOpen ? null : "display:none")" hidden="@(!_renderOpen)" inert="@(!_renderOpen)" aria-hidden="@(!_renderOpen ? "true" : "false")" data-neo-sheet-panel data-state="@(_renderOpen ? "open" : "closed")" data-side="@(Context.Side == SidebarSide.Left ? "left" : "right")" class="@PanelClasses">
+        <div id="@(Context.BrowserId + "-sheet")" role="dialog" aria-modal="true" aria-label="@Localizer["Sidebar.Pill.AriaLabel"]" @ref="_panel" @onkeydown="@(_owned ? default(EventCallback<KeyboardEventArgs>) : EventCallback.Factory.Create<KeyboardEventArgs>(this, KeyDown))" tabindex="-1" style="@(_renderOpen ? Style : $"{Style};display:none")" hidden="@(!_renderOpen)" inert="@(!_renderOpen)" aria-hidden="@(!_renderOpen ? "true" : "false")" data-neo-sheet-panel data-neo-sidebar="@Treatment" data-state="@(_renderOpen ? "open" : "closed")" data-side="@(Context.Side == SidebarSide.Left ? "left" : "right")" class="@PanelClasses">
+            @if (Treatment is SidebarTreatment.Liquid or SidebarTreatment.Floating)
+            {
+                <SidebarFace />
+            }
             <CascadingValue Value="Context" IsFixed="true">
                 <CascadingValue Value="StyleVariant" Name="StyleVariant">@ChildContent</CascadingValue>
             </CascadingValue>
@@ -21,6 +25,8 @@
 @code {
     [Parameter, EditorRequired] public SidebarContext Context { get; set; } = null!;
     [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public SidebarTreatment? Treatment { get; set; }
+    [Parameter] public string? Style { get; set; }
     [Parameter] public string? Class { get; set; }
     [Parameter] public bool CloseOnNavigate { get; set; }
     [Parameter] public StyleVariant StyleVariant { get; set; }

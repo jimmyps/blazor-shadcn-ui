@@ -4,6 +4,16 @@
     data-slot="input-group"
     role="group"
     class="@CssClass"
-    @attributes="AdditionalAttributes">
+    @attributes="@(Anchor is { } anchor ? EditorSurface.Attributes(Material, anchor, AdditionalAttributes) : AdditionalAttributes)">
     @ChildContent
 </div>
+@if (Anchor is { } editor)
+{
+    <EditorSurface Material="@Material" Anchor="@editor" />
+}
+
+@code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? _editorAnchor;
+    private string? Anchor => Material == MaterialPreset.Liquid ? _editorAnchor ??= $"--neo-editor-{Guid.NewGuid():N}" : null;
+}

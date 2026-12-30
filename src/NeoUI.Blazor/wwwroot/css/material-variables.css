@@ -17,8 +17,23 @@
         --neo-liquid-light-bevel:3px;
         --neo-liquid-shadow-intensity:.53;
         --neo-liquid-tint-contrast:90%;
+        --neo-liquid-field-tint-contrast:90%;
+        --neo-liquid-field-shade:6%;
+        --field-focus-shade:var(--neo-liquid-field-shade);
         --neo-liquid-accent-tint:70%;
         --neo-liquid-panel-tint:80%;
+        --neo-liquid-tooltip-tint:86%;
+        --neo-liquid-tooltip-frost:7px;
+        --neo-liquid-tooltip-radius:12px;
+        --neo-liquid-tooltip-rim-width:5px;
+        --neo-liquid-hovercard-tint:80%;
+        --neo-liquid-hovercard-frost:9px;
+        --neo-liquid-hovercard-radius:18px;
+        --neo-liquid-hovercard-rim-width:8px;
+        --neo-liquid-toast-tint:82%;
+        --neo-liquid-toast-frost:10px;
+        --neo-liquid-toast-radius:18px;
+        --neo-liquid-toast-rim-width:8px;
         --neo-liquid-panel-open:240ms;
         --neo-liquid-panel-close:180ms;
         --neo-liquid-drawer-snap:300ms;
@@ -118,6 +133,8 @@
         --neo-liquid-edge-contrast:1;
         --neo-liquid-switch-on:#1ec76a;
         --neo-liquid-press-intensity:40%;
+        --neo-liquid-badge-ink:8%;
+        --neo-liquid-badge-border:6%;
     }
     :where(.dark [data-palette=light]:not(neo-material-face)) {
         --neo-liquid-card-tint:initial;
@@ -126,6 +143,77 @@
         --neo-liquid-card-rim:initial;
         --neo-liquid-dialog-scrim:initial;
         --neo-liquid-light-intensity:initial;
+    }
+    /* @defaults sidebar */
+    :where([data-neo-sidebar]) {
+        --neo-sidebar-width:204px;
+        --neo-sidebar-rail:60px;
+        --neo-sidebar-selection:14%;
+        --neo-sidebar-item-radius:12px;
+    }
+    /* @defaults sidebar-standard */
+    :where([data-neo-sidebar=Standard]) {
+        --neo-sidebar-tone:0%;
+        --neo-sidebar-border-width:1px;
+    }
+    /* @defaults sidebar-liquid */
+    :where([data-neo-sidebar=Liquid]) {
+        --neo-sidebar-tint:72%;
+        --neo-sidebar-frost:10px;
+        --neo-sidebar-rim-width:8px;
+        --neo-sidebar-zoom:100%;
+    }
+    /* @defaults sidebar-floating */
+    :where([data-neo-sidebar=Floating]) {
+        --neo-sidebar-inset:12px;
+        --neo-sidebar-radius:24px;
+        --neo-sidebar-tint:62%;
+        --neo-sidebar-frost:9px;
+        --neo-sidebar-rim-width:14px;
+        --neo-sidebar-zoom:100%;
+    }
+    /* @defaults sidebar-liquid-dark */
+    :where(.dark [data-neo-sidebar=Liquid]:not([data-palette] *),[data-palette=dark] [data-neo-sidebar=Liquid]) {
+        --neo-sidebar-tint:78%;
+    }
+    /* @defaults sidebar-floating-dark */
+    :where(.dark [data-neo-sidebar=Floating]:not([data-palette] *),[data-palette=dark] [data-neo-sidebar=Floating]) {
+        --neo-sidebar-tint:70%;
+    }
+    :where([data-neo-sidebar]) {
+        --neo-sidebar-tint-contrast:var(--neo-liquid-tint-contrast);
+        --neo-sidebar-crystal-rim:var(--neo-liquid-crystal-rim);
+        --neo-sidebar-rim-taper:var(--neo-liquid-rim-taper);
+        --neo-sidebar-rim-reach:var(--neo-liquid-rim-reach);
+        --neo-sidebar-rim-bottom-reduction:var(--neo-liquid-rim-bottom-reduction);
+        --neo-sidebar-adaptive-rim:var(--neo-liquid-adaptive-rim);
+        --neo-sidebar-rim-chroma:var(--neo-liquid-rim-chroma);
+        --neo-sidebar-rim-white:var(--neo-liquid-rim-white);
+        --neo-sidebar-rim:var(--neo-liquid-rim);
+        --neo-sidebar-rim-light:var(--neo-liquid-rim-light);
+        --neo-sidebar-edge-contrast:var(--neo-liquid-edge-contrast);
+        --neo-sidebar-renderer:var(--neo-liquid-renderer);
+        --neo-sidebar-fallback-frost:var(--neo-liquid-fallback-frost);
+        --neo-sidebar-quality:var(--neo-liquid-quality);
+        --neo-sidebar-bend:var(--neo-liquid-bend);
+        --neo-sidebar-depth:var(--neo-liquid-depth);
+        --neo-sidebar-dispersion:var(--neo-liquid-dispersion);
+        --neo-sidebar-saturation:var(--neo-liquid-saturation);
+        --neo-sidebar-squircle:var(--neo-liquid-squircle);
+        --neo-sidebar-lighting:var(--neo-liquid-lighting);
+        --neo-sidebar-light-direction:var(--neo-liquid-light-direction,var(--neo-light-direction));
+        --neo-sidebar-light-intensity:var(--neo-liquid-light-intensity,var(--neo-light-intensity));
+        --neo-sidebar-light-bevel:var(--neo-liquid-light-bevel,var(--neo-light-bevel));
+        --neo-sidebar-light-bevel-dark-intensity:var(--neo-liquid-light-bevel-dark-intensity,var(--neo-light-bevel-dark-intensity));
+        --neo-sidebar-light-bevel-dark-color:var(--neo-liquid-light-bevel-dark-color,var(--neo-light-bevel-dark-color));
+        --neo-sidebar-shadow-offset:var(--neo-liquid-shadow-offset,var(--neo-shadow-offset));
+        --neo-sidebar-shadow-depth:var(--neo-liquid-shadow-depth,var(--neo-shadow-depth));
+        --neo-sidebar-shadow-intensity:var(--neo-liquid-shadow-intensity,var(--neo-shadow-intensity));
+    }
+    /* @defaults search */
+    :where([data-neo-search-host],[data-neo-search=floating]) {
+        --neo-appbar-search-open:240ms;
+        --neo-appbar-search-close:180ms;
     }
     /* @defaults bar-standard */
     :where([data-neo-appbar=Standard]) {
@@ -148,8 +236,16 @@
         --neo-appbar-radius:28px;
         --neo-appbar-tint:40%;
         --neo-appbar-frost:6px;
-        --neo-appbar-rim-width:10px;
+        --neo-appbar-rim-width:14px;
         --neo-appbar-zoom:110%;
+    }
+    /* @defaults toolbar-floating */
+    :where([data-neo-toolbar][data-neo-appbar=Floating]) {
+        --neo-appbar-height:44px;
+        --neo-appbar-radius:22px;
+        --neo-appbar-item-gap:16px;
+        --neo-appbar-group-padding:5px;
+        --neo-appbar-highlight-inset:2px;
     }
     /* @defaults bar-liquid-dark */
     :where(.dark [data-neo-appbar=Liquid]:not([data-palette] *),[data-palette=dark] [data-neo-appbar=Liquid]) {
@@ -226,10 +322,29 @@
            :is(.neo-glass-adaptive,.neo-glass-muted):is([data-palette=light] *,:not(.dark *,[data-palette=dark] *))) {
         --neo-liquid-button-ink:0%;
         --neo-liquid-button-tint-contrast:90%;
+    }
+    /* @defaults adaptive */
+    :where(:root,[data-neo-card=Liquid],[data-neo-dialog=Liquid],
+           .neo-glass-adaptive:is([data-palette=light] *,:not(.dark *,[data-palette=dark] *))) {
         --neo-liquid-button-shade:10%;
     }
+    /* Resolve the standard shade before overlays override the resting fill. */
+    :where(:root) {
+        --button-focus-shade:var(--neo-liquid-button-shade);
+    }
+    /* A dimmed surface needs more separation at rest. Keep Card and
+       dark defaults independent, including in a light portal on a dark page. */
+    /* @defaults modal-light */
+    :where([data-neo-dialog=Liquid]):where([data-palette=light] *,:not(.dark *,[data-palette=dark] *)) {
+        --neo-liquid-field-shade:8%;
+        --uniform-control-shade:1;
+    }
+    /* @defaults modal-light */
+    :where([data-neo-dialog=Liquid],[data-neo-dialog=Liquid] .neo-glass-adaptive):where([data-palette=light] *,:not(.dark *,[data-palette=dark] *)) {
+        --neo-liquid-button-shade:14%;
+    }
     /* @defaults muted */
-    :where([data-neo-dialog=Liquid]:not(.neo-glass-adaptive),.neo-glass-muted):where([data-palette=light] *,:not(.dark *,[data-palette=dark] *)) {
+    :where(.neo-glass-muted):where([data-palette=light] *,:not(.dark *,[data-palette=dark] *)) {
         --neo-liquid-button-ink:32%;
         --neo-liquid-button-shade:0%;
     }

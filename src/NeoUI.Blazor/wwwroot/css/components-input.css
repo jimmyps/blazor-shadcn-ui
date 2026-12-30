@@ -898,3 +898,48 @@
 @media (prefers-reduced-motion: reduce) {
   .neo-dialog-motion[data-state] { animation: none; }
 }
+
+/* A search slot shares its host's glass. Only the foreground moves. */
+[data-neo-search-host], [data-neo-search=floating] { --search-time:var(--neo-appbar-search-close,180ms); }
+[data-neo-search-host]:has(> [data-neo-search][data-open=true]), [data-neo-search=floating][data-open=true] {
+    --search-time:var(--neo-appbar-search-open,240ms);
+}
+[data-neo-search-host] > :not([data-neo-search],[data-neo-chrome]) {
+    transition:opacity var(--search-time),scale var(--search-time),visibility var(--search-time);
+}
+[data-neo-search-host]:has(> [data-neo-search][data-open=true]) > :not([data-neo-search],[data-neo-chrome]) {
+    visibility:hidden; opacity:0; scale:.94; pointer-events:none;
+}
+[data-neo-search=floating] { position:relative; }
+[data-neo-search=floating]:not([data-neo-appbar]) { height:52px; border-radius:999px; background:var(--secondary); }
+[data-neo-search=integrated] { position:absolute; inset:0; z-index:2; pointer-events:none; border-radius:inherit; }
+[data-neo-search] button {
+    display:flex; align-items:center; justify-content:center; height:40px; min-width:40px; border-radius:999px;
+    color:inherit; cursor:pointer;
+}
+[data-neo-search] button:not([inert]):hover { background:color-mix(in srgb,currentColor 8%,transparent); }
+.neo-search-launch,.neo-search-voice { position:absolute; top:calc(50% - 20px); pointer-events:auto; }
+.neo-search-launch { inset-inline-start:6px; transition:inset-inline-start var(--search-time) cubic-bezier(.2,.8,.25,1); }
+[data-neo-search=integrated][data-open=false] .neo-search-launch { inset-inline-start:calc(100% - 46px - var(--neo-search-trailing,0px)); }
+:where([data-neo-search-host=trailing]) { --neo-search-trailing:42px; }
+[data-neo-search=floating] .neo-search-launch { inset-inline-end:6px; justify-content:start; padding-inline:10px; gap:10px; }
+.neo-search-launch span { opacity:.65; transition:opacity var(--search-time); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.neo-search-launch[inert] { pointer-events:none; }
+.neo-search-launch[inert] span { opacity:0; }
+.neo-search-voice { inset-inline-end:6px; }
+.neo-search-field {
+    display:flex; align-items:center; position:absolute; inset:0 6px; padding-inline-start:40px;
+    visibility:hidden; opacity:0; translate:4px 0; transition:opacity var(--search-time),translate var(--search-time);
+}
+[data-neo-search]:has(.neo-search-voice) :is(.neo-search-field,.neo-search-launch) { inset-inline-end:46px; }
+[data-neo-search][data-open=true] .neo-search-field { visibility:visible; opacity:1; translate:none; pointer-events:auto; }
+.neo-search-field input { min-width:0; flex:1; height:100%; background:transparent; font-size:16px; font-weight:400; }
+[data-neo-search]:has(input:focus-visible) { outline:2px solid var(--ring,currentColor); outline-offset:-2px; }
+.neo-search-field input:focus-visible { outline:none; }
+@media (prefers-reduced-motion:reduce) {
+    [data-neo-search-host] > :not([data-neo-search],[data-neo-chrome]),.neo-search-launch,.neo-search-launch span,.neo-search-field { transition:none; }
+}
+[data-neo-toolbar] {
+    position:relative; display:inline-flex; align-items:center; justify-content:center;
+    gap:var(--neo-appbar-item-gap,.5rem); padding-inline:.75rem;
+}

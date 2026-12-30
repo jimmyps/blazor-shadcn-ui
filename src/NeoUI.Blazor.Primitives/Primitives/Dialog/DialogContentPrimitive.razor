@@ -22,7 +22,11 @@
          @attributes="AdditionalAttributes"
          inert="@(!Context.IsOpen)"
          data-state="@(Context.IsOpen ? "open" : "closed")">
-        <DialogBody Context="Context">@ChildContent</DialogBody>
+        @* Nested roots need the parent reference only. Subscribing to the live
+           dialog cascade can replay a stale Open binding during a trigger click. *@
+        <CascadingValue Name="ParentDialog" Value="Context" IsFixed="true">
+            <DialogBody Context="Context">@ChildContent</DialogBody>
+        </CascadingValue>
     </div>
 }
 

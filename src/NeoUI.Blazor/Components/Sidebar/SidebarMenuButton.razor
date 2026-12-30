@@ -190,6 +190,7 @@ else
         {
             <NavLink href="@Href"
                      class="@GetClasses()"
+                     data-sidebar="menu-button"
                      data-active="@(effectiveActive ? "true" : "false")"                     
                      data-size="@Size.ToValue()"
                      data-state="@(CollapsibleContext?.Open ?? false ? "open" : "closed")"
@@ -207,6 +208,7 @@ else
                     class="@GetClasses()"
                     id="@(TriggerContext?.TriggerId)"
                     @ref="_buttonRef"
+                    data-sidebar="menu-button"
                     data-active="@(effectiveActive ? "true" : "false")"
                     data-size="@Size.ToValue()"
                     data-state="@((TriggerContext?.IsOpen ?? CollapsibleContext?.Open ?? false) ? "open" : "closed")"

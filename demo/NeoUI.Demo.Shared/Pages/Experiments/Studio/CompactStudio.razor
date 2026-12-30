@@ -1,0 +1,35 @@
+<StudioPositioning />
+<div class="studio-compact">
+    <div class="studio-row">
+        <Tooltip InteractionMode="InteractionMode.Browser" DelayDuration="250">
+            <TooltipTrigger AsChild>
+                <Button Variant="ButtonVariant.Outline" AriaLabel="Favorite" aria-pressed="@(Favorite ? "true" : "false")" OnClick="() => Favorite = !Favorite">
+                    <LucideIcon Name="heart" Size="18" Class="@(Favorite ? "fill-current" : "")" />
+                </Button>
+            </TooltipTrigger>
+            <TooltipContent>@(Favorite ? "Remove from favorites" : "Add to favorites")</TooltipContent>
+        </Tooltip>
+        <HoverCard InteractionMode="InteractionMode.Browser" OpenDelay="250">
+            <HoverCardTrigger AsChild>
+                <Button Variant="ButtonVariant.Outline">Northlight Prints</Button>
+            </HoverCardTrigger>
+            <HoverCardContent>
+                <strong>Northlight Prints</strong>
+                <p>Four landscape prints from the Alpine and Coastal collections.</p>
+            </HoverCardContent>
+        </HoverCard>
+        <Button OnClick="Save">Save print</Button>
+    </div>
+    <div class="studio-toast">
+        @if (Saved)
+        {
+            <Toast @key="Revision" Title="Print saved" Description="Added to your collection." ActionLabel="Undo" OnAction="Dismiss" OnDismiss="Dismiss" />
+        }
+    </div>
+</div>
+@code {
+    private bool Favorite, Saved;
+    private int Revision;
+    private void Save() { Revision++; Saved = true; }
+    private void Dismiss() { Saved = false; StateHasChanged(); }
+}

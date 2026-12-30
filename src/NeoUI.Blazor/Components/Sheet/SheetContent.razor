@@ -16,7 +16,7 @@
     <SheetOverlay style="@(Liquid ? $"z-index:{OverlayZIndex}" : null)" data-neo-scrim="@(Liquid ? "Liquid" : null)" data-slot="overlay" class="fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
 
     <SheetContentPrimitive
-        style="@(Liquid ? $"z-index:{OverlayZIndex + 1}" : null)"
+        style="@(Liquid ? $"z-index:{OverlayZIndex + 1};{PanelStyle}" : PanelStyle)"
         data-neo-dialog="@(Liquid ? "Liquid" : null)"
         data-neo-modal="@(Liquid ? "sheet" : null)"
         data-neo-edge="@(Liquid ? (Side ?? Context!.Side).ToString().ToLowerInvariant() : null)"
@@ -74,6 +74,9 @@
     /// </summary>
     [Parameter]
     public string? Class { get; set; }
+
+    /// <summary>Inline styles on the panel, separate from the overlay and its stacking order.</summary>
+    [Parameter] public string? PanelStyle { get; set; }
 
     /// <summary>
     /// Additional attributes to apply to the sheet content.

@@ -69,11 +69,22 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
             keyboardNavigation = true;
     }, true);
     function markEditor(target, keyboard) {
-        if (target.dataset?.neoEditor !== 'Liquid') return;
-        const chrome = target.nextElementSibling;
+        const editor = target.closest?.('[data-neo-editor=Liquid]');
+        if (!editor) return;
+        const chrome = editor.nextElementSibling;
         if (chrome?.dataset.neoChrome === 'editor')
             chrome.toggleAttribute('data-keyboard-focus', keyboard);
     }
+    // Focus selectors change the resting shade without mutating attributes.
+    // Refresh just the affected modal face on entry and exit.
+    function refreshModalShade({target}) {
+        if (!target.closest?.('[data-neo-dialog=Liquid]')) return;
+        const owner = target.closest('[data-neo-editor=Liquid]')?.nextElementSibling
+            ?? target.closest('button[data-neo-material=Liquid]');
+        owner?.querySelector(':scope > neo-material-face')?.task?.wake();
+    }
+    document.addEventListener('focusin', refreshModalShade, true);
+    document.addEventListener('focusout', refreshModalShade, true);
     document.addEventListener('pointerdown', event => {
         keyboardNavigation = false;
         markEditor(event.target, false);
@@ -125,7 +136,9 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
             const owner = this.parentElement;
             if (this.task || !owner?.matches('button,[data-neo-selection],[data-neo-chrome]')) return;
             const button = owner.matches('button');
-            const grouped = button && owner.matches('[data-slot=button-group] > button');
+            const grouped = button && owner.matches(
+                '[data-slot=button-group] > button, [data-neo-toolbar][data-neo-appbar] > button[data-neo-variant=Ghost], ' +
+                '[data-sidebar=pill-nav][data-neo-appbar] [data-neo-split-button] button');
             if (grouped) this.releasePress = mountButtonPress(owner,this);
             const bar = owner.hasAttribute('data-neo-selection');
             let ready = !bar;
@@ -134,7 +147,7 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
                 const css = getComputedStyle(this);
                 const style = button && css.getPropertyValue('--neo-liquid-press-style').trim();
                 const recessed = style === 'recessed' ||
-                    (style !== 'elastic' && owner.matches('[data-neo-popup][role=combobox]'));
+                    (style !== 'elastic' && button && owner.matches('[data-neo-popup][role=combobox],[data-neo-picker]'));
                 // Grouped buttons share their parent's renderer but keep individual feedback.
                 if (grouped) return () => this.toggleAttribute('data-recessed', recessed);
                 // Fit once on press and restore on release. The spring can
@@ -147,10 +160,19 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
                 if (pressed && settings.rimWidth > 0 && settings.renderer !== 'css')
                     Object.assign(settings, settings.lift);
                 // Use the panel size budget without portal or morph behavior.
-                settings.panel = owner.dataset.neoChrome === 'card';
+                settings.panel = owner.dataset.neoChrome === 'card' || owner.dataset.neoChrome === 'sidebar';
                 settings.interactive = button;
-                if (button && settings.tintContrast)
-                    settings.neutralShade = parseFloat(css.getPropertyValue('--button-neutral-shade')) / 100;
+                if (settings.tintContrast) {
+                    if (button) {
+                        const shade = parseFloat(css.getPropertyValue('--button-neutral-shade'));
+                        const limit = parseFloat(css.getPropertyValue('--focus-shade-limit'));
+                        settings.neutralShade = (Number.isFinite(limit) ? Math.min(shade,limit) : shade) / 100;
+                    }
+                    if (button || owner.dataset.neoChrome === 'editor')
+                        settings.fieldShade = parseFloat(css.getPropertyValue('--field-shade')) / 100;
+                    if (settings.neutralShade || Number.isFinite(settings.fieldShade))
+                        settings.uniformShade = css.getPropertyValue('--uniform-control-shade').trim() === '1';
+                }
                 settings.surfaceOnly = !this.features;
                 return () => {
                     if (button) this.toggleAttribute('data-recessed', recessed);
@@ -173,6 +195,8 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
             // pointer animation writes --press-transform on the button itself.
             const scope = ['style','class','data-palette'];
             if (owner.dataset.neoChrome === 'appbar') scope.push('data-neo-appbar');
+            if (owner.dataset.neoChrome === 'sidebar' || owner.parentElement?.hasAttribute('data-neo-sidebar'))
+                scope.push('data-neo-sidebar');
             this.theme = new MutationObserver(records => {
                 const changed = records.some(({target,attributeName,oldValue}) => {
                     if (target === this) return this.pressLens || this.pressTint;

@@ -1,0 +1,46 @@
+<StudioPositioning />
+<div class="studio-form-scroll" role="region" aria-label="Print release" tabindex="0">
+    <div class="studio-form">
+        <Card Class="studio-form-fields neo-card-lighting-sm">
+            <h2>Print release</h2>
+            <div>
+                <strong>Collection</strong>
+                <Combobox TItem="string" MatchTriggerWidth="true" Items="Collections" @bind-Value="Collection" ValueSelector="@(item => item)"
+                          DisplaySelector="@(item => item)" Placeholder="Choose a collection" />
+            </div>
+            <div>
+                <strong>Print sizes</strong>
+                <MultiSelect TItem="string" MatchTriggerWidth="true" Items="Sizes" @bind-Values="Formats" ValueSelector="@(item => item)"
+                             DisplaySelector="@(item => item)" Placeholder="Choose sizes" />
+            </div>
+            <div>
+                <strong>Release date</strong>
+                <DatePicker AriaLabel="Release date" @bind-SelectedDate="Release" Class="w-full" />
+            </div>
+            <div>
+                <strong>Product link</strong>
+                <InputGroup>
+                    <InputGroupAddon Align="InputGroupAlign.InlineStart"><LucideIcon Name="link" Size="16" /></InputGroupAddon>
+                    <InputGroupInput AriaLabel="Product link" Placeholder="northlight.example/prints" />
+                </InputGroup>
+            </div>
+            <div>
+                <strong>Tags</strong>
+                <TagInput @bind-Tags="Tags" Suggestions="TagSuggestions" AriaLabel="Tags" Placeholder="Add a tag" />
+            </div>
+        </Card>
+        <div class="studio-calendar">
+            <strong>Release calendar</strong>
+            <Calendar @bind-SelectedDate="Release" Class="neo-card-lighting-sm" />
+        </div>
+    </div>
+</div>
+@code {
+    private static readonly string[] Collections = ["Alpine series", "Coastal series", "Color studies", "Geometric studies"];
+    private static readonly string[] TagSuggestions = ["Alpine", "Abstract", "Sunset", "Seascape", "Monochrome"];
+    private static readonly string[] Sizes = ["A5", "A4", "A3", "A2", "A1"];
+    private string? Collection = Collections[0];
+    private IEnumerable<string>? Formats = ["A4"];
+    private DateOnly? Release = DateOnly.FromDateTime(DateTime.Today);
+    private IReadOnlyList<string>? Tags = ["Landscape"];
+}

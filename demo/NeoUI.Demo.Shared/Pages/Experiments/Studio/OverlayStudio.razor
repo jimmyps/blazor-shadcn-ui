@@ -24,6 +24,7 @@ else
                     {
                         <SelectItem TValue="string" Value="@place" Text="@place">@place</SelectItem>
                     }
+                    <SelectionIndicator Hover Selector="[data-state=checked]" HoverTarget="[role=option]" />
                 </SelectContent>
             </Select>
             <DropdownMenu InteractionMode="InteractionMode.Browser">
@@ -38,8 +39,10 @@ else
                             {
                                 <DropdownMenuItem OnClick="@(() => Place = place)">@place</DropdownMenuItem>
                             }
+                            <SelectionIndicator Hover HoverTarget="[role^=menuitem]" />
                         </DropdownMenuSubContent>
                     </DropdownMenuSub>
+                    <SelectionIndicator Hover HoverTarget="[role^=menuitem]" />
                 </DropdownMenuContent>
             </DropdownMenu>
             <Popover InteractionMode="InteractionMode.Browser">
@@ -58,6 +61,7 @@ else
             <ContextMenuContent>
                 <ContextMenuItem OnClick="Save">@(Saved ? "Remove bookmark" : "Bookmark")</ContextMenuItem>
                 <ContextMenuItem OnClick="Next">Next location</ContextMenuItem>
+                <SelectionIndicator Hover HoverTarget="[role^=menuitem]" />
             </ContextMenuContent>
         </ContextMenu>
     </text>;

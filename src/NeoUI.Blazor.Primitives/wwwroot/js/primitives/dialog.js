@@ -3,12 +3,30 @@
 
 const dialogKeyHandlers = new Map();
 
-// Only wait for the panel and scrim themselves. Descendant animations
-// (including spinners) must never hold the portal open.
+// Keep the opener chain through the exit even after keyboard cleanup.
+// Portals are siblings in the DOM, so containment alone cannot identify it.
+const openers = new WeakMap();
+
+// Only wait for panels and their scrims. Content animations (including
+// spinners) must never hold a portal open.
 export async function waitForExit(panel) {
     if (panel?.dataset.state !== 'closed') return;
-    const overlay = panel.previousElementSibling;
-    const elements = overlay?.matches('[data-slot="overlay"]') ? [panel, overlay] : [panel];
+    const elements = [];
+    function include(el) {
+        elements.push(el);
+        const overlay = el.previousElementSibling;
+        if (overlay?.matches('[data-slot="overlay"]')) elements.push(overlay);
+    }
+    include(panel);
+    // A shorter parent exit must not dispose a still-animating child.
+    for (const child of document.querySelectorAll('[aria-modal=true][data-state=closed]')) {
+        for (let owner = openers.get(child)?.parent; owner; owner = owner.parent) {
+            if (owner.element === panel) {
+                include(child);
+                break;
+            }
+        }
+    }
     const exits = elements.flatMap(el => el.getAnimations()).filter(a => a.animationName === 'exit');
     await Promise.allSettled(exits.map(a => a.finished));
 }
@@ -61,7 +79,9 @@ export function initializeKeyboardHandler(elementId, closeOnEscape, dotNetRef) {
         document.activeElement;
     const scrim = element.previousElementSibling?.matches('[data-neo-scrim]') ? element.previousElementSibling : null;
     scrim?.addEventListener('mousedown', retainFocus);
-    dialogKeyHandlers.set(elementId, { keydownHandler, element, opener, scrim });
+    const parent = opener?.closest('[aria-modal=true]');
+    openers.set(element, {element, opener, parent: parent === element ? null : openers.get(parent)});
+    dialogKeyHandlers.set(elementId, { keydownHandler, element, scrim });
     return elementId;
 }
 
@@ -73,10 +93,15 @@ export function disposeKeyboardHandler(elementId) {
     const state = dialogKeyHandlers.get(elementId);
     if (!state) return;
 
-    const { element, opener, keydownHandler, scrim } = state;
+    const { element, keydownHandler, scrim } = state;
     scrim?.removeEventListener('mousedown', retainFocus);
     element.removeEventListener('keydown', keydownHandler, { capture: true });
     dialogKeyHandlers.delete(elementId);
+    // Skip triggers inside closing dialogs. A child-only dismissal still
+    // restores its own trigger in the open parent.
+    let target = openers.get(element);
+    while (target.parent?.element.inert) target = target.parent;
+    const opener = target.opener;
     if ((element.dataset.neoDialog || element.classList.contains('neo-dialog-motion')) && opener?.isConnected &&
         (document.activeElement === document.body || element.contains(document.activeElement))) {
         opener.focus({preventScroll:true});

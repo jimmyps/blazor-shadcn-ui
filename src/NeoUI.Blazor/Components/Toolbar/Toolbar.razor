@@ -1,0 +1,27 @@
+@namespace NeoUI.Blazor
+
+<div role="group" aria-label="@Label" class="@Class" style="@Style" data-neo-toolbar
+     data-neo-appbar="@(Liquid ? Treatment : null)">
+    @if (Liquid && Treatment != AppBarTreatment.Standard)
+    {
+        <div data-neo-chrome="appbar" data-neo-material="Liquid" aria-hidden="true" inert>
+            <neo-material-face aria-hidden="true" inert></neo-material-face>
+        </div>
+    }
+    @ChildContent
+</div>
+
+@code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private bool Liquid => Material == MaterialPreset.Liquid;
+    /// <summary>Accessible name for this group of independently tabbable actions.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    /// <summary>Actions displayed in the bar.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>Reuse the AppBar treatment without a header landmark or sticky positioning.</summary>
+    [Parameter] public AppBarTreatment Treatment { get; set; } = AppBarTreatment.Floating;
+    /// <summary>Additional classes on the group.</summary>
+    [Parameter] public string? Class { get; set; }
+    /// <summary>Local bar variables.</summary>
+    [Parameter] public string? Style { get; set; }
+}

@@ -14,7 +14,7 @@
      @onkeydown="@(BrowserInteraction ? default(EventCallback<KeyboardEventArgs>) : EventCallback.Factory.Create<KeyboardEventArgs>(this, HandleKeyDown))"
      @onfocusin="@(BrowserInteraction ? default(EventCallback<FocusEventArgs>) : EventCallback.Factory.Create<FocusEventArgs>(this, OnContainerFocusIn))"
      @onfocusout="@(BrowserInteraction ? default(EventCallback<FocusEventArgs>) : EventCallback.Factory.Create<FocusEventArgs>(this, OnContainerFocusOut))"
-     @attributes="AdditionalAttributes">
+     @attributes="@(Anchor is { } anchor ? EditorSurface.Attributes(Material, anchor, AdditionalAttributes) : AdditionalAttributes)">
 
     @if (!string.IsNullOrEmpty(Placeholder))
     {
@@ -138,5 +138,14 @@
         <input type="hidden" name="@Name" value="@(BrowserInteraction ? null : HiddenValue)" data-neo-segment-hidden="@(BrowserInteraction ? string.Empty : null)" />
     }
 </div>
-
+@if (Anchor is { } editor)
+{
+    <EditorSurface Material="@Material" Anchor="@editor" />
+}
 </BrowserStateHost>
+
+@code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? _editorAnchor;
+    private string? Anchor => Material == MaterialPreset.Liquid && ShowPickerButton ? _editorAnchor ??= $"--neo-editor-{Guid.NewGuid():N}" : null;
+}

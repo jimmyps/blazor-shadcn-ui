@@ -21,9 +21,9 @@ Use the Component Lab to test capability. Choose the default treatment by the su
 
 **Refraction P0 · Implemented and measured.** The [refraction benchmark](glass-refraction.md) checks both orientations, a portrait Card and the fitted WebGL curve against SVG. Chromium and WebKit software runs showed no repeatable frame or warm draw regression. Large Chromium crops still exceed the 60 Hz budget. Repeat on physical Safari and Chromium devices before setting a hardware budget.
 
-**Optical profiles P1 · In the Component Lab.** Compare the [resting and lifted profiles](glass-material.md#choosing-a-liquid-bezel) over Optics grid. Check the 10px navigation bezel, 10px panels, 12px Cards and a 16px notification before settling defaults. Vary lifted selection zoom independently of label scale. Try thumb compression and opt-in press magnification. Keep directional lighting off during comparison.
+**Optical profiles P1 · In the Component Lab.** Compare the [resting and lifted profiles](glass-material.md#choosing-a-liquid-bezel) over Optics grid. Check the 14px navigation bezel, 10px panels, 12px Cards and a 16px notification before settling defaults. Vary lifted selection zoom independently of label scale. Try thumb compression and opt-in press magnification. Keep directional lighting off during comparison.
 
-**Application design check.** Use the [Application playground](/experiments/neoui?demo=application) to compare Standard, Liquid and Floating AppBars over moving content. Check contrast, keyboard focus and frame pacing on both renderers before changing app-wide defaults.
+**Application design check.** Use the [Application playground](/experiments/neoui?demo=application) to compare Standard, Liquid and Floating treatments for AppBar and Sidebar over moving content. Check contrast, keyboard focus and frame pacing on both renderers before changing app-wide defaults.
 
 ## Component Lab rollout
 
@@ -60,12 +60,21 @@ Keep the public Razor API, bindings and Classic rendering stable. Add each famil
 **4. P3a · AppBar in the Component Lab.** [Application](/experiments/neoui?demo=application) keeps the store at the same scroll position while switching [AppBar treatments](glass-material.md#application-bars) and palettes. Try search, the profile menu, the notification dialog and the navigation sheet. Narrow layouts also show BottomNav.
 
 - Verify one lens per glass header, none on Standard, texture reuse during playback and no idle draws after pause. Compare text and artwork as each crosses the header.
-- P3b will cover Sidebar and its transition to compact navigation.
 
-**Next phase · Floating search and AppBar transition.** Build on the [Application playground](/experiments/neoui?demo=application) search interaction. Support a standalone floating search pill with a leading magnifier and an optional trailing microphone, plus an integrated AppBar mode.
+**5. P3b · Sidebar in the Component Lab.** Select **Navigation → Sidebar** to compare the [three treatments](glass-material.md#sidebars) in light and dark mode. Use the AppBar navigation button to collapse to an icon rail or open the mobile sheet. Changing one navigation surface preserves the other surface’s settings and the store scroll position.
 
-- On tap or keyboard activation, morph the AppBar into a focused search field. Keep the magnifier anchored as the title and actions recede. Reuse one glass surface so the backdrop stays continuous throughout the transition.
-- On **X** or **Escape**, reverse the morph, restore the original AppBar and scroll position, and return focus to the search trigger. Respect reduced motion and test dismissal mid-transition with touch and keyboard.
+- Check the active item, keyboard dismissal, expanded and rail widths, and reduced motion. Verify the mobile sheet owns only one face and that Standard allocates none.
+
+**6. P3c · Search, bars and compact overlays.** Use [Application](/experiments/neoui?demo=application) → Search to compare the integrated and floating placements. The integrated SearchBar uses the AppBar face. Opening moves the magnifier into the editor as actions recede. X or Escape returns focus to the launcher without replacing the scrolling view. The standalone pill accepts an optional microphone callback.
+
+- [Pill & toolbar](/experiments/neoui?demo=bars) uses SidebarPillNav in the collapsed state, SplitButton menus, a local Spotlight command palette and a separate action bar. Check the handoff to the expanded sidebar and the mobile sheet, hover and keyboard indicator alignment, and command selection.
+- [Compact overlays](/experiments/neoui?demo=compact) provides separate tint, frost, radius and rim controls for Tooltip, HoverCard and Toast. Check pointer and keyboard activation, dismissal and palette changes.
+
+**7. P4 · Compound inputs.** [Form controls](/experiments/neoui?demo=forms) covers Combobox, MultiSelect, DatePicker, Calendar, InputGroup and TagInput. A standalone calendar has one Card face. DatePicker shares its popup glass with the calendar. Each grouped editor has one focus surface, including while tags wrap.
+
+**8. P5 · Dense components.** Pagination, DataGrid, advanced editors and composite controls.
+
+**9. P6 · Qualification.** Check performance and accessibility across applications and qualify on physical devices, including iPhone and iPad keyboards, drag and interrupted touch transitions.
 
 **Acceptance checks.** Capture matching light and dark frames over ivory, an image and moving text. Compare Chromium SVG and WebKit WebGL 2 with the current implementation on the same device. Record median and p95 frame intervals, texture uploads and idle draws during open, movement and close. Verify repeated open/close cycles leave no active lenses, listeners or scroll locks. Run the existing portal, trigger and menu checks before and after each change, then add coverage for nested modal focus and cleanup. Include physical Safari and touch review before settling the defaults.
 

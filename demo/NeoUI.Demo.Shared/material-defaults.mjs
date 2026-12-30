@@ -72,7 +72,12 @@ emit('Liquid',Object.fromEntries(Object.entries(liquid).filter(([k])=>!k.startsW
 emit('Frosted',{...light,...subset(base,'frosted-')});
 emit('Sculpted',{...light,...subset(base,'sculpted-')});
 emit('CardDefaults',subset(liquid,'card-'),subset(dark,'card-'),true);
+emit('SearchDefaults',subset(scopes.search,'appbar-'));
+emit('ToolbarFloating',subset(scopes['toolbar-floating'],'appbar-'),{},true);
+emit('SidebarDefaults',subset(scopes.sidebar,'sidebar-'));
 for (const variant of ['standard','liquid','floating']) {
+    const nav = 'sidebar-'+variant;
+    emit(name(nav),subset(scopes[nav],'sidebar-'),subset(scopes[nav+'-dark'] ?? {},'sidebar-'),true);
     const scope = 'bar-'+variant;
     emit(name(scope),subset(scopes[scope],'appbar-'),subset(scopes[scope+'-dark'] ?? {},'appbar-'),true);
 }
@@ -83,7 +88,8 @@ const muted = {...adaptive,...subset(scopes.muted,'liquid-')};
 const clear = subset(scopes.clear,'liquid-');
 const embedded = {...subset(scopes.embedded,'liquid-'),...adaptive};
 const subtle = {...adaptive,...subset(scopes['embedded-dark'],'liquid-')};
-const modal = subset(scopes['modal-dark'],'liquid-');
+const modalLight = subset(scopes['modal-light'],'liquid-');
+const modalDark = subset(scopes['modal-dark'],'liquid-');
 function defaultsFor(keys) {
     return Object.fromEntries(keys.map(key=>{
         const value = embedded[key] ?? liquid[key];
@@ -94,8 +100,10 @@ function defaultsFor(keys) {
 emit('Embedded',defaultsFor(Object.keys({...embedded,...subtle})),subtle,true);
 emit('ClearButtons',clear);
 emit('MutedButtons',muted);
-// The light modal defaults must never leak into the independent dark profile.
-emit('ModalControls',{...defaultsFor(Object.keys(modal)),...muted},{...adaptive,...modal},true);
+// Dialogs and edge panels inherit Embedded. Only project modal-specific overrides.
+emit('ModalControls',
+    {...defaultsFor(Object.keys(modalDark)),...modalLight},
+    {...defaultsFor(Object.keys(modalLight)),...modalDark},true);
 lines.push('}', '');
 const file = process.argv[2];
 mkdirSync(dirname(file),{recursive:true});

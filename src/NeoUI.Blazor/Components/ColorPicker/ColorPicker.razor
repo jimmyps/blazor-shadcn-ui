@@ -2,7 +2,7 @@
 @namespace NeoUI.Blazor
 <Popover InteractionRevision="@InteractionRevision" InteractionMode="@InteractionDefaults.Value.Resolve(InteractionMode, InteractionPolicy, NeoUI.Blazor.Primitives.InteractionFamily.Selection)" @bind-Open="_isOpen">
     <PopoverTrigger AsChild="true">
-        <Button Variant="ButtonVariant.Outline"
+        <Button data-neo-picker="true" Variant="ButtonVariant.Outline"
                 Class="@TriggerCssClass"
                 Disabled="@Disabled">
             <div class="h-5 w-5 rounded border border-input mr-1"

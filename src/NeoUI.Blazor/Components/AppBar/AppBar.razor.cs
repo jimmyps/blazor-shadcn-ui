@@ -125,6 +125,9 @@ public partial class AppBar : ComponentBase
     /// <summary>Optional leading content when there is no back button.</summary>
     [Parameter] public RenderFragment? StartContent { get; set; }
 
+    /// <summary>Optional SearchBar that expands within the existing AppBar surface.</summary>
+    [Parameter] public RenderFragment? SearchContent { get; set; }
+
     /// <summary>Inline header styles, including scoped AppBar variables.</summary>
     [Parameter] public string? Style { get; set; }
 

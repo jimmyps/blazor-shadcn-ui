@@ -22,7 +22,7 @@ async function lab(demo, run, prepare) {
             await page.getByRole('button',{name,exact:true}).click();
             await page.locator('.studio-scene[data-material='+name+']').waitFor();
         };
-        await scene.locator(['containers','notifications'].includes(demo) ? '[data-slot=card]' : ['buttons','floating'].includes(demo) ? '.studio-play' : demo === 'selection' ? '.studio-nav' : '.studio-desk').waitFor();
+        await scene.locator(['containers','notifications'].includes(demo) ? '[data-slot=card]' : ['buttons','floating'].includes(demo) ? '.studio-play' : demo === 'selection' ? '.studio-nav' : demo === 'forms' ? '.studio-form' : '.studio-desk').waitFor();
         await run(page,scene,preset);
         await preset('Classic');
         await page.waitForFunction(()=>!document.querySelector('neo-field-face,neo-material-face,[data-neo-moving]'));
@@ -377,15 +377,18 @@ test('Adaptive rim mixes refracted color with the white glint and respects dark 
     }));
 
 // Sample the face clear of the rim, label and icon.
-async function buttonPixel(page,face) {
-    return page.evaluate(async data=>{
+async function facePixel(page,face,x=15,y) {
+    return page.evaluate(async ({data,x,y})=>{
         const img=new Image();
         img.src='data:image/png;base64,'+data;
         await img.decode();
-        const ctx=document.createElement('canvas').getContext('2d');
+        const canvas=document.createElement('canvas');
+        canvas.width=img.width;
+        canvas.height=img.height;
+        const ctx=canvas.getContext('2d');
         ctx.drawImage(img,0,0);
-        return [...ctx.getImageData(15,img.height>>1,1,1).data].slice(0,3);
-    },(await face.screenshot()).toString('base64'));
+        return [...ctx.getImageData(x,y ?? (img.height>>1),1,1).data].slice(0,3);
+    },{x,y,data:(await face.screenshot()).toString('base64')});
 }
 
 test('Embedded neutral buttons follow the hue of the card and shade white independently',()=>
@@ -399,7 +402,7 @@ test('Embedded neutral buttons follow the hue of the card and shade white indepe
             await page.mouse.move(0,0);
             await scene.locator('img').evaluate(img=>img.decode());
             await face.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-            return buttonPixel(page,face);
+            return facePixel(page,face);
         };
         const check = async ()=>{
             const blue = await sample('Mist');
@@ -422,6 +425,50 @@ test('Embedded neutral buttons follow the hue of the card and shade white indepe
         }
     }));
 
+test('Embedded fields stay near the neutral reference independently of action buttons',()=>
+    lab('containers',async (page,scene)=>{
+        const button = name=>page.getByRole('button',{name,exact:true});
+        await button('Controls').click();
+        await button('White').click();
+        const editor = scene.locator('[data-neo-chrome=editor] > neo-material-face[data-chroma]');
+        const action = button('Revert').locator('neo-material-face[data-chroma]');
+        const shade = page.locator('#studio-field-shade');
+        const sample = async face=>{
+            await page.mouse.move(0,0);
+            await face.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+            return facePixel(page,face);
+        };
+        const check = async ()=>{
+            const base = await sample(editor);
+            assert.ok(base.every(v=>v>=238 && v<=244),JSON.stringify(base));
+            const before = await sample(action);
+            await shade.fill('12');
+            const deeper = await sample(editor);
+            assert.ok(base[1]-deeper[1]>=10,JSON.stringify({base,deeper}));
+            assert.deepEqual(await sample(action),before);
+            // Near-white tuning must leave the original adaptive tint on colored glass.
+            for (const name of ['Mist','Ivory']) {
+                await button(name).click();
+                await scene.locator('img').evaluate(img=>img.decode());
+                const colored = await sample(editor);
+                await shade.fill('6');
+                const normal = await sample(editor);
+                const spread = normal[2]-normal[0];
+                assert.ok(name==='Mist' ? spread > 22 : spread < -13,JSON.stringify({name,normal}));
+                assert.ok(normal.every((v,i)=>Math.abs(v-colored[i])<=2),JSON.stringify({name,normal,colored}));
+                await shade.fill('12');
+            }
+            await shade.fill('6');
+            await button('White').click();
+        };
+        await check();
+        if (!wk) {
+            await pictureRenderer(page);
+            await editor.locator('canvas.neo-glass-webgl').waitFor();
+            await check();
+        }
+    }));
+
 test('Pale backdrop contrast deepens ivory without raising opacity or washing out darker pixels',()=>
     lab('floating',async (page,scene)=>{
         const scroll=scene.locator('.floating-scroll');
@@ -437,7 +484,7 @@ test('Pale backdrop contrast deepens ivory without raising opacity or washing ou
             await page.waitForFunction(n=>getComputedStyle(document.querySelector('.studio-play'))
                 .getPropertyValue('--neo-liquid-tint-contrast').trim()===n+'%',strength);
             await play.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-            return buttonPixel(page,play);
+            return facePixel(page,play);
         };
         // The third poster is #f6f3ea. Avoid the glyphs, contour and highlight.
         const flat=await capture(2132,0), rich=await capture(2132,90);
@@ -527,7 +574,7 @@ test('Unlit navigation refracts independently of the segmented control',()=>
         const segments = scene.locator('.studio-days [data-neo-selection=segments] > neo-material-face');
         const width = page.locator('#studio-nav-rim-width');
         await scene.locator('.studio-nav neo-material-face[data-glass-mode=enhanced]').waitFor();
-        assert.deepEqual(await bezel(nav),['10px','0']);
+        assert.deepEqual(await bezel(nav),['14px','0']);
         assert.deepEqual(await bezel(segments),['10px','0']);
         await width.fill('0');
         await scene.locator('.studio-nav neo-material-face[data-glass-mode=frost]').waitFor();
@@ -638,6 +685,7 @@ test('Popup treatments keep separate palette overrides, trigger optics and Card 
         };
         const baseline=['28px','60%','9px','12px','1','170%'];
         assert.deepEqual(await embeddedPaint(trigger),fullButton);
+        assert.deepEqual(await embeddedPaint(scene.getByLabel('Location').locator('neo-material-face')),['90%','0%','35%']);
         assert.deepEqual(await optics(card),baseline);
         await info(['19px','80%','4px','10px','0','200%']);
         await tint.fill('73');
@@ -988,6 +1036,9 @@ test('Recess controls preserve their defaults, tune independently and follow the
 async function pausePanelExit(panels) {
     // Stop at the midpoint even with a slow software renderer.
     await panels.evaluateAll(async panels=>{
+        // Blazor can render the face before Floating UI shows its wrapper.
+        // Wait for the scheduled entrance before measuring the settled panel.
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
         await Promise.all(panels.flatMap(el=>el.getAnimations({subtree:true})).map(a=>a.finished.catch(()=>{})));
         window.closingPanels = panels.map(panel=>{
             const portal = panel.closest('[data-portal-content]');
@@ -1003,7 +1054,7 @@ async function pausePanelExit(panels) {
                     sample.start = Number(getComputedStyle(portal).opacity);
                     for (const a of portal.getAnimations()) {
                         a.pause();
-                        a.currentTime = 210;
+                        a.currentTime = a.effect.getTiming().duration / 2;
                     }
                 };
                 if (panel.matches('[role=listbox]')) requestAnimationFrame(midpoint);
@@ -1015,13 +1066,13 @@ async function pausePanelExit(panels) {
     });
 }
 
-async function checkPanelFade(page,count) {
+async function checkPanelFade(page,count,duration=420) {
     await page.waitForFunction(()=>window.closingPanels.every(p=>p.start!==undefined));
     const samples = await page.evaluate(()=>window.closingPanels.map(({portal,face,before,start})=>{
         const css = getComputedStyle(portal);
         const {x,y,width,height} = face.getBoundingClientRect();
         return {
-            start, inert:portal.inert, visible:css.visibility, alpha:Number(css.opacity),
+            start, inert:portal.inert || face.parentElement.inert, visible:css.visibility, alpha:Number(css.opacity),
             delta:Math.max(...Object.entries({x,y,width,height}).map(([k,v])=>Math.abs(v-before[k]))),
             duration:portal.getAnimations().find(a=>a.transitionProperty==='opacity')?.effect.getTiming().duration,
             ready:face.hasAttribute('data-glass-ready')
@@ -1031,10 +1082,93 @@ async function checkPanelFade(page,count) {
     for (const s of samples) {
         assert.ok(s.inert && s.ready && s.visible==='visible',JSON.stringify(s));
         assert.ok(s.alpha>0 && s.alpha<1 && s.delta<.1,JSON.stringify(s));
-        assert.equal(s.duration,420);
+        assert.equal(s.duration,duration);
     }
     return samples;
 }
+
+test('Liquid Popover shares the menu fade and stays interactive on rapid reopen',()=>
+    lab('overlays',async (page,scene)=>{
+        const trigger = scene.getByText('Info',{exact:true});
+        const panel = page.locator('[data-neo-chrome=panel][data-state=open]');
+        await page.getByText('Panel motion',{exact:true}).click();
+        await page.locator('#studio-panel-close').fill('420');
+        await trigger.click();
+        await panel.locator('[data-glass-ready]').waitFor();
+        await pausePanelExit(panel);
+        await page.keyboard.press('Escape');
+        await checkPanelFade(page,1);
+        await trigger.click();
+        await panel.waitFor();
+        assert.equal(await panel.evaluate(el=>!!el.closest('[inert]')),false);
+        await page.keyboard.press('Escape');
+        await page.waitForFunction(()=>!document.querySelector('[data-panel][data-glass-ready]'));
+    }));
+
+test('Form cards and controls follow the Lab palette independently of the host',()=>
+    lab('forms',async (page,scene)=>{
+        await page.locator('html.dark .neo-studio[data-palette=light]').waitFor();
+        const check = async palette=>{
+            await page.locator(`.neo-studio[data-palette=${palette}]`).waitFor();
+            const colors = await scene.evaluate(root=>{
+                const lab = getComputedStyle(root.closest('.neo-studio'));
+                const token = (style,key)=>style.getPropertyValue('--'+key).trim();
+                const cards = [...root.querySelectorAll('[data-neo-card=Liquid]')];
+                return {
+                    background:token(lab,'background'), foreground:lab.color,
+                    fill:cards.map(card=>token(getComputedStyle(card.querySelector('[data-neo-chrome=card]')),'neo-liquid-color')),
+                    ink:[...root.querySelectorAll('[data-neo-card=Liquid], [data-neo-popup=Liquid]')].map(el=>getComputedStyle(el).color),
+                    muted:token(getComputedStyle(root.querySelector('th')),'muted-foreground'),
+                    expectedMuted:token(lab,'muted-ink')
+                };
+            });
+            assert.deepEqual(colors.fill,[colors.background,colors.background]);
+            assert.deepEqual(colors.ink,Array(5).fill(colors.foreground));
+            assert.equal(colors.muted,colors.expectedMuted);
+            return colors;
+        };
+        const light = await check('light');
+        await page.getByRole('button',{name:'Dark',exact:true}).click();
+        const dark = await check('dark');
+        assert.notEqual(light.background,dark.background);
+        await page.evaluate(()=>document.documentElement.classList.remove('dark'));
+        assert.deepEqual(await check('dark'),dark);
+        await page.getByRole('button',{name:'Light',exact:true}).click();
+        assert.deepEqual(await check('light'),light);
+    },page=>page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'})));
+
+test('Liquid form pickers fade in place without inner search or compound input outlines',()=>
+    lab('forms',async (page,scene)=>{
+        const triggers = scene.locator('[data-neo-popup]');
+        const panel = page.locator('[data-neo-chrome=panel][data-state=open]');
+        const focus = async input=>{
+            await input.focus();
+            assert.equal(await input.evaluate(el=>el===document.activeElement && getComputedStyle(el).outlineStyle==='none'),true);
+        };
+        // A pointer commit can rerender the wrapper after positioning stops.
+        for (const [i,action] of [[0],[1],[0,'Coastal series'],[1,'Close'],[2]]) {
+            await triggers.nth(i).click();
+            await panel.locator('[data-panel][data-glass-ready]').waitFor();
+            if (i!==2) await focus(panel.locator('input[data-neo-autofocus]'));
+            await pausePanelExit(panel);
+            if (action) await panel.getByText(action,{exact:true}).click();
+            else await page.keyboard.press('Escape');
+            await checkPanelFade(page,1,180);
+            await page.evaluate(()=>window.closingPanels[0].portal.getAnimations().forEach(a=>a.finish()));
+            await page.waitForFunction(()=>!document.querySelector('[data-panel][data-glass-ready]'));
+        }
+        const link = scene.getByRole('textbox',{name:'Product link'});
+        const tags = scene.getByRole('textbox',{name:'Tags'});
+        await link.click();
+        await focus(link);
+        await tags.click();
+        await focus(tags);
+        await tags.press('Shift+Tab');
+        await page.keyboard.press('Tab');
+        await focus(tags);
+        const face = scene.locator('[data-neo-editor]:has(> input[aria-label=Tags]) + [data-neo-chrome=editor]');
+        assert.equal(await face.evaluate(el=>getComputedStyle(el).outlineStyle),'solid');
+    }));
 
 test('Liquid Select fades in place and can reopen before dismissal finishes',()=>
     lab('overlays',async (page,scene)=>{
@@ -1103,7 +1237,7 @@ test('Text fields share the Containers Card while keeping field optics independe
         assert.equal(await face.getAttribute('data-glass-renderer'),wk?'webgl-picture':'native-svg-backdrop');
         assert.deepEqual(await bezel(face),['12px','1']);
         assert.deepEqual(await bezel(fields.first()),['10px','0']);
-        assert.equal((await embeddedPaint(fields.first()))[0],'15%');
+        assert.equal((await embeddedPaint(fields.first()))[0],'90%');
         assert.equal(await tint(face),'60%');
         assert.equal(await opacity.inputValue(),'60');
         await opacity.fill('42');
@@ -1719,17 +1853,98 @@ test('Neutral treatments apply to a group or individual Liquid button and leave 
         assert.deepEqual(await embeddedPaint(play),dark);
     }));
 
-test('Neutral treatments default to muted in light dialogs and can be reset independently of launchers',()=>
+test('Resting fields shade the dimmed dialog while retaining the color of its launcher',()=>
+    lab('dialogs',async page=>{
+        const button=name=>page.getByRole('button',{name,exact:true});
+        await button('White').click();
+        await button('Edit album').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+        await button('Edit album').click();
+        const dialog=page.getByRole('dialog');
+        const field=dialog.locator('[data-neo-chrome=editor] > neo-material-face[data-glass-ready]');
+        await field.waitFor();
+        await dialog.focus();
+        await page.mouse.move(0,0);
+        await dialog.evaluate(el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished)));
+        const fieldShade=()=>field.evaluate(el=>getComputedStyle(el).getPropertyValue('--field-shade').trim());
+        const uniform=()=>field.evaluate(el=>getComputedStyle(el).getPropertyValue('--uniform-control-shade').trim());
+        assert.equal(await fieldShade(),'8%');
+        assert.equal(await uniform(),'1');
+        const rect=await field.boundingBox();
+        const box=await dialog.boundingBox();
+        const panel=await facePixel(page,dialog,Math.round(rect.x-box.x)+240,Math.round(rect.y-box.y)-10);
+        const rest=await facePixel(page,field,240);
+        assert.ok(rest[1]<panel[1] && rest[1]>=panel[1]-20,JSON.stringify({rest,panel}));
+        // The live SVG backdrop sees the actual teal launcher. Picture lenses sample artwork only.
+        if (await field.getAttribute('data-glass-renderer')==='native-svg-backdrop') {
+            const patch=await facePixel(page,field,9);
+            assert.ok(patch[1]-patch[0]>4,JSON.stringify(patch));
+        }
+        await dialog.locator('#dialog-name').click();
+        await field.evaluate(el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished)));
+        assert.equal(await fieldShade(),'6%');
+        assert.equal(await uniform(),'0');
+        const focus=await facePixel(page,field,240);
+        assert.ok(focus[1]>rest[1]+5,JSON.stringify({rest,focus}));
+        await page.keyboard.press('Tab');
+        assert.equal(await fieldShade(),'8%');
+        assert.equal(await uniform(),'1');
+        const limit=()=>dialog.locator('button:focus-visible').evaluate(el=>
+            getComputedStyle(el).getPropertyValue('--focus-shade-limit').trim());
+        assert.equal(await limit(),'10%');
+        await button('Save changes').click();
+        await dialog.waitFor({state:'detached'});
+    },page=>page.setViewportSize({width:433,height:830})));
+
+test('Mist keeps its hue and responds to both resting shade controls inside dialogs',()=>
+    lab('dialogs',async page=>{
+        const button=name=>page.getByRole('button',{name,exact:true});
+        await button('Mist').click();
+        await button('Edit album').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+        await button('Edit album').click();
+        const dialog=page.getByRole('dialog');
+        const field=dialog.locator('[data-neo-chrome=editor] > neo-material-face[data-glass-ready]');
+        const action=button('Discard').locator('neo-material-face[data-glass-ready]');
+        await field.waitFor();
+        await dialog.focus();
+        await page.mouse.move(0,0);
+        const sample=async()=>{
+            await dialog.evaluate(el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished)));
+            return [await facePixel(page,field,240),await facePixel(page,action)];
+        };
+        const shaded=await sample();
+        await dialog.evaluate(el=>{
+            el.style.setProperty('--neo-liquid-field-shade','0%');
+            el.style.setProperty('--neo-liquid-button-shade','0%');
+        });
+        const clear=await sample();
+        for (const [i,rgb] of shaded.entries()) {
+            assert.ok(rgb[2]>rgb[0],JSON.stringify(rgb));
+            assert.ok(clear[i][1]>rgb[1]+5,JSON.stringify({shaded,clear}));
+        }
+        await button('Save changes').click();
+        await dialog.waitFor({state:'detached'});
+    },page=>page.setViewportSize({width:433,height:830})));
+
+test('Neutral treatments default to Adaptive in light dialogs and can be reset independently of launchers',()=>
     lab('dialogs',async page=>{
         await page.emulateMedia({reducedMotion:'reduce'});
         const button=name=>page.getByRole('button',{name,exact:true});
         const dialog=page.getByRole('dialog');
         await button('White').click();
         await button('Controls').click();
-        assert.equal(await treatment(page,'Muted').getAttribute('aria-pressed'),'true');
-        assert.match(await page.getByLabel('Theme CSS').inputValue(),/--neo-liquid-dialog-control-button-ink: 32%;/);
+        assert.equal(await treatment(page,'Adaptive').getAttribute('aria-pressed'),'true');
+        const theme=await page.getByLabel('Theme CSS').inputValue();
+        assert.match(theme,/--neo-liquid-dialog-control-button-ink: 0%;/);
+        assert.match(theme,/--neo-liquid-dialog-control-button-shade: 14%;/);
+        assert.match(theme,/--neo-liquid-dialog-control-field-shade: 8%;/);
+        const checkDefaults=async()=>{
+            assert.equal(await page.locator('#studio-field-shade').inputValue(),'8');
+            assert.equal(await page.locator('#studio-button-shade').inputValue(),'14');
+        };
+        await checkDefaults();
         for (const [name,paint] of [['Muted',mutedButton],['Clear',clearButton],['Adaptive',fullButton]]) {
             await treatment(page,name).click();
+            if (name==='Adaptive') await checkDefaults();
             assert.deepEqual(await embeddedPaint(button('Details')),fullButton);
             await button('Edit album').click();
             await dialog.locator('[data-dialog][data-glass-ready]').waitFor();
@@ -1740,20 +1955,27 @@ test('Neutral treatments default to muted in light dialogs and can be reset inde
                 // Exercise the library default without the Lab's portal overrides.
                 await dialog.evaluate(el=>{
                     for (const key of ['ink','tint-contrast','shade']) el.style.removeProperty('--neo-liquid-button-'+key);
+                    el.style.removeProperty('--neo-liquid-field-shade');
                 });
-                assert.deepEqual(await embeddedPaint(button('Discard')),mutedButton);
+                assert.equal(await dialog.evaluate(el=>getComputedStyle(el).getPropertyValue('--neo-liquid-field-shade').trim()),'8%');
+                assert.deepEqual(await embeddedPaint(button('Discard')),fullButton);
+                assert.equal(await button('Discard').evaluate(el=>getComputedStyle(el).getPropertyValue('--button-neutral-shade').trim()),'14%');
             }
             await button('Discard').click();
             await page.getByRole('alertdialog').locator('[data-dialog][data-glass-ready]').waitFor();
             assert.deepEqual(await embeddedPaint(button('Keep editing')),paint);
+            assert.equal(await button('Keep editing').evaluate(el=>getComputedStyle(el).getPropertyValue('--button-neutral-shade').trim()),
+                name==='Adaptive'?'14%':'0%');
             assert.equal((await embeddedPaint(button('Discard changes')))[2],'94%');
             await button('Discard changes').press('Enter');
             await dialog.waitFor({state:'detached'});
         }
         await page.locator('#studio-button-ink').fill('17');
         assert.equal(await page.getByText(/Custom mix/).count(),1);
+        await page.locator('#studio-field-shade').fill('3');
         await button('Reset').click();
-        assert.equal(await treatment(page,'Muted').getAttribute('aria-pressed'),'true');
+        await checkDefaults();
+        assert.equal(await treatment(page,'Adaptive').getAttribute('aria-pressed'),'true');
         await treatment(page,'Clear').click();
         await button('Dark').click();
         await button('Edit album').click();
@@ -1768,19 +1990,29 @@ test('Neutral treatments keep Sheet and Drawer actions independent',()=>
         await page.emulateMedia({reducedMotion:'reduce'});
         const button=name=>page.getByRole('button',{name,exact:true});
         await button('Controls').click();
-        assert.equal(await treatment(page,'Muted').getAttribute('aria-pressed'),'true');
-        await treatment(page,'Clear').click();
-        await button('Drawer').click();
-        assert.equal(await treatment(page,'Muted').getAttribute('aria-pressed'),'true');
-        for (const [name,paint] of [['Open sheet',clearButton],['Open drawer',mutedButton]]) {
+        assert.equal(await treatment(page,'Adaptive').getAttribute('aria-pressed'),'true');
+        const open = async (name,paint,shade='14%')=>{
             await button(name).click();
             const face=page.getByRole('dialog').locator('[data-dialog][data-glass-ready]');
             await face.waitFor();
             assert.equal(await face.evaluate(el=>getComputedStyle(el).getPropertyValue('--glass-tint').trim()),'70%',name);
+            assert.equal(await face.evaluate(el=>getComputedStyle(el).getPropertyValue('--neo-liquid-field-shade').trim()),
+                paint===subtleButton?'6%':'8%',name);
             assert.deepEqual(await embeddedPaint(button('Cancel')),paint);
+            assert.equal(await button('Cancel').evaluate(el=>getComputedStyle(el).getPropertyValue('--button-neutral-shade').trim()),
+                shade,name);
             await button('Cancel').click();
             await page.getByRole('dialog').waitFor({state:'detached'});
-        }
+        };
+        await open('Open sheet',fullButton);
+        await treatment(page,'Clear').click();
+        await button('Drawer').click();
+        assert.equal(await treatment(page,'Adaptive').getAttribute('aria-pressed'),'true');
+        await open('Open drawer',fullButton);
+        await open('Open sheet',clearButton,'0%');
+        await button('Dark').click();
+        await open('Open sheet',subtleButton,'10%');
+        await open('Open drawer',subtleButton,'10%');
     }));
 
 test('Liquid launchers and portal actions use the same press highlight with a stale inherited default',()=>
@@ -1960,6 +2192,41 @@ test('Dialog and AlertDialog play the NeoUI zoom and fade through dismissal',()=
             await page.keyboard.press('Escape');
             await check('dialog','closed',.95);
         }
+    }));
+
+test('Discarding a nested alert closes both panels and scrims in the same render',()=>
+    lab('dialogs',async page=>{
+        const button=name=>page.getByRole('button',{name,exact:true});
+        await button('Edit album').click();
+        await button('Discard').click();
+        await button('Discard changes').waitFor();
+        // A serial dismissal cannot pass this check. Neither exit can finish
+        // until both have started and we have sampled their midpoints.
+        await page.addStyleTag({content:'.neo-dialog-motion[data-state=closed] {animation-play-state:paused!important}'});
+        await button('Discard changes').click();
+        await page.locator('[role=dialog][data-state=closed]').waitFor({state:'attached'});
+        const result=await page.locator('[aria-modal=true]').evaluateAll(panels=>panels.flatMap(panel=>
+            [panel,panel.previousElementSibling].map(el=>{
+                const exit=el.getAnimations().find(a=>a.animationName==='exit');
+                if (!exit) return [el.dataset.state,el.inert,false];
+                exit.currentTime=exit.effect.getTiming().duration/2;
+                const opacity=Number(getComputedStyle(el).opacity);
+                return [el.dataset.state,el.inert,opacity>0 && opacity<1];
+            })));
+        assert.deepEqual(result,Array(4).fill(['closed',true,true]));
+        // Simulate a shorter parent duration. Its portal owns the child's
+        // declaration, so it must survive until the alert finishes too.
+        const finish=role=>page.locator('[role='+role+'][data-state=closed]').evaluate(async panel=>{
+            for (const node of [panel,panel.previousElementSibling])
+                node.getAnimations().forEach(a=>a.finish());
+            await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+        });
+        await finish('dialog');
+        assert.equal(await page.locator('[role=alertdialog][data-state=closed]').count(),1);
+        await finish('alertdialog');
+        await page.waitForFunction(()=>!document.body.style.overflow && !document.querySelector('[aria-modal=true],[data-neo-scrim]'));
+        assert.equal(await button('Edit album').evaluate(el=>document.activeElement===el),true);
+        await page.getByText('Discarded',{exact:true}).waitFor();
     }));
 
 test('Liquid dialogs isolate portal settings, preserve the draft and dismiss one layer at a time',()=>

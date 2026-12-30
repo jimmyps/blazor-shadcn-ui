@@ -16,7 +16,7 @@
                 {
                     @foreach (var value in SelectedValues.Take(MaxDisplayTags))
                     {
-                        <Badge @key="value" Variant="BadgeVariant.Secondary" Class="gap-1">
+                        <Badge @key="value" Variant="BadgeVariant.Secondary" Class="gap-1 neo-embedded-badge">
                             @GetDisplayText(value)
                             <button type="button"
                                     class="@TagRemoveButtonCssClass"

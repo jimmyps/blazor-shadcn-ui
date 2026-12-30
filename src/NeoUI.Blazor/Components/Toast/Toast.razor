@@ -11,6 +11,10 @@
      style="opacity: 0; transform: translateY(0.5rem); pointer-events: none;"
      @onmouseenter="HandleMouseEnter"
      @onmouseleave="HandleMouseLeave">
+    @if (Liquid)
+    {
+        <neo-material-face aria-hidden="true" inert></neo-material-face>
+    }
     <div class="grid gap-1">
         <div class="flex items-start gap-2">
             @if (ShowIcon && GetVariantIcon() != null)
@@ -39,6 +43,9 @@
 </div>
 
 @code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private bool Liquid => Material == MaterialPreset.Liquid;
+
     private static readonly Action<ILogger, string, Exception?> LogAnimationInitFailed =
         LoggerMessage.Define<string>(LogLevel.Warning, new EventId(1, "ToastAnimationInitFailed"),
             "Toast animation initialization failed: {ErrorMessage}");
@@ -265,6 +272,13 @@ public async ValueTask DisposeAsync()
             ["aria-atomic"] = "true"
             // No data-state here - JS manages it
         };
+
+        if (Liquid)
+        {
+            attributes["data-neo-chrome"] = "toast";
+            attributes["data-neo-material"] = "Liquid";
+            attributes["data-neo-toast"] = Variant.ToString();
+        }
 
         if (!string.IsNullOrEmpty(Id))
         {

@@ -41,7 +41,7 @@ internal sealed record StudioGroup(string Name, string Icon, params StudioSettin
 internal enum CardLightingPreset { Regular, Small, Unshaded }
 internal enum FocusPreset { Natural, Accent, Ring }
 internal enum ButtonTreatment { Adaptive, Clear, Muted }
-internal enum StudioSurface { Standalone, BarStandard, BarLiquid, BarFloating, Card, Solid, Elevated, Notification, CompactPopup, ContainerPopup, OverlayTriggers, EmbeddedTriggers, EmbeddedEditors, Dialog, Alert, DialogControls, Backdrop, Sheet, SheetControls, SheetBackdrop, Drawer, DrawerControls, DrawerBackdrop, Full, Subtle, Translucent, Recessed }
+internal enum StudioSurface { Standalone, SearchIntegrated, SearchFloating, NavPill, FloatingTools, Tooltip, HoverCard, Toast, BarStandard, BarLiquid, BarFloating, SideStandard, SideLiquid, SideFloating, Card, Solid, Elevated, Notification, CompactPopup, ContainerPopup, OverlayTriggers, EmbeddedTriggers, EmbeddedEditors, FormFields, Dialog, Alert, DialogControls, Backdrop, Sheet, SheetControls, SheetBackdrop, Drawer, DrawerControls, DrawerBackdrop, Full, Subtle, Translucent, Recessed }
 
 internal sealed class StudioSettings
 {
@@ -123,6 +123,12 @@ internal sealed class StudioSettings
     private static StudioGroup Editor(StudioToken radius) => new("Field shape", "rectangle-horizontal",
         new StudioSetting(radius, "Field radius", 0, 30, "px"));
 
+    private static readonly StudioGroup Badges = new("Embedded badges", "tag",
+        new(Liquid.BadgeInk with { Key = "tag-badge-ink" }, "TagInput foreground mix"),
+        new(Liquid.BadgeBorder with { Key = "tag-badge-border" }, "TagInput border opacity"),
+        new(Liquid.BadgeInk with { Key = "multiselect-badge-ink" }, "MultiSelect foreground mix"),
+        new(Liquid.BadgeBorder with { Key = "multiselect-badge-border" }, "MultiSelect border opacity"));
+
     private static readonly StudioGroup Focus = new("Focus style", "scan",
         new(Liquid.EditorFocusEnabled, "Focus style enabled", 0, 1, ""),
         new("editor-focus", "Focus color", -1, Unit: "color"),
@@ -145,6 +151,9 @@ internal sealed class StudioSettings
 
     // Only alternative lab treatments have sample-specific values. Full glass
     // and the Card face use the provider's own defaults independently.
+    private static readonly StudioSetting FieldContrast = new(Liquid.FieldTintContrast, "Field backdrop contrast");
+    private static readonly StudioSetting FieldShade = new(Liquid.FieldShade, "Field shade on near-white", 0, 20);
+
     private static StudioGroup[] ContainerGroups(StudioSurface surface)
     {
         var card = surface is StudioSurface.Card or StudioSurface.Notification;
@@ -157,6 +166,7 @@ internal sealed class StudioSettings
             fields.Add(new(Liquid.AccentTint, "Selected tint"));
             if (!flat)
             {
+                fields.AddRange([FieldContrast, FieldShade]);
                 fields.Add(new(Embedded.ButtonTintContrast, "Neutral button backdrop contrast"));
                 fields.Add(new(Embedded.ButtonShade, "Shade on near-white backgrounds"));
             }
@@ -237,6 +247,7 @@ internal sealed class StudioSettings
                 {
                     Fields = [..triggers[0].Fields.Select(f => f.Key == "tint-contrast"
                         ? new StudioSetting(Embedded.ButtonTintContrast, "Neutral button backdrop contrast") : f),
+                        FieldContrast, FieldShade,
                         new(Embedded.ButtonShade, "Shade on near-white backgrounds"),
                         new(Embedded.ButtonInk, "Neutral button foreground mix")]
                 };
@@ -270,10 +281,21 @@ internal sealed class StudioSettings
     private static StudioGroup[] EmbeddedGroups(StudioGroup[] groups) =>
         Apply(groups, f => f.Key == "edge-contrast" ? f with { Night = null } : Embedded.Apply(f));
 
+    private static StudioGroup[] EditorGroups(MaterialPreset preset) =>
+        EmbeddedGroups(CreateGroups(preset)).Select(group => group.Name == "Surface"
+            ? group with { Fields = [..group.Fields.SelectMany(f => f.Key == "tint-contrast"
+                ? new[] { FieldContrast, FieldShade } : new[] { f })] }
+            : group).ToArray();
+
     private static StudioGroup[] DialogControlGroups()
     {
         var groups = Apply(EmbeddedGroups(ContainerGroups(StudioSurface.Full)), ModalControls.Apply);
-        var fields = groups[0].Fields.ToList();
+        var fields = groups[0].Fields.Select(field => field.Key switch
+        {
+            "field-shade" => field with { Label = "Field shade" },
+            "button-shade" => field with { Label = "Neutral button shade" },
+            _ => field
+        }).ToList();
         fields.InsertRange(1, [
             new(ModalControls.ButtonWhite, "Neutral button white mix"),
             new(ModalControls.EditorWhite, "Field white mix")
@@ -329,11 +351,20 @@ internal sealed class StudioSettings
         Groups = surface switch
         {
             StudioSurface.Standalone => CreateGroups(preset),
+            StudioSurface.SearchIntegrated => [SearchMotion],
+            StudioSurface.SearchFloating => [SearchMotion, .. AppBarGroups(StudioSurface.BarFloating)],
+            StudioSurface.NavPill => AppBarGroups(StudioSurface.BarFloating),
+            StudioSurface.FloatingTools => AppBarGroups(surface),
+            StudioSurface.Tooltip => Compact(Liquid.TooltipTint, Liquid.TooltipFrost, Liquid.TooltipRadius, Liquid.TooltipRimWidth),
+            StudioSurface.HoverCard => Compact(Liquid.HovercardTint, Liquid.HovercardFrost, Liquid.HovercardRadius, Liquid.HovercardRimWidth),
+            StudioSurface.Toast => Compact(Liquid.ToastTint, Liquid.ToastFrost, Liquid.ToastRadius, Liquid.ToastRimWidth),
             StudioSurface.BarStandard or StudioSurface.BarLiquid or StudioSurface.BarFloating => AppBarGroups(surface),
+            StudioSurface.SideStandard or StudioSurface.SideLiquid or StudioSurface.SideFloating => SidebarGroups(surface),
             StudioSurface.Solid or StudioSurface.Elevated => OpaqueCardGroups(surface == StudioSurface.Elevated),
             StudioSurface.Dialog or StudioSurface.Alert or StudioSurface.Sheet or StudioSurface.Drawer => DialogGroups(surface),
             StudioSurface.DialogControls or StudioSurface.SheetControls or StudioSurface.DrawerControls => DialogControlGroups(),
-            StudioSurface.EmbeddedEditors => EmbeddedGroups(CreateGroups(preset)),
+            StudioSurface.EmbeddedEditors => EditorGroups(preset),
+            StudioSurface.FormFields => [Badges, ..EditorGroups(preset)],
             StudioSurface.Full or StudioSurface.Subtle or StudioSurface.Translucent or StudioSurface.Recessed =>
                 [..ContainerGroups(surface), Focus],
             StudioSurface.EmbeddedTriggers => EmbeddedGroups(OverlayGroups(surface)),
@@ -350,6 +381,14 @@ internal sealed class StudioSettings
         Reset(true);
     }
 
+    private static StudioGroup SearchMotion => new("Search motion", "search",
+        new(SearchDefaults.SearchOpen, "Open duration", 0, 600, "ms"),
+        new(SearchDefaults.SearchClose, "Close duration", 0, 600, "ms"));
+
+    private static StudioGroup[] Compact(StudioToken tint, StudioToken frost, StudioToken radius, StudioToken width) =>
+        [new("Surface", "layers", new(tint, "Tint"), new(frost, "Frost", 0, 20, "px"),
+            new(radius, "Corner radius", 0, 28, "px"), new(width, "Rim width", 0, 16, "px"))];
+
     private static StudioGroup[] AppBarGroups(StudioSurface surface)
     {
         if (surface == StudioSurface.BarStandard)
@@ -359,18 +398,55 @@ internal sealed class StudioSettings
                 new(BarStandard.Tone, "Accent mix", 0, 30),
                 new(BarStandard.BorderWidth, "Border width", 0, 4, "px"))];
 
-        var floating = surface == StudioSurface.BarFloating;
-        var fields = new List<StudioSetting> { new(floating ? BarFloating.Height : BarLiquid.Height, "Bar height", 48, 84, "px") };
+        var toolbar = surface == StudioSurface.FloatingTools;
+        var floating = toolbar || surface == StudioSurface.BarFloating;
+        var fields = new List<StudioSetting> { new(floating ? BarFloating.Height : BarLiquid.Height, "Bar height", toolbar ? 44 : 48, 84, "px") };
+        if (toolbar)
+        {
+            fields.Add(new(ToolbarFloating.ItemGap, "Action spacing", 0, 28, "px"));
+            fields.Add(new(ToolbarFloating.GroupPadding, "Group side padding", 0, 20, "px"));
+            fields.Add(new(ToolbarFloating.HighlightInset, "Highlight inset", 0, 8, "px"));
+        }
         if (floating)
         {
             fields.Add(new(BarFloating.Inset, "Edge inset", 0, 28, "px"));
             fields.Add(new(BarFloating.Radius, "Corner radius", 0, 42, "px"));
         }
+        if (toolbar) return NavigationGlass(fields, field => ToolbarFloating.Apply(BarFloating.Apply(field)));
+        return NavigationGlass(fields, floating ? BarFloating.Apply : BarLiquid.Apply);
+    }
+
+    private static StudioGroup[] SidebarGroups(StudioSurface surface)
+    {
+        var fields = new List<StudioSetting>
+        {
+            new(SidebarDefaults.Width, "Sidebar width", 168, 280, "px"),
+            new(SidebarDefaults.Rail, "Icon rail width", 52, 84, "px"),
+            new(SidebarDefaults.ItemRadius, "Item radius", 0, 22, "px"),
+            new(SidebarDefaults.Selection, "Selected item tint", 0, 45)
+        };
+        if (surface == StudioSurface.SideStandard)
+        {
+            fields.Add(new("fill", "Surface color", -1, Unit: "color"));
+            fields.Add(new(SidebarStandard.Tone, "Accent mix", 0, 30));
+            fields.Add(new(SidebarStandard.BorderWidth, "Border width", 0, 4, "px"));
+            return [new("Surface", "layers", fields.ToArray())];
+        }
+        var floating = surface == StudioSurface.SideFloating;
+        if (floating)
+        {
+            fields.Add(new(SidebarFloating.Inset, "Edge inset", 0, 24, "px"));
+            fields.Add(new(SidebarFloating.Radius, "Corner radius", 0, 36, "px"));
+        }
+        return NavigationGlass(fields, floating ? SidebarFloating.Apply : SidebarLiquid.Apply);
+    }
+
+    private static StudioGroup[] NavigationGlass(List<StudioSetting> fields, Func<StudioSetting, StudioSetting> defaults)
+    {
         var controls = CreateGroups(MaterialPreset.Liquid).Single(g => g.Name == "Surface");
         fields.AddRange(controls.Fields.Where(f => f.Key is not ("accent-tint" or "adaptive-contrast")
             && !f.Key.StartsWith("nav-") && !f.Key.StartsWith("panel-")));
-        return Apply([new("Surface", "layers", fields.ToArray()), Optics, Lighting()],
-            floating ? BarFloating.Apply : BarLiquid.Apply);
+        return Apply([new("Surface", "layers", fields.ToArray()), Optics, Lighting()], defaults);
     }
 
     // Lab-only comparisons use ordinary Card CSS. No optical renderer or
@@ -548,13 +624,17 @@ internal sealed class StudioSettings
     // Embedded profiles expose individual sliders. Treat the choices as
     // presets for just those three tokens, leaving all other edits intact.
     public static readonly ButtonTreatment[] ButtonTreatments = Enum.GetValues<ButtonTreatment>();
+    // Adaptive follows this surface's initial slider values, including the
+    // stronger resting shade inherited by dialogs and edge panels.
     private static readonly StudioToken[] Adaptive = [Embedded.ButtonInk, Embedded.ButtonShade, Embedded.ButtonTintContrast];
+    private static readonly StudioToken[] ModalAdaptive = [Embedded.ButtonInk, ModalControls.ButtonShade, Embedded.ButtonTintContrast];
     private static readonly StudioToken[] Clear = [ClearButtons.ButtonInk, ClearButtons.ButtonShade, ClearButtons.ButtonTintContrast];
     private static readonly StudioToken[] Muted = [MutedButtons.ButtonInk, MutedButtons.ButtonShade, MutedButtons.ButtonTintContrast];
-    private static StudioToken[] Tokens(ButtonTreatment treatment) => treatment switch
+    private StudioToken[] Tokens(ButtonTreatment treatment) => treatment switch
     {
         ButtonTreatment.Clear => Clear,
         ButtonTreatment.Muted => Muted,
+        _ when _surface is StudioSurface.DialogControls or StudioSurface.SheetControls or StudioSurface.DrawerControls => ModalAdaptive,
         _ => Adaptive
     };
 
@@ -616,7 +696,9 @@ internal sealed class StudioSettings
     {
         var prefix = _surface switch
         {
-            StudioSurface.BarStandard or StudioSurface.BarLiquid or StudioSurface.BarFloating => "appbar",
+            StudioSurface.BarStandard or StudioSurface.BarLiquid or StudioSurface.BarFloating
+                or StudioSurface.SearchIntegrated or StudioSurface.SearchFloating or StudioSurface.NavPill or StudioSurface.FloatingTools => "appbar",
+            StudioSurface.SideStandard or StudioSurface.SideLiquid or StudioSurface.SideFloating => "sidebar",
             StudioSurface.Card or StudioSurface.Notification => "liquid-card",
             StudioSurface.CompactPopup or StudioSurface.ContainerPopup => "liquid-panel",
             StudioSurface.Dialog or StudioSurface.Backdrop => "liquid-dialog",
@@ -632,7 +714,7 @@ internal sealed class StudioSettings
         var baseline = flat && !overridesOnly
             ? "--neo-liquid-renderer:css;--neo-liquid-embedded-backdrop:none;--neo-liquid-lighting:0;--neo-liquid-crystal-rim:0;"
             : "";
-        return baseline + string.Join("", Groups.SelectMany(g => g.Fields)
+        return baseline + string.Join("", Groups.Where(g => !dark || g != Badges).SelectMany(g => g.Fields)
             // Preview the provider class directly. CSS export always includes the resolved numbers.
             .Where(f => !overridesOnly || Overrides(f))
             .Where(f => lightingClass switch

@@ -52,9 +52,17 @@
     private RenderFragment RenderNavigation() => @<TooltipProvider>
     <nav class="@GetClasses()"
          data-sidebar="pill-nav"
+         data-neo-appbar="@(Liquid ? "Floating" : null)"
          data-neo-pill-sidebar-open="@(Context?.IsOpen.ToString().ToLowerInvariant())"
          aria-label="@Localizer["Sidebar.Pill.AriaLabel"]"
          @attributes="AdditionalAttributes">
+
+        @if (Liquid)
+        {
+            <div data-neo-chrome="appbar" data-neo-material="Liquid" aria-hidden="true" inert>
+                <neo-material-face aria-hidden="true" inert></neo-material-face>
+            </div>
+        }
 
         @* Expand button — restores the full sidebar *@
         <Tooltip>
@@ -88,6 +96,9 @@
 
     [CascadingParameter]
     private SidebarContext? Context { get; set; }
+
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private bool Liquid => Material == MaterialPreset.Liquid;
 
     /// <summary>
     /// Icon name for the expand button. Defaults to <c>panel-left</c>.
@@ -155,7 +166,7 @@
             "fixed top-4 left-1/2 -translate-x-1/2 z-50",
             // Shape & colour
             "flex flex-row items-center gap-1 px-2 py-1.5",
-            "rounded-full bg-card/95 backdrop-blur-sm shadow-lg border border-border",
+            Liquid ? "rounded-full" : "rounded-full bg-card/95 backdrop-blur-sm shadow-lg border border-border",
             // On mobile: fixed width prevents feedback loops; always visible (see comment above)
             "max-sm:max-w-[calc(100vw-2rem)] max-sm:overflow-hidden",
             "max-sm:opacity-100 max-sm:translate-y-0 max-sm:pointer-events-auto",

@@ -12,7 +12,7 @@
         {
             <Sheet Side="@GetSheetSide()">
                 <SheetPortal ForceMount="true">
-                    <SidebarBrowserSheet Context="@Context" Class="@GetMobileClasses()" CloseOnNavigate="@CloseMobileOnNavigate" StyleVariant="@_styleVariant">
+                    <SidebarBrowserSheet Context="@Context" Class="@GetMobileClasses()" Treatment="Surface" Style="@Style" CloseOnNavigate="@CloseMobileOnNavigate" StyleVariant="@_styleVariant">
                         @ChildContent
                     </SidebarBrowserSheet>
                 </SheetPortal>
@@ -22,22 +22,29 @@
         {
             @* Mobile: Render as Sheet *@
             <Sheet Open="@MobileOpen" OpenChanged="@(value => MobileOpen = value)" Side="@GetSheetSide()">
-                <SheetContent Class="@GetMobileClasses()" ShowClose="false">
-                    @ChildContent
-                </SheetContent>
+                <CascadingValue Value="@(Surface == SidebarTreatment.Standard ? MaterialPreset.Classic : Material)">
+                    <SheetContent Class="@GetMobileClasses()" ShowClose="false" PanelStyle="@Style"
+                                  data-neo-sidebar="@Surface" aria-label="@(Surface.HasValue ? SidebarLabel : null)">
+                        @ChildContent
+                    </SheetContent>
+                </CascadingValue>
             </Sheet>
         }
     }
     else
     {
         @* Desktop: Render as sidebar *@
-        <aside class="@GetDesktopClasses()" 
+        <aside class="@GetDesktopClasses()" style="@Style" data-neo-sidebar="@Surface"
                @attributes="AdditionalAttributes" 
                data-sidebar="sidebar"
                data-state="@GetDataState()"
                data-collapsible="@GetDataCollapsible()"
                data-variant="@Context.Variant.ToString().ToLowerInvariant()" 
                data-side="@Context.Side.ToString().ToLowerInvariant()">
+            @if (Glass)
+            {
+                <SidebarFace />
+            }
             @ChildContent
         </aside>
     }

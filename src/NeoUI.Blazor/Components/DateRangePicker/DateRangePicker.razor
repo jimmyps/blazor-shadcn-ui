@@ -8,7 +8,7 @@
 {
     <DateRangeBrowserSheet Open="@_mobileOpen" OpenChanged="SetMobileOpen" Revision="@InteractionRevision"
                            Class="@MobileSheetClass" TriggerClass="@GetButtonClass()"
-                           TriggerAttributes="@GetTriggerAttributes()" TriggerContent="@TriggerContent">
+                           TriggerAttributes="@GetTriggerAttributes()" TriggerContent="@MobileTriggerContent">
         @MobilePanel
     </DateRangeBrowserSheet>
 }
@@ -16,7 +16,7 @@ else if (_isMobile)
 {
     <Sheet Open="@_mobileOpen" OpenChanged="SetMobileOpen" Side="SheetSide.Bottom">
         <SheetTrigger class="@GetButtonClass()" @attributes="GetTriggerAttributes()">
-            @TriggerContent
+            @MobileTriggerContent
         </SheetTrigger>
         <SheetContent Class="@MobileSheetClass" data-neo-date-range-sheet>
             @MobilePanel
@@ -27,7 +27,7 @@ else if (_isMobile)
 else
 {
     <Popover InteractionRevision="@InteractionRevision" InteractionMode="@EffectiveInteractionMode" Open="@_isOpen" OpenChanged="SetDesktopOpen">
-        <PopoverTrigger Class="@GetButtonClass()" @attributes="@GetTriggerAttributes()">
+        <PopoverTrigger data-neo-picker="true" Class="@GetButtonClass()" @attributes="@GetTriggerAttributes()">
             @TriggerContent
         </PopoverTrigger>
         <PopoverContent Class="@GetPopoverContentClass()" Align="@Align">
@@ -54,7 +54,7 @@ else
                             <div class="text-sm font-medium px-3">
                                 @FromLabel
                             </div>
-                            <Calendar @ref="_firstCalendar" @bind-SelectedDate="_startDate"
+                            <Calendar Embedded="true" @ref="_firstCalendar" @bind-SelectedDate="_startDate"
                                       InitialMonth="@_firstCalendarMonth"
                                       MinDate="@MinDate"
                                       MaxDate="@(_endDate ?? MaxDate)"
@@ -72,7 +72,7 @@ else
                             <div class="text-sm font-medium px-3">
                                 @ToLabel
                             </div>
-                            <Calendar CloseOnSelect="@(!ShowButtons && _startDate.HasValue)" @ref="_secondCalendar" @bind-SelectedDate="_endDate"
+                            <Calendar Embedded="true" CloseOnSelect="@(!ShowButtons && _startDate.HasValue)" @ref="_secondCalendar" @bind-SelectedDate="_endDate"
                                       InitialMonth="@_secondCalendarMonth"
                                       MinDate="@(_startDate ?? MinDate)"
                                       MaxDate="@MaxDate"
@@ -423,7 +423,7 @@ else
                     lastDay = maximum;
                 }
 
-                <Calendar @key="month" InitialMonth="@month" MinDate="@firstDay" MaxDate="@lastDay"
+                <Calendar Embedded="true" @key="month" InitialMonth="@month" MinDate="@firstDay" MaxDate="@lastDay"
                           SelectedDate="@GetMobileMonthSelection(month)" SelectedDateChanged="SelectMobileDateAsync"
                           Culture="@EffectiveCulture" IsDateDisabled="@IsDateDisabled" ShowMonthNavigation="false"
                           RangeStart="@_mobileStart" RangeEnd="@_mobileEnd" RowClass="!mt-0"
@@ -451,6 +451,21 @@ else
                             OnClick="ApplyMobileAsync">@Localizer["DateRangePicker.Apply"]</Button>
                 </div>
             </div>
+        }
+    </text>;
+
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+
+    // On mobile the sheet supplies a plain trigger instead of PopoverTrigger.
+    private RenderFragment MobileTriggerContent => @<text>
+        @if (Material == MaterialPreset.Liquid)
+        {
+            <neo-material-face aria-hidden="true" inert></neo-material-face>
+            <span class="neo-material-label">@TriggerContent</span>
+        }
+        else
+        {
+            @TriggerContent
         }
     </text>;
 
@@ -526,6 +541,11 @@ else
     private Dictionary<string, object> GetTriggerAttributes()
     {
         var attrs = new Dictionary<string, object>();
+        if (_isMobile && Material == MaterialPreset.Liquid)
+        {
+            attrs["data-neo-material"] = attrs["data-neo-popup"] = Material.ToString();
+            attrs["data-neo-picker"] = "true";
+        }
 
         if (Disabled)
         {

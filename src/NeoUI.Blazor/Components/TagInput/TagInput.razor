@@ -5,12 +5,16 @@
 @if (BrowserInteraction)
 {
     <BrowserStateHost Enabled Kind="tags" IsField Values="@(BrowserInteraction ? BrowserValues : Array.Empty<string>())" AcceptedValues="@AcceptedBrowserValues" Revision="@InteractionRevision" Disabled="@Disabled" Changed="ChangeBrowser" FieldOptions="@(BrowserInteraction ? BrowserOptions : null)" Search="SearchBrowser" Rejected="@OnTagRejected">
-        <div @ref="_containerRef" id="@_containerId" class="@ContainerCssClass" @attributes="AdditionalAttributes">
+        <div @ref="_containerRef" id="@_containerId" class="@ContainerCssClass" @attributes="@(Anchor is { } anchor ? EditorSurface.Attributes(Material, anchor, AdditionalAttributes) : AdditionalAttributes)">
             <span data-neo-tag-values class="contents"></span>
             <input type="text" data-neo-tag-input class="@InputCssClass" placeholder="@(Placeholder ?? Localizer["TagInput.Placeholder"])" disabled="@Disabled" aria-label="@(AriaLabel ?? "Add tag")" aria-autocomplete="@(HasSuggestions ? "list" : null)" aria-controls="@(HasSuggestions ? _contentId : null)" />
             @if (Clearable) { <button type="button" data-neo-tag-clear class="ml-auto text-xs" disabled="@Disabled" aria-label="@Localizer["TagInput.ClearAllTags"]">@Localizer["TagInput.ClearAllTags"]</button> }
             <span data-neo-tag-status class="sr-only" role="status"></span>
         </div>
+    @if (Anchor is { } editor)
+    {
+        <EditorSurface Material="@Material" Anchor="@editor" />
+    }
     </BrowserStateHost>
     @if (HasSuggestions && browserMounted)
     {
@@ -24,6 +28,7 @@ else
 <div @ref="_containerRef"
      id="@_containerId"
      data-tag-input-container
+     @attributes="@(Anchor is { } anchor ? EditorSurface.Attributes(Material, anchor, null) : null)"
      class="@ContainerCssClass"
      aria-label="@AriaLabel"
      aria-disabled="@(Disabled ? "true" : null)">
@@ -36,7 +41,7 @@ else
         }
         else
         {
-            <Badge @key="tag" Variant="@TagBadgeVariant" Class="gap-1 shrink-0">
+            <Badge @key="tag" Variant="@TagBadgeVariant" Class="@(TagBadgeVariant == BadgeVariant.Secondary ? "gap-1 shrink-0 neo-embedded-badge" : "gap-1 shrink-0")">
                 @tag
                 @if (!Disabled)
                 {
@@ -78,6 +83,10 @@ else
         </button>
     }
 </div>
+@if (Anchor is { } editor)
+{
+    <EditorSurface Material="@Material" Anchor="@editor" />
+}
 
 @if (HasSuggestions)
 {
@@ -111,4 +120,10 @@ else
     </FloatingPortal>
 }
 
+}
+
+@code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private string? _editorAnchor;
+    private string? Anchor => Material == MaterialPreset.Liquid ? _editorAnchor ??= $"--neo-editor-{Guid.NewGuid():N}" : null;
 }

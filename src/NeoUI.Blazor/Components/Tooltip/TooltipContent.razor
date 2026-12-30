@@ -1,16 +1,22 @@
 @namespace NeoUI.Blazor
 @* Styled TooltipContent - wrapper with shadcn Tailwind classes *@
-<TooltipContentPrimitive class="@CssClass"
-                                                  Side="@Side"
-                                                  Align="@Align"
-                                                  Offset="@Offset"
-                                                  Strategy="@Strategy">
-    @ChildContent
+<TooltipContentPrimitive class="@CssClass" Side="@Side" Align="@Align" Offset="@Offset"
+    Strategy="@Strategy"
+    data-neo-chrome="@(Liquid ? "panel" : null)" data-neo-material="@(Liquid ? "Liquid" : null)"
+    data-neo-hint="@(Liquid ? "tooltip" : null)" data-neo-anchor="@(Liquid ? Context?.TriggerId : null)">
+    @if (Liquid)
+    {
+        <neo-material-face data-panel aria-hidden="true" inert></neo-material-face>
+    }
+    <CascadingValue Value="Material">@ChildContent</CascadingValue>
 </TooltipContentPrimitive>
 
 @code {
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private bool Liquid => Material == MaterialPreset.Liquid;
+
     [CascadingParameter]
-    private TooltipContext? Context { get; set; }
+    private NeoUI.Blazor.Primitives.TooltipContext? Context { get; set; }
 
     [CascadingParameter(Name = "StyleVariant")]
     private StyleVariant _styleVariant { get; set; } = StyleVariant.Default;

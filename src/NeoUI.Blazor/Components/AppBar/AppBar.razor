@@ -1,6 +1,7 @@
 @namespace NeoUI.Blazor
 
 <header class="@CssClass" style="@Style" data-neo-appbar="@Surface"
+        data-neo-search-host="@(SearchContent is null ? null : HasRightContent ? "trailing" : "single")"
         data-neo-divider="@(Surface == AppBarTreatment.Standard && ShowBorder ? "bottom" : null)">
     @if (Glass)
     {
@@ -37,5 +38,9 @@
         <div class="absolute right-2 flex items-center gap-1">
             @RightContent
         </div>
+    }
+    @if (SearchContent is not null)
+    {
+        <CascadingValue Name="NeoAppBarSearch" TValue="bool" Value="true" IsFixed="true">@SearchContent</CascadingValue>
     }
 </header>

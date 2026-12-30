@@ -354,7 +354,9 @@ function trackIndicator(indicator, container, selector, hoverEnabled, hoverTarge
         const onFocusedChange = () => {
             const el = container.querySelector('[data-focused="true"]');
             if (!el || el === indicator || !isAncestorOpen(el, container)) return;
-            if (pointerEl && el !== pointerEl) return;
+            // Browser floating panels handle arrows at document capture and update
+            // data-focused for both mouse and keyboard. Their active row wins.
+            if (pointerEl && el !== pointerEl && !el.closest('[data-neo-browser-content]')) return;
             indicator.dataset.siHover = '';
             const snap = indicator.style.opacity !== '1';
             applyPosition(indicator, container, el, snap, transition, fixedHeight);
