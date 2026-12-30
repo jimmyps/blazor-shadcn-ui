@@ -41,7 +41,7 @@ internal sealed record StudioGroup(string Name, string Icon, params StudioSettin
 internal enum CardLightingPreset { Regular, Small, Unshaded }
 internal enum FocusPreset { Natural, Accent, Ring }
 internal enum ButtonTreatment { Adaptive, Clear, Muted }
-internal enum StudioSurface { Standalone, Card, Solid, Elevated, Notification, CompactPopup, ContainerPopup, OverlayTriggers, EmbeddedTriggers, EmbeddedEditors, Dialog, Alert, DialogControls, Backdrop, Sheet, SheetControls, SheetBackdrop, Drawer, DrawerControls, DrawerBackdrop, Full, Subtle, Translucent, Recessed }
+internal enum StudioSurface { Standalone, BarStandard, BarLiquid, BarFloating, Card, Solid, Elevated, Notification, CompactPopup, ContainerPopup, OverlayTriggers, EmbeddedTriggers, EmbeddedEditors, Dialog, Alert, DialogControls, Backdrop, Sheet, SheetControls, SheetBackdrop, Drawer, DrawerControls, DrawerBackdrop, Full, Subtle, Translucent, Recessed }
 
 internal sealed class StudioSettings
 {
@@ -317,15 +317,19 @@ internal sealed class StudioSettings
 
     private readonly MaterialPreset _preset;
     private readonly StudioSurface _surface;
+    private readonly CardLightingPreset? _defaultLighting;
     public StudioGroup[] Groups { get; }
 
-    public StudioSettings(MaterialPreset preset, StudioSurface surface = StudioSurface.Standalone)
+    public StudioSettings(MaterialPreset preset, StudioSurface surface = StudioSurface.Standalone,
+        CardLightingPreset? defaultLighting = null)
     {
         _preset = preset;
         _surface = surface;
+        _defaultLighting = defaultLighting;
         Groups = surface switch
         {
             StudioSurface.Standalone => CreateGroups(preset),
+            StudioSurface.BarStandard or StudioSurface.BarLiquid or StudioSurface.BarFloating => AppBarGroups(surface),
             StudioSurface.Solid or StudioSurface.Elevated => OpaqueCardGroups(surface == StudioSurface.Elevated),
             StudioSurface.Dialog or StudioSurface.Alert or StudioSurface.Sheet or StudioSurface.Drawer => DialogGroups(surface),
             StudioSurface.DialogControls or StudioSurface.SheetControls or StudioSurface.DrawerControls => DialogControlGroups(),
@@ -342,7 +346,31 @@ internal sealed class StudioSettings
         _buttonFields = HasButtonFields
             ? Groups.SelectMany(g => g.Fields).Where(f => f.Key.StartsWith("button-")).ToDictionary(f => f.Key)
             : [];
+        Reset(false);
         Reset(true);
+    }
+
+    private static StudioGroup[] AppBarGroups(StudioSurface surface)
+    {
+        if (surface == StudioSurface.BarStandard)
+            return [new("Surface", "layers",
+                new(BarStandard.Height, "Bar height", 48, 84, "px"),
+                new("fill", "Surface color", -1, Unit: "color"),
+                new(BarStandard.Tone, "Accent mix", 0, 30),
+                new(BarStandard.BorderWidth, "Border width", 0, 4, "px"))];
+
+        var floating = surface == StudioSurface.BarFloating;
+        var fields = new List<StudioSetting> { new(floating ? BarFloating.Height : BarLiquid.Height, "Bar height", 48, 84, "px") };
+        if (floating)
+        {
+            fields.Add(new(BarFloating.Inset, "Edge inset", 0, 28, "px"));
+            fields.Add(new(BarFloating.Radius, "Corner radius", 0, 42, "px"));
+        }
+        var controls = CreateGroups(MaterialPreset.Liquid).Single(g => g.Name == "Surface");
+        fields.AddRange(controls.Fields.Where(f => f.Key is not ("accent-tint" or "adaptive-contrast")
+            && !f.Key.StartsWith("nav-") && !f.Key.StartsWith("panel-")));
+        return Apply([new("Surface", "layers", fields.ToArray()), Optics, Lighting()],
+            floating ? BarFloating.Apply : BarLiquid.Apply);
     }
 
     // Lab-only comparisons use ordinary Card CSS. No optical renderer or
@@ -572,7 +600,13 @@ internal sealed class StudioSettings
 
     public void Reset(bool dark)
     {
-        if (!dark) { _day.Clear(); _standaloneButtons = ButtonTreatment.Adaptive; return; }
+        if (!dark)
+        {
+            _day.Clear();
+            _standaloneButtons = ButtonTreatment.Adaptive;
+            if (_defaultLighting is { } lighting) ChooseCardLighting(lighting, false);
+            return;
+        }
         _night.Clear();
         foreach (var field in Groups.SelectMany(g => g.Fields))
             if (field.Night is int value) _night[field.Key] = value;
@@ -582,6 +616,7 @@ internal sealed class StudioSettings
     {
         var prefix = _surface switch
         {
+            StudioSurface.BarStandard or StudioSurface.BarLiquid or StudioSurface.BarFloating => "appbar",
             StudioSurface.Card or StudioSurface.Notification => "liquid-card",
             StudioSurface.CompactPopup or StudioSurface.ContainerPopup => "liquid-panel",
             StudioSurface.Dialog or StudioSurface.Backdrop => "liquid-dialog",

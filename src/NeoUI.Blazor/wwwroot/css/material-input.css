@@ -815,6 +815,61 @@ button[data-neo-material=Liquid] > neo-material-face[data-glass-mode=frost][data
     :is([data-neo-card=Liquid],[data-neo-dialog=Liquid]) > [data-neo-chrome=card] { display:none; }
 }
 
+/* A single non-interactive lens sits behind the AppBar slots. */
+[data-neo-appbar] { height:var(--neo-appbar-height); }
+[data-neo-appbar=Standard] {
+    background-color:color-mix(in srgb,var(--primary) var(--neo-appbar-tone),var(--neo-appbar-fill,var(--background)));
+}
+[data-neo-appbar=Standard][data-neo-divider=bottom] { border-bottom-width:var(--neo-appbar-border-width); }
+[data-neo-appbar=Floating] {
+    margin-inline:var(--neo-appbar-inset);
+    margin-top:var(--neo-appbar-inset);
+    border-radius:var(--neo-appbar-radius);
+}
+:is([data-neo-appbar=Liquid],[data-neo-appbar=Floating]) { isolation:isolate; }
+[data-neo-chrome=appbar][data-neo-material=Liquid] {
+    position:absolute; inset:0; z-index:-1; border-radius:inherit; pointer-events:none;
+    --neo-liquid-tint:var(--neo-appbar-tint);
+    --neo-liquid-tint-contrast:var(--neo-appbar-tint-contrast);
+    --neo-liquid-frost:var(--neo-appbar-frost);
+    --neo-liquid-crystal-rim:var(--neo-appbar-crystal-rim);
+    --neo-liquid-rim-taper:var(--neo-appbar-rim-taper);
+    --neo-liquid-rim-reach:var(--neo-appbar-rim-reach);
+    --neo-liquid-rim-bottom-reduction:var(--neo-appbar-rim-bottom-reduction);
+    --neo-liquid-adaptive-rim:var(--neo-appbar-adaptive-rim);
+    --neo-liquid-rim-chroma:var(--neo-appbar-rim-chroma);
+    --neo-liquid-rim-white:var(--neo-appbar-rim-white);
+    --neo-liquid-rim-width:var(--neo-appbar-rim-width);
+    --neo-liquid-rim:var(--neo-appbar-rim);
+    --neo-liquid-rim-light:var(--neo-appbar-rim-light);
+    --neo-liquid-edge-contrast:var(--neo-appbar-edge-contrast);
+    --neo-liquid-renderer:var(--neo-appbar-renderer);
+    --neo-liquid-fallback-frost:var(--neo-appbar-fallback-frost);
+    --neo-liquid-quality:var(--neo-appbar-quality);
+    --neo-liquid-bend:var(--neo-appbar-bend);
+    --neo-liquid-depth:var(--neo-appbar-depth);
+    --neo-liquid-zoom:var(--neo-appbar-zoom);
+    --neo-liquid-dispersion:var(--neo-appbar-dispersion);
+    --neo-liquid-saturation:var(--neo-appbar-saturation);
+    --neo-liquid-squircle:var(--neo-appbar-squircle);
+    --neo-liquid-lighting:var(--neo-appbar-lighting);
+    --neo-liquid-light-direction:var(--neo-appbar-light-direction);
+    --neo-liquid-light-intensity:var(--neo-appbar-light-intensity);
+    --neo-liquid-light-bevel:var(--neo-appbar-light-bevel);
+    --neo-liquid-light-bevel-dark-intensity:var(--neo-appbar-light-bevel-dark-intensity);
+    --neo-liquid-light-bevel-dark-color:var(--neo-appbar-light-bevel-dark-color);
+    --neo-liquid-shadow-offset:var(--neo-appbar-shadow-offset);
+    --neo-liquid-shadow-depth:var(--neo-appbar-shadow-depth);
+    --neo-liquid-shadow-intensity:var(--neo-appbar-shadow-intensity);
+}
+[data-neo-appbar=Floating] > [data-neo-chrome=appbar] > neo-material-face {
+    --neo-cast-shadow:var(--material-shadow),0 2px 5px rgb(15 23 42 / .08),0 8px 22px rgb(15 23 42 / .10);
+}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+    [data-neo-appbar] { color:CanvasText; background:Canvas; }
+    [data-neo-chrome=appbar] { display:none; }
+}
+
 /* DialogPortal owns placement and lifetime. Only the decorative sibling
    uses Card optics, leaving the form and its controls independently themed. */
 [data-neo-dialog=Liquid] {
@@ -829,6 +884,28 @@ button[data-neo-material=Liquid] > neo-material-face[data-glass-mode=frost][data
     background:rgb(0 0 0 / var(--neo-liquid-dialog-scrim,28%));
     -webkit-backdrop-filter:blur(var(--neo-liquid-dialog-blur,2px));
     backdrop-filter:blur(var(--neo-liquid-dialog-blur,2px));
+}
+/* Opacity isolates descendants from the page. Carry the same filter on
+   the panel during its fade, then on the face so controls see the glass. */
+[data-neo-dialog=Liquid].neo-dialog-motion {
+    --dialog-frost:blur(var(--neo-liquid-dialog-fallback-frost,14px)) saturate(var(--neo-liquid-dialog-saturation,120%));
+    --dialog-backdrop:var(--neo-dialog-filter,var(--dialog-frost));
+    --dialog-face-filter:var(--dialog-backdrop);
+}
+[data-neo-dialog=Liquid].neo-dialog-motion:is([data-neo-entering],[data-state=closed]) {
+    --dialog-face-filter:none;
+    -webkit-backdrop-filter:var(--dialog-backdrop);
+    backdrop-filter:var(--dialog-backdrop);
+}
+[data-neo-dialog=Liquid].neo-dialog-motion > [data-neo-chrome=card] > [data-dialog]:not([data-glass-ready]),
+[data-neo-dialog=Liquid].neo-dialog-motion > [data-neo-chrome=card] > [data-dialog] > .neo-glass-surface {
+    -webkit-backdrop-filter:var(--dialog-face-filter);
+    backdrop-filter:var(--dialog-face-filter);
+}
+/* Native SVG cannot resolve a control tint against an isolated backdrop. */
+[data-neo-dialog=Liquid].neo-dialog-motion:is([data-neo-entering],[data-state=closed])
+    :is(button,[data-neo-chrome=editor],[data-neo-selection]) > neo-material-face[data-chroma][data-glass-renderer=native-svg-backdrop] > .neo-glass-surface {
+    background-color:currentColor;
 }
 /* Use the styled components' enter/exit keyframes. Only the timing and
    initial zoom are customizable here, independently of edge slides. */
@@ -904,6 +981,7 @@ button[data-neo-material=Liquid] > neo-material-face[data-glass-mode=frost][data
     [data-neo-dialog=Liquid]:not([data-neo-custom-motion]),[data-neo-scrim=Liquid]:not(:has(+ [data-neo-custom-motion])) { animation:none; }
 }
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+    [data-neo-dialog=Liquid].neo-dialog-motion { --dialog-backdrop:none; }
     [data-neo-dialog=Liquid] { background:Canvas; color:CanvasText; border:1px solid CanvasText; }
     [data-neo-scrim=Liquid] { -webkit-backdrop-filter:none; backdrop-filter:none; }
 }

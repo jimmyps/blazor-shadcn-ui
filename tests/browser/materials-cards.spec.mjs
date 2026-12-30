@@ -32,6 +32,10 @@ test('Dashboard compares independent Card profiles and shares edits only with St
             const s=getComputedStyle(e);
             return [s.borderRadius,s.boxShadow,s.backgroundColor];
         });
+        assert.equal(await treatment(),'Liquid');
+        assert.ok(await scene.evaluate(el=>el.classList.contains('neo-card-lighting-sm')));
+        assert.equal(await scene.locator('[data-neo-card=Liquid]').count(),6);
+        await button('Elevated').click();
         assert.equal(await treatment(),'Elevated');
         assert.equal(await cards.count(),6);
         assert.notEqual((await paint())[1],'none');
@@ -91,10 +95,14 @@ test('Dashboard compares independent Card profiles and shares edits only with St
         await page.getByRole('link',{name:'Containers',exact:true}).click();
         await scene.locator('.studio-album').waitFor();
         assert.equal(await radius.inputValue(),'28');
+        assert.ok(await scene.evaluate(el=>el.classList.contains('neo-card-lighting-md')));
     }));
 
 test('Settings retains edits across treatments, reverts locally and fits narrow screens',()=>
     visit('settings',async(page,scene,button)=>{
+        assert.equal(await scene.getAttribute('data-card-treatment'),'Liquid');
+        assert.ok(await scene.evaluate(el=>el.classList.contains('neo-card-lighting-sm')));
+        await button('Solid').click();
         assert.equal(await scene.getAttribute('data-card-treatment'),'Solid');
         assert.equal(await scene.locator('[data-slot=card]').count(),3);
         const name=scene.locator('#store-name'), stock=scene.locator('#store-stock');
@@ -257,8 +265,10 @@ test('Liquid lighting sizes follow Card settings across workspaces without chang
             return ['--lamp-bevel','--cast-depth','--cast-intensity','--lamp-dark-intensity'].map(k=>css.getPropertyValue(k));
         });
         const regular=[6,12,.3,1,12,.35], small=[3,8,.15,1,12,.22];
-        await button('Liquid').click();
         await page.locator('summary').filter({hasText:'Lighting'}).click();
+        assert.equal(await button('Small').getAttribute('aria-pressed'),'true');
+        assert.deepEqual(await styles(),Array(3).fill(small));
+        await button('Regular').click();
         assert.equal(await button('Regular').getAttribute('aria-pressed'),'true');
         assert.deepEqual(await styles(),Array(3).fill(regular));
         const embedded=await child();
@@ -303,8 +313,18 @@ test('Liquid lighting sizes follow Card settings across workspaces without chang
         await page.getByRole('link',{name:'Dashboard',exact:true}).click();
         await card.nth(5).waitFor();
         assert.deepEqual(await styles(),Array(6).fill(small));
-        await button('Reset').click();
+        await page.locator('summary').filter({hasText:'Lighting'}).click();
+        await button('Regular').click();
         assert.deepEqual(await styles(),Array(6).fill(regular));
+        await button('Reset').click();
+        assert.deepEqual(await styles(),Array(6).fill(small));
+        await button('Dark').click();
+        assert.deepEqual(await styles(),Array(6).fill(regular));
+        await button('Reset').click();
+        assert.ok(!await light.isChecked());
+        assert.equal(await button('Small').getAttribute('aria-pressed'),'true');
+        await light.check();
+        assert.deepEqual(await styles(),Array(6).fill(small));
     }));
 
 test('Dark bevel color and intensity only shade the opposite inner edge of the Card',()=>
@@ -328,6 +348,9 @@ test('Dark bevel color and intensity only shade the opposite inner edge of the C
                     editor.getPropertyValue('--lamp-dark-color'),editor.getPropertyValue('--lamp-dark-intensity')]
             };
         });
+        assert.equal(await strength.inputValue(),'22');
+        const defaults=await paint();
+        await button('Regular').click();
         assert.equal(await strength.inputValue(),'35');
         assert.equal(await color.inputValue(),'#3d4838');
         const initial=await paint();
@@ -364,5 +387,5 @@ test('Dark bevel color and intensity only shade the opposite inner edge of the C
         await button('Light').click();
         assert.equal(await color.inputValue(),'#ff0000');
         await button('Reset').click();
-        assert.deepEqual(await paint(),initial);
+        assert.deepEqual(await paint(),defaults);
     }));

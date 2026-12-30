@@ -1,6 +1,13 @@
 @namespace NeoUI.Blazor
 
-<header class="@CssClass">
+<header class="@CssClass" style="@Style" data-neo-appbar="@Surface"
+        data-neo-divider="@(Surface == AppBarTreatment.Standard && ShowBorder ? "bottom" : null)">
+    @if (Glass)
+    {
+        <div data-neo-chrome="appbar" data-neo-material="Liquid" aria-hidden="true" inert>
+            <neo-material-face aria-hidden="true" inert></neo-material-face>
+        </div>
+    }
     @if (OnBack.HasDelegate)
     {
         <button type="button"
@@ -9,6 +16,11 @@
                 @onclick="OnBack">
             <LucideIcon Name="chevron-left" Size="24" Class="text-foreground" />
         </button>
+    }
+
+    else if (StartContent is not null)
+    {
+        <div class="absolute left-2 flex items-center gap-1">@StartContent</div>
     }
 
     @if (TitleContent is not null)

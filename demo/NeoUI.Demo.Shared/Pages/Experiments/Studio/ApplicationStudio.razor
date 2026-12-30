@@ -1,0 +1,222 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<StudioPositioning />
+<div class="application-scroll" role="region" aria-label="Store preview" tabindex="0" @ref="Viewport">
+    <div class="application-header">
+        <AppBar Treatment="Treatment" Style="@BarStyle" Class="store-bar">
+            <StartContent>
+                <Sheet Side="SheetSide.Left" @bind-Open="MenuOpen">
+                    <SheetTriggerPrimitive aria-label="Store navigation" OnClick="Pause">
+                        <LucideIcon Name="menu" Size="20" />
+                    </SheetTriggerPrimitive>
+                    <SheetContent Class="studio-edge-panel edge-compact">
+                        <SheetHeader>
+                            <SheetTitle>Northlight</SheetTitle>
+                            <SheetDescription>Store navigation</SheetDescription>
+                        </SheetHeader>
+                        <nav class="store-menu" aria-label="Store sections">
+                            <button @onclick="Restart"><LucideIcon Name="layout-dashboard" Size="17" /> Overview</button>
+                            <button @onclick="ShowCatalog"><LucideIcon Name="images" Size="17" /> Prints</button>
+                            <button @onclick="ToggleSearch"><LucideIcon Name="search" Size="17" /> Find prints</button>
+                        </nav>
+                    </SheetContent>
+                </Sheet>
+                <button aria-label="@(Playing ? "Pause" : "Play")" title="@(Playing ? "Pause scrolling" : "Play scrolling")" @onclick="Play">
+                    <LucideIcon Name="@(Playing ? "pause" : "play")" Size="17" />
+                </button>
+            </StartContent>
+            <TitleContent>
+                @if (Searching)
+                {
+                    <input @ref="SearchBox" type="search" placeholder="Find prints" aria-label="Find prints" @bind="Query" @bind:event="oninput" @onkeydown="SearchKey" />
+                }
+                else
+                {
+                    <button class="store-wordmark" aria-label="Back to top" @onclick="Restart">Northlight</button>
+                }
+            </TitleContent>
+            <RightContent>
+                <button aria-label="@(Searching ? "Close search" : "Search prints")" @onclick="ToggleSearch" @ref="SearchButton">
+                    <LucideIcon Name="@(Searching ? "x" : "search")" Size="19" />
+                </button>
+                <DropdownMenu InteractionMode="InteractionMode.Browser">
+                    <DropdownMenuTriggerPrimitive class="store-avatar" aria-label="Store profile" @onfocus="Pause">JD</DropdownMenuTriggerPrimitive>
+                    <DropdownMenuContent>
+                        <DropdownMenuItem OnClick="ShowUpdates" Class="gap-2"><LucideIcon Name="bell" Size="16" /> Notifications</DropdownMenuItem>
+                        <DropdownMenuItem OnClick="Restart" Class="gap-2"><LucideIcon Name="arrow-up" Size="16" /> Back to top</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </RightContent>
+        </AppBar>
+    </div>
+    @if (!Searching && !Catalog)
+    {
+        <img class="store-art" data-glass-backdrop="local" src="@Art(Featured)" alt="@Featured.Name" draggable="false" />
+        <div class="store-summary">
+            <div class="store-section-heading">
+                <h2>Store overview</h2>
+                <span>Last 7 days</span>
+            </div>
+            <div class="store-metrics">
+                @foreach (var metric in Metrics)
+                {
+                    <div>
+                        <span>@metric.Label</span><strong>@metric.Amount</strong>
+                        <small><LucideIcon Name="trending-up" Size="14" /> @metric.Change</small>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+    <div class="store-catalog" data-compact="@((Searching || Catalog) ? "true" : "false")">
+        <div class="store-section-heading">
+            <h2>@(Searching ? "Search results" : "Top prints")</h2>
+            <span>@Results.Count() @(Results.Count() == 1 ? "print" : "prints")</span>
+        </div>
+        @foreach (var print in Results)
+        {
+            <button class="print-row" @key="print" @onclick="() => ShowPrint(print)">
+                <img src="@Art(print)" alt="" />
+                <span><strong>@print.Name</strong><small>@print.Collection</small></span>
+                <strong>@print.Sales sold</strong>
+                <LucideIcon Name="chevron-right" Size="16" />
+            </button>
+        }
+        @if (!Results.Any()) { <p role="status">No prints match “@Query”.</p> }
+    </div>
+    @if (!Searching)
+    {
+        @foreach (var print in Prints.Where(item => Catalog || item != Featured))
+        {
+            <img class="store-art" data-glass-backdrop="local" src="@Art(print)" alt="@print.Name" draggable="false" />
+            <div class="store-feature">
+                <div><small>@print.Collection</small><h2>@print.Name</h2></div>
+                <button @onclick="() => Feature(print)">Feature print <LucideIcon Name="arrow-up" Size="15" /></button>
+            </div>
+        }
+    }
+    <div class="studio-nav store-tabs">
+        <BottomNav Fixed="false" AriaLabel="Store tabs" ActiveTab="@(Searching ? "search" : Catalog ? "prints" : "store")"
+                   ActiveTabChanged="ChangeTab">
+            <BottomNavItem Value="store" Icon="store" Label="Store" />
+            <BottomNavItem Value="prints" Icon="images" Label="Prints" />
+            <BottomNavItem Value="search" Icon="search" Label="Search" />
+        </BottomNav>
+    </div>
+    @* Keep the declaration in the artwork scope. The portal still renders outside the scroller. *@
+    <Dialog @bind-Open="DetailsOpen">
+        <DialogContent Class="studio-modal" ShowClose="false">
+            <DialogHeader>
+                <DialogTitle>@(Selected?.Name ?? "Notifications")</DialogTitle>
+                <DialogDescription>@(Selected is null ? "Your weekly store report is ready." : $"{Selected.Collection} · {Selected.Sales} prints sold this week")</DialogDescription>
+            </DialogHeader>
+            @if (Selected is { } print)
+            {
+                <img class="store-detail-art" src="@Art(print)" alt="@print.Name" />
+                <div class="studio-row">
+                    <Button Variant="ButtonVariant.Outline" OnClick="CloseDetails">Close</Button>
+                    <Button OnClick="() => Feature(print)">Feature print</Button>
+                </div>
+            }
+            else
+            {
+                <p>@Featured.Name is featured in your storefront. @Prints[0].Name led sales with @Prints[0].Sales orders.</p>
+                <Button OnClick="CloseDetails">Done</Button>
+            }
+        </DialogContent>
+    </Dialog>
+</div>
+
+@code {
+    [Parameter] public AppBarTreatment Treatment { get; set; }
+    [Parameter] public string? BarStyle { get; set; }
+
+    private sealed record Print(string Name, string Collection, string File, int Sales);
+    private static readonly Print[] Prints = [
+        new("Stillwater", "Alpine series", "stillwater", 94),
+        new("Quiet coast", "Coastal series", "coast", 76),
+        new("Afterglow", "Color studies", "afterglow", 68),
+        new("City lines", "Geometric studies", "optics-grid", 42)
+    ];
+    private static readonly (string Label, string Amount, string Change)[] Metrics = [
+        ("Net sales", "$12,840", "8.4%"), ("Orders", "280", "6.2%"), ("Visitors", "4,216", "12.5%")
+    ];
+    private static string Art(Print print) => $"_content/NeoUI.Demo.Shared/studio/{print.File}.svg";
+    private Print Featured = Prints[0];
+    private Print? Selected;
+    private string Query = "";
+    private IEnumerable<Print> Results => Prints.Where(p => p.Name.Contains(Query, StringComparison.OrdinalIgnoreCase)
+        || p.Collection.Contains(Query, StringComparison.OrdinalIgnoreCase));
+    private ElementReference Viewport, SearchBox, SearchButton;
+    private IJSObjectReference? Playback;
+    private bool Playing, Searching, Catalog, MenuOpen, DetailsOpen, FocusSearch;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            Playback = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/studio/floating.js");
+        if (FocusSearch)
+        {
+            FocusSearch = false;
+            await SearchBox.FocusAsync(preventScroll: true);
+        }
+    }
+
+    private async Task Stop(bool rewind = false)
+    {
+        if (Playback is not null) await Playback.InvokeVoidAsync("stop", Viewport, rewind);
+    }
+    private async Task Restart()
+    {
+        MenuOpen = Searching = Catalog = false;
+        Query = "";
+        await Stop(true);
+    }
+    private async Task Play()
+    {
+        if (Playback is null) return;
+        if (Playing) { await Stop(); return; }
+        MenuOpen = false;
+        if (Searching) await Restart();
+        Playing = true;
+        try { await Playback.InvokeVoidAsync("play", Viewport); }
+        finally { Playing = false; }
+    }
+    private async Task ToggleSearch()
+    {
+        var open = !Searching || MenuOpen;
+        await Restart();
+        Searching = FocusSearch = open;
+        if (!open) await SearchButton.FocusAsync(preventScroll: true);
+    }
+    private async Task SearchKey(KeyboardEventArgs e) { if (e.Key == "Escape") await ToggleSearch(); }
+    private Task Pause() => Stop();
+    private async Task ShowCatalog() { await Restart(); Catalog = true; }
+    private Task ChangeTab(string? tab) => tab switch
+    {
+        "search" => ToggleSearch(),
+        "prints" => ShowCatalog(),
+        _ => Restart()
+    };
+    private async Task ShowUpdates() { MenuOpen = false; await ShowPrint(null); }
+    private async Task ShowPrint(Print? print)
+    {
+        await Stop();
+        Selected = print;
+        DetailsOpen = true;
+    }
+    private void CloseDetails() => DetailsOpen = false;
+    private async Task Feature(Print print)
+    {
+        Featured = print;
+        CloseDetails();
+        await Restart();
+    }
+    public async ValueTask DisposeAsync()
+    {
+        if (Playback is null) return;
+        try { await Stop(); await Playback.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+}

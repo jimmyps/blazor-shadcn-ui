@@ -172,6 +172,7 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
             // Restrict invalidation to this inheritance chain. In particular,
             // pointer animation writes --press-transform on the button itself.
             const scope = ['style','class','data-palette'];
+            if (owner.dataset.neoChrome === 'appbar') scope.push('data-neo-appbar');
             this.theme = new MutationObserver(records => {
                 const changed = records.some(({target,attributeName,oldValue}) => {
                     if (target === this) return this.pressLens || this.pressTint;

@@ -30,6 +30,35 @@ The [lab views](glass.md#component-lab) exercise the normal controls under the s
 
 Set `--neo-liquid-switch-on`, `--neo-liquid-switch-off` and `--neo-liquid-slider-fill` for track colors. The lab exports the other field, choice and panel tokens under **Theme CSS**. In particular, `--neo-liquid-panel-open` and `--neo-liquid-panel-close` are independent durations. Use `0ms` to disable either animation. New settings can inherit the base light values or override them locally in dark mode.
 
+### Application bars
+
+In [Application](/experiments/neoui?demo=application), scroll the store or press Play. Pause over an image boundary and switch treatments or palettes to compare the same crop. Select the store title to return to the top. Each treatment has its own settings, dark overrides, reset and CSS export.
+
+| Treatment | Height | Tint, light / dark | Frost | Rim | Zoom |
+| --- | --- | --- | --- | --- | --- |
+| Standard | 60px | Opaque theme background | — | — | — |
+| Liquid | 60px | 55% / 65% | 9px | 8px | 100% |
+| Floating | 56px | 40% / 58% | 6px | 10px | 110% |
+
+```razor
+<AppProvider Material="MaterialPreset.Liquid">
+    <AppBar Title="Northlight" Treatment="AppBarTreatment.Floating" />
+</AppProvider>
+```
+
+A Liquid provider defaults to Liquid. The playground starts on Floating to demonstrate the 12px inset and 28px radius. Other providers retain the existing AppBar. `Transparent` suppresses the surface. `OnBack` takes precedence over `StartContent`. The caller controls sticky positioning and the scroll container.
+
+Standard exposes the fill, accent mix and bottom border width. Set `ShowBorder="false"` to omit the divider. Both glass treatments share one decorative face behind the slots, with an adaptive crystal rim and directional lighting off. Scope exported variables to the header to keep action buttons, menus and dialogs independent.
+
+```css
+:root [data-neo-appbar=Floating] { --neo-appbar-tint: 45%; }
+:root.dark [data-neo-appbar=Floating] { --neo-appbar-tint: 60%; }
+```
+
+Native SVG follows the browser backdrop. For WebGL 2, place the sticky header and local pictures in the same scroll container and mark each source with `data-glass-backdrop="local"`. The renderer reuses the picture texture as the crop moves. Over ordinary page content without a registered picture it uses CSS frost. Shallow AppBars allow up to 1920 CSS pixels of width within the existing 180,000 pixel area limit. Reduced transparency, increased contrast and forced colors use a solid surface.
+
+Run `node --test tests/browser/materials-appbar.spec.mjs` with `NEOUI_DEMO_URL` set to the running demo. Set `NEOUI_WEBKIT=1` to repeat in WebKit.
+
 ### Floating panels
 
 The [Overlays sample](/experiments/neoui?demo=overlays) compares two Liquid popup profiles. Compact keeps the current panel defaults. Container uses the [Liquid Card](#liquid-card) bezel and frost. Both use 80% tint in light and dark modes, 100% zoom and 240ms open / 180ms close timing. Switching treatments keeps the Card, trigger settings and location unchanged. **Reset** and **Use light settings** affect the selected layer and treatment. **Theme CSS** exports the selected profile, with trigger overrides scoped to the Card when shown.
@@ -60,7 +89,9 @@ Under **Focus style**, `--neo-liquid-dialog-control-editor-focus-white` sets the
 
 Dialog and AlertDialog use NeoUI’s fade and zoom with cubic-out easing. The panel starts at 75% for Dialog and 90% for AlertDialog. Both exit to 95%. The panel takes 300ms each way and the backdrop fades over 200ms. **Dialog motion** sets `open`, `close` and `scale` independently for each Liquid profile. The closed panel is inert until the portal finishes its exit. Keep the dialog mounted and bind `Open` to allow dismissal to animate. Reduced motion skips both animations. Forced colors, reduced transparency and increased contrast use solid surfaces.
 
-Native SVG samples the browser backdrop. WebGL uses registered artwork, modeled Card fills and the dimmer. The dialog’s frost softens both Card and artwork edges before refraction. The area beyond the artwork uses the same frost and saturation settings through CSS. It cannot capture arbitrary DOM text. A nested alert over a live form and an oversized surface use CSS frost on the picture path. The existing surface limits are 800px wide, 640px tall and 180,000 CSS square pixels.
+Centered Liquid dialogs fit the lens to the final layout dimensions before the zoom. During the fade the panel filters the page directly, since its opacity isolates descendant filters. After entry the same filter moves to the decorative face so embedded controls can sample the glass. The portal and its animation timing are unchanged.
+
+Native SVG samples the browser backdrop. WebGL uses registered artwork, modeled Card fills and the dimmer. Declare the dialog inside the local artwork scope, even when the trigger is a menu item that disappears on selection. The dialog’s frost softens both Card and artwork edges before refraction. The area beyond the artwork uses the same frost and saturation settings through CSS. It cannot capture arbitrary DOM text. A nested alert over a live form and an oversized surface use CSS frost on the picture path. The existing surface limits are 800px wide, 640px tall and 180,000 CSS square pixels.
 
 ### Sheet and Drawer
 
@@ -292,13 +323,13 @@ The Card and its children reuse the regular renderer. Native SVG uses the browse
 
 #### Dashboards and section cards
 
-Compare [Dashboard](/experiments/neoui?demo=dashboard) and [Store settings](/experiments/neoui?demo=settings) in the Component Lab. A direct visit starts with Elevated for the dashboard and Solid for settings. Once you select a treatment, it follows you between these two pages. Each treatment keeps independent light settings and dark overrides during the session. Reset affects the current treatment and palette. The existing Containers, overlay and dialog profiles stay separate.
+Compare [Dashboard](/experiments/neoui?demo=dashboard) and [Store settings](/experiments/neoui?demo=settings) in the Component Lab. Both pages open with Liquid cards and the Small bevel. Once you select a treatment, it follows you between these two pages. Each treatment keeps independent light settings and dark overrides during the session. Reset affects the current treatment and palette. The existing Containers, overlay and dialog profiles stay separate.
 
 Solid and Elevated use the standard Classic Card. Customize the surface color, accent mix, radius and border. Elevated adds a top highlight and shadow controls. Liquid uses the provider’s Card optics and embedded Liquid controls. The **Theme CSS** section exports the selected treatment with a scoped class for use on a Card. Solid and Elevated remain Lab examples using the existing material presets.
 
 With Liquid selected, choose **Card** or **Controls** to edit each layer independently. The embedded controls start with Full Liquid in light mode and Subtle glass in dark mode. Translucent and Recessed are also available. The two pages share these choices and edits, separately from Containers. The exported `.neo-card-liquid` rules include both layers. Try the sales period selector on Dashboard or the fields, email schedule and action buttons in Store settings.
 
-Under **Liquid → Card → Lighting**, choose **Regular** (the default) or **Small**. Each size sets the bevel width, dark bevel intensity, shadow depth and shadow intensity. Both preserve the tint, refraction, crystal rim, bevel color, light direction, light intensity and shadow offset. Lighting stays off by default in dark mode.
+Under **Liquid → Card → Lighting**, choose **Small** or **Regular**. Standalone cards and the Containers sample still default to Regular. Each size sets the bevel width, dark bevel intensity, shadow depth and shadow intensity. Both preserve the tint, refraction, crystal rim, bevel color, light direction, light intensity and shadow offset. Lighting stays off by default in dark mode.
 
 | Card lighting | Class | Bevel width | Dark bevel intensity | Shadow depth | Shadow intensity |
 | --- | --- | ---: | ---: | ---: | ---: |

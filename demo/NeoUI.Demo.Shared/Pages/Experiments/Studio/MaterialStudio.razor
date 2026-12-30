@@ -26,6 +26,7 @@
                 <a href="/experiments/neoui?demo=dialogs" aria-current="@(Dialogs ? "page" : null)">Dialogs</a>
                 <a href="/experiments/neoui?demo=sheets" aria-current="@(Sheets ? "page" : null)">Sheet &amp; Drawer</a>
                 <a href="/experiments/neoui?demo=containers" aria-current="@(Containers ? "page" : null)">Containers</a>
+                <a href="/experiments/neoui?demo=application" aria-current="@(Application ? "page" : null)">Application</a>
                 <a href="/experiments/neoui?demo=dashboard" aria-current="@(Demo == "dashboard" ? "page" : null)">Dashboard</a>
                 <a href="/experiments/neoui?demo=settings" aria-current="@(Demo == "settings" ? "page" : null)">Settings</a>
                 <a href="/experiments/neoui?demo=notifications" aria-current="@(Notification ? "page" : null)">Notifications</a>
@@ -47,7 +48,11 @@
             <div class="studio-heading">
                 <h1>@Heading</h1>
                 <span class="studio-engine" aria-label="Active renderer">
-                    @if (Composite && !LiquidCard)
+                    @if (Application)
+                    {
+                        <span class="appbar-engine">AppBar @(Bar == AppBarTreatment.Standard ? "· CSS" : "")<b></b></span>
+                    }
+                    else if (Composite && !LiquidCard)
                     {
                         <span>@CardTreatment · CSS</span>
                     }
@@ -83,10 +88,10 @@
                 <style>@Block(".studio-scene[data-card-treatment=" + CardTreatment + "] [data-slot=card]", Settings.CardStyle(Dark))</style>
             }
             <AppProvider Material="@ScenePreset">
-                <section class="studio-scene @SceneButtonClass @SceneLightingClass" aria-label="@(Extended ? Heading : Selection ? "Trip planner preview" : "Slideshow preview")" style="@(SceneVariables + (Floating ? null : Current.BackdropStyle))" data-material="@ScenePreset" data-card-treatment="@(Composite ? CardLabel(CardTreatment) : null)"
+                <section class="studio-scene @SceneButtonClass @SceneLightingClass" aria-label="@(Extended ? Heading : Selection ? "Trip planner preview" : "Slideshow preview")" style="@(SceneVariables + (Scrolling ? null : Current.BackdropStyle))" data-material="@ScenePreset" data-card-treatment="@(Composite ? CardLabel(CardTreatment) : null)"
                          data-preview-focus="@(Demo == "editors" && Preset == MaterialPreset.Liquid && EditorMode != "disabled" ? FocusPreview : null)"
-                         data-accent-label="@Flag(AccentLabel)" data-solid="@Flag(!Floating && Current.Solid)" data-ink="@(Floating ? null : Current.Ink)">
-                    @if (!Floating)
+                         data-accent-label="@Flag(AccentLabel)" data-solid="@Flag(!Scrolling && Current.Solid)" data-ink="@(Scrolling ? null : Current.Ink)">
+                    @if (!Scrolling)
                     {
                         <img data-glass-backdrop="local" src="@Current.Image" alt="@Current.Description" />
                     }
@@ -96,6 +101,10 @@
                             @if (Demo == "dashboard") { <DashboardStudio Liquid="LiquidCard" /> }
                             else { <SettingsStudio Liquid="LiquidCard" /> }
                         </div>
+                    }
+                    else if (Application)
+                    {
+                        <ApplicationStudio Treatment="Bar" BarStyle="@Settings.Variables(Dark)" />
                     }
                     else if (Floating) { <FloatingStudio /> }
                     else if (Dialogs) { <DialogStudio /> }
@@ -154,7 +163,11 @@
             {
                 <neo-selection-trace aria-label="Local drag trace"></neo-selection-trace>
             }
-            @if (Floating)
+            @if (Application)
+            {
+                <p class="floating-hint"><LucideIcon Name="move-vertical" Size="16" /> Scroll the store or press Play to compare the bar over artwork and text.</p>
+            }
+            else if (Floating)
             {
                 <p class="floating-hint"><LucideIcon Name="move-vertical" Size="16" /> Scroll inside the preview or press Play. Use the navigation pill to switch scenes.</p>
             }
@@ -177,12 +190,29 @@
         </div>
         <aside class="studio-panel" aria-label="Material settings">
             <div class="studio-line">
-                <h2>@(Composite ? "Card treatment" : "Material")</h2>
+                <h2>@(Application ? "AppBar treatment" : Composite ? "Card treatment" : "Material")</h2>
                 <button class="studio-action" title="@(Composite || LiquidCard || LiquidOverlays || LiquidDialogs ? "Reset the selected layer in this mode" : "Reset this material in the current mode")" @onclick="() => Settings.Reset(Dark)">
                     <LucideIcon Name="rotate-ccw" Size="15" /> Reset
                 </button>
             </div>
-            @if (Composite)
+            @if (Application)
+            {
+                <div role="group" aria-label="AppBar treatment" class="studio-swatches card-swatches bar-swatches">
+                    @foreach (var bar in Enum.GetValues<AppBarTreatment>())
+                    {
+                        <button aria-pressed="@Flag(Bar == bar)" @onclick="() => Bar = bar">
+                            <span class="studio-sample @bar" aria-hidden="true"><i></i></span>@bar
+                        </button>
+                    }
+                </div>
+                <p class="studio-tip">@(Bar switch
+                {
+                    AppBarTreatment.Standard => "An opaque header with a bottom border. Adjust the fill and height to compare contrast.",
+                    AppBarTreatment.Liquid => "Edge-to-edge glass. Watch the artwork pass behind the full width of the header.",
+                    _ => "A detached glass toolbar. Adjust its inset and corners as the store scrolls beneath it."
+                })</p>
+            }
+            else if (Composite)
             {
                 <div role="group" aria-label="Card treatment" class="studio-swatches card-swatches">
                     @foreach (var surface in CardTreatments)
@@ -327,7 +357,7 @@
                 </div>
                 <p class="studio-tip">@(Controls.EditCard ? "Card settings apply across all four treatments." : $"Editing {TreatmentLabel(Treatment)}. Each treatment keeps its own settings.")</p>
             }
-            else if (!Composite && Extended && !Floating && !Containers && !Notification && !Dialogs && !Sheets)
+            else if (!Composite && Extended && !Scrolling && !Containers && !Notification && !Dialogs && !Sheets)
             {
                 <div class="studio-field">
                     <div class="studio-line">
@@ -388,7 +418,7 @@
                     </div>
                 </div>
             }
-            @if (!Composite && Preset == MaterialPreset.Classic)
+            @if (!Application && !Composite && Preset == MaterialPreset.Classic)
             {
                 <p class="studio-tip">Classic uses the standard NeoUI styles. Choose Sculpted, Frosted or Liquid to adjust the material.</p>
             }
@@ -574,7 +604,11 @@
                 }
                 <details class="studio-section studio-code">
                     <summary><LucideIcon Name="code" Size="18" /> Theme CSS <LucideIcon Name="chevron-down" Size="16" /></summary>
-                    @if (Composite)
+                    @if (Application)
+                    {
+                        <p class="studio-tip">Use <code>Treatment="AppBarTreatment.@Bar"</code> on AppBar under a Liquid provider.</p>
+                    }
+                    else if (Composite)
                     {
                         <p class="studio-tip">Apply <code>neo-card-@CardLabel(CardTreatment).ToLowerInvariant()</code> to a Card under a @ScenePreset provider.</p>
                     }
@@ -586,8 +620,8 @@
         </aside>
     </main>
     @* The context backdrop is attached to body. Keep portals outside the sticky preview's stacking context. *@
-    @if (Dialogs || Sheets) { <ContainerPortalHost /> }
-    <div style="@(Composite || LiquidCard || LiquidOverlays || LiquidDialogs ? null : Settings.Variables(Dark))"><OverlayPortalHost /></div>
+    @if (Application || Dialogs || Sheets) { <ContainerPortalHost /> }
+    <div style="@(Application || Composite || LiquidCard || LiquidOverlays || LiquidDialogs ? null : Settings.Variables(Dark))"><OverlayPortalHost /></div>
 </div>
 
 @code {
@@ -629,7 +663,8 @@
     {
         var profiles = Composite ? WorkspaceProfiles : Layers;
         if (!profiles.TryGetValue(surface, out var settings))
-            profiles[surface] = settings = new StudioSettings(Composite ? ScenePreset : MaterialPreset.Liquid, surface);
+            profiles[surface] = settings = new StudioSettings(Composite ? ScenePreset : MaterialPreset.Liquid, surface,
+                defaultLighting: Composite && surface == StudioSurface.Card ? CardLightingPreset.Small : null);
         return settings;
     }
     private bool Dialogs => Demo == "dialogs";
@@ -647,18 +682,22 @@
     private IEnumerable<StudioSurface> ModalLayers => Sheets ? SheetLayers.Concat(DrawerLayers) : DialogLayers;
     private static readonly StudioSurface[] DialogLayers = [StudioSurface.Dialog, StudioSurface.Alert, StudioSurface.DialogControls, StudioSurface.Backdrop];
     private StudioSurface DialogLayer = StudioSurface.Dialog;
+    private bool Application => Demo == "application";
+    private bool Scrolling => Application || Floating;
+    private AppBarTreatment Bar = AppBarTreatment.Floating;
+    private StudioSurface BarLayer => Bar switch
+    {
+        AppBarTreatment.Standard => StudioSurface.BarStandard,
+        AppBarTreatment.Liquid => StudioSurface.BarLiquid,
+        _ => StudioSurface.BarFloating
+    };
     private bool Composite => Demo is "dashboard" or "settings";
     private static readonly StudioSurface[] CardTreatments = [StudioSurface.Solid, StudioSurface.Elevated, StudioSurface.Card];
     private static string CardLabel(StudioSurface surface) => surface == StudioSurface.Card ? "Liquid" : surface.ToString();
     // Share edits between the two pages without changing the Containers or overlay profiles.
     private readonly Dictionary<StudioSurface, StudioSettings> WorkspaceProfiles = new();
-    private StudioSurface? ChosenCard;
-    private StudioSurface CardTreatment
-    {
-        get => ChosenCard ?? (Demo == "dashboard" ? StudioSurface.Elevated : StudioSurface.Solid);
-        set => ChosenCard = value;
-    }
-    private MaterialPreset ScenePreset => !Composite ? Preset :
+    private StudioSurface CardTreatment = StudioSurface.Card;
+    private MaterialPreset ScenePreset => Application ? MaterialPreset.Liquid : !Composite ? Preset :
         CardTreatment == StudioSurface.Card ? MaterialPreset.Liquid : MaterialPreset.Classic;
     private bool Notification => Demo == "notifications";
     private bool Containers => Demo == "containers";
@@ -699,7 +738,7 @@
             else Controls.Light = value;
         }
     }
-    private StudioSettings Settings => LiquidCard ? Layer(Controls.EditCard ? StudioSurface.Card : Treatment) :
+    private StudioSettings Settings => Application ? Layer(BarLayer) : LiquidCard ? Layer(Controls.EditCard ? StudioSurface.Card : Treatment) :
         Composite ? Layer(CardTreatment) :
         Preset != MaterialPreset.Liquid ? Profiles[Preset] : Demo switch
     {
@@ -723,7 +762,7 @@
     {
         get
         {
-            if (Composite && !LiquidCard) return "";
+            if (Application || (Composite && !LiquidCard)) return "";
             if (LiquidDialogs)
             {
                 // Launchers sit outside the modal control profiles. Use the same generated
@@ -817,10 +856,10 @@
         await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/NeoUI.Demo.Shared/studio/selection-trace.js");
     }
 
-    private bool Extended => Composite || Sheets || Dialogs || Floating || Notification || Containers || Demo is "fields" or "choices" or "overlays" or "editors";
+    private bool Extended => Application || Composite || Sheets || Dialogs || Floating || Notification || Containers || Demo is "fields" or "choices" or "overlays" or "editors";
     private string Heading => Demo switch
     {
-        "dashboard" => "Dashboard", "settings" => "Store settings",
+        "application" => "Application", "dashboard" => "Dashboard", "settings" => "Store settings",
         "dialogs" => "Dialogs",
         "sheets" => "Sheet & Drawer",
         "floating" => "Floating controls",
@@ -906,6 +945,7 @@
     {
         get
         {
+            if (Application) return Export($" [data-neo-appbar={Bar}]", Settings);
             if (Composite && !LiquidCard)
             {
                 var target = " .neo-card-" + CardLabel(CardTreatment).ToLowerInvariant();

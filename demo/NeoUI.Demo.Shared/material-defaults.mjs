@@ -72,6 +72,10 @@ emit('Liquid',Object.fromEntries(Object.entries(liquid).filter(([k])=>!k.startsW
 emit('Frosted',{...light,...subset(base,'frosted-')});
 emit('Sculpted',{...light,...subset(base,'sculpted-')});
 emit('CardDefaults',subset(liquid,'card-'),subset(dark,'card-'),true);
+for (const variant of ['standard','liquid','floating']) {
+    const scope = 'bar-'+variant;
+    emit(name(scope),subset(scopes[scope],'appbar-'),subset(scopes[scope+'-dark'] ?? {},'appbar-'),true);
+}
 emit('SmallCardLighting',subset(scopes['card-small'],'liquid-card-'));
 emit('UnshadedCardBevel',subset(scopes['card-unshaded'],'liquid-card-'));
 const adaptive = subset(scopes.adaptive,'liquid-');

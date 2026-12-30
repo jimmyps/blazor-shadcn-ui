@@ -23,7 +23,7 @@ Use the Component Lab to test capability. Choose the default treatment by the su
 
 **Optical profiles P1 · In the Component Lab.** Compare the [resting and lifted profiles](glass-material.md#choosing-a-liquid-bezel) over Optics grid. Check the 10px navigation bezel, 10px panels, 12px Cards and a 16px notification before settling defaults. Vary lifted selection zoom independently of label scale. Try thumb compression and opt-in press magnification. Keep directional lighting off during comparison.
 
-**Next design check.** Build a provider-backed Application Lab with scrolling content, a floating bar, search and a notification. Compare the hierarchy above with the full-glass experiment. Check text contrast, keyboard focus, nested backdrops, live lens count and frame pacing on both renderers before changing app-wide defaults. Keep existing material opt-ins working.
+**Application design check.** Use the [Application playground](/experiments/neoui?demo=application) to compare Standard, Liquid and Floating AppBars over moving content. Check contrast, keyboard focus and frame pacing on both renderers before changing app-wide defaults.
 
 ## Component Lab rollout
 
@@ -40,7 +40,7 @@ The first three waves are integrated in the provider-backed [Component Lab](glas
 
 Keep the public Razor API, bindings and Classic rendering stable. Add each family to the provider-backed Component Lab with live presets, inheritable dark overrides and CSS export. Reuse browser primitives for movement and keep per-frame work out of Blazor. Compare held and resting frames, drag intervals, map fits, uploads and cleanup in Chromium and WebKit. Physical Safari scrolling, high-refresh displays, screen readers and power measurements remain parallel release checks.
 
-### Next milestone — floating panels and dialogs
+### Floating panels, dialogs and application navigation
 
 **1. P0 · Implemented in the Component Lab.** [Overlays](/experiments/neoui?demo=overlays) compares the existing Compact profile with a Container profile derived from the revised Liquid Card. The Select, DropdownMenu, ContextMenu and Popover samples share the same triggers and artwork. Toggle the Card to compare a single popup or a nested branch against the bare image. [Popup settings](glass-material.md#floating-panels) are scoped independently of the trigger and Card. Both popup treatments default to 80% tint in light and dark modes.
 
@@ -56,6 +56,16 @@ Keep the public Razor API, bindings and Classic rendering stable. Add each famil
 
 - Check draft retention and scrolling through height changes, pointer capture outside the grab handle, cancellation and reopening from a nonzero snap. Compare compact refraction with the oversized CSS fallback.
 - Verify physical mobile keyboard behavior, gesture feel and frame pacing on hardware before finalizing defaults. Tooltip and HoverCard remain a separate compact-surface review.
+
+**4. P3a · AppBar in the Component Lab.** [Application](/experiments/neoui?demo=application) keeps the store at the same scroll position while switching [AppBar treatments](glass-material.md#application-bars) and palettes. Try search, the profile menu, the notification dialog and the navigation sheet. Narrow layouts also show BottomNav.
+
+- Verify one lens per glass header, none on Standard, texture reuse during playback and no idle draws after pause. Compare text and artwork as each crosses the header.
+- P3b will cover Sidebar and its transition to compact navigation.
+
+**Next phase · Floating search and AppBar transition.** Build on the [Application playground](/experiments/neoui?demo=application) search interaction. Support a standalone floating search pill with a leading magnifier and an optional trailing microphone, plus an integrated AppBar mode.
+
+- On tap or keyboard activation, morph the AppBar into a focused search field. Keep the magnifier anchored as the title and actions recede. Reuse one glass surface so the backdrop stays continuous throughout the transition.
+- On **X** or **Escape**, reverse the morph, restore the original AppBar and scroll position, and return focus to the search trigger. Respect reduced motion and test dismissal mid-transition with touch and keyboard.
 
 **Acceptance checks.** Capture matching light and dark frames over ivory, an image and moving text. Compare Chromium SVG and WebKit WebGL 2 with the current implementation on the same device. Record median and p95 frame intervals, texture uploads and idle draws during open, movement and close. Verify repeated open/close cycles leave no active lenses, listeners or scroll locks. Run the existing portal, trigger and menu checks before and after each change, then add coverage for nested modal focus and cleanup. Include physical Safari and touch review before settling the defaults.
 

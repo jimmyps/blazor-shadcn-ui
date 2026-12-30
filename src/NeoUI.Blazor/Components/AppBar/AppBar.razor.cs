@@ -2,6 +2,17 @@ using Microsoft.AspNetCore.Components;
 
 namespace NeoUI.Blazor;
 
+/// <summary>Surface of an application header under a Liquid provider.</summary>
+public enum AppBarTreatment
+{
+    /// <summary>Opaque header with an optional bottom border.</summary>
+    Standard,
+    /// <summary>Full-width refracting header.</summary>
+    Liquid,
+    /// <summary>Inset, rounded glass toolbar.</summary>
+    Floating
+}
+
 /// <summary>
 /// A mobile-style application top bar with centered title, optional back button, and right actions.
 /// </summary>
@@ -9,7 +20,7 @@ namespace NeoUI.Blazor;
 /// <para>
 /// AppBar provides the standard mobile navigation header pattern — the same pattern used by
 /// iOS UINavigationBar, Android TopAppBar, and .NET MAUI NavigationPage.
-/// It is intentionally distinct from <see cref="ResponsiveNav"/>, which is designed for
+/// It is intentionally distinct from <see cref="ResponsiveNavProvider"/>, which is designed for
 /// full-width desktop/responsive horizontal navigation menus.
 /// </para>
 /// <para>
@@ -96,7 +107,7 @@ public partial class AppBar : ComponentBase
 
     /// <summary>
     /// Gets or sets whether to show the bottom border. Defaults to true.
-    /// Automatically hidden when <see cref="Transparent"/> is true.
+    /// Hidden for transparent and glass headers.
     /// </summary>
     [Parameter]
     public bool ShowBorder { get; set; } = true;
@@ -107,27 +118,42 @@ public partial class AppBar : ComponentBase
     [Parameter]
     public string? Class { get; set; }
 
+    /// <summary>Defaults to Liquid under a Liquid provider and Standard otherwise.
+    /// Transparent headers always omit the surface.</summary>
+    [Parameter] public AppBarTreatment? Treatment { get; set; }
+
+    /// <summary>Optional leading content when there is no back button.</summary>
+    [Parameter] public RenderFragment? StartContent { get; set; }
+
+    /// <summary>Inline header styles, including scoped AppBar variables.</summary>
+    [Parameter] public string? Style { get; set; }
+
+    [CascadingParameter] private MaterialPreset Material { get; set; }
+    private AppBarTreatment? Surface => !Transparent && Material == MaterialPreset.Liquid
+        ? Treatment ?? AppBarTreatment.Liquid : null;
+    private bool Glass => Surface is AppBarTreatment.Liquid or AppBarTreatment.Floating;
+
     private string CssClass => ClassNames.cn(
         "relative flex items-center h-[60px] px-3",
-        Transparent
+        Transparent || Glass
             ? "bg-transparent"
             : "bg-background",
-        ShowBorder && !Transparent
+        ShowBorder && !Transparent && !Glass
             ? "border-b border-border"
             : string.Empty,
         Class
     );
 
-    private bool HasBackButton => OnBack.HasDelegate;
+    private bool HasLeadingContent => OnBack.HasDelegate || StartContent is not null;
 
     private bool HasRightContent => RightContent is not null;
 
     private string TitleCssClass => ClassNames.cn(
         "flex-1 text-center text-[17px] font-semibold text-foreground truncate",
         // Indent title text to avoid overlap with back/right buttons
-        HasBackButton && HasRightContent
+        HasLeadingContent && HasRightContent
             ? "px-10"
-            : HasBackButton
+            : HasLeadingContent
                 ? "pl-10 pr-2"
                 : HasRightContent
                     ? "pl-2 pr-10"

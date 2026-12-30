@@ -296,7 +296,7 @@ neo-selection-trace {
 .studio-context span { color:var(--muted-ink); font-size:13px; }
 .studio-context svg { margin:auto; }
 @media(min-width:1100px) and (max-width:1350px) {
-    .studio-examples { column-gap:clamp(9px,calc(8vw - 90px),18px); }
+    .studio-examples { column-gap:clamp(9px,calc(8vw - 94px),18px); }
 }
 @media(max-width:1050px) { .studio-examples { gap:14px; } }
 @media(max-width:850px) {
@@ -631,4 +631,79 @@ neo-selection-trace {
 }
 @media(max-width:850px) {
     .studio-scene[data-card-treatment] { height:clamp(275px,44svh,440px); }
+}
+
+/* Application. The header stays in the same scrollport as the local artwork.
+   A zero-height sticky track lets the three treatments share the exact crop. */
+.studio-scene:has(.application-scroll) { background:var(--background); color:var(--foreground); min-height:296px; }
+.studio-scene:has(.application-scroll)::after { z-index:4; border-radius:inherit; box-shadow:inset 0 0 0 1px #78898238; }
+.application-scroll {
+    inset:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:none; overflow-anchor:none;
+    container-type:size; scroll-padding-block-start:110px; --gutter:clamp(16px,4cqw,36px);
+}
+.neo-studio .application-scroll:focus-visible { outline-offset:-4px; border-radius:inherit; }
+.application-header { position:sticky; top:0; height:0; display:grid; z-index:2; }
+.application-header .store-bar { min-width:0; color:var(--foreground); border-color:var(--line); }
+.store-bar > .absolute { gap:2px; z-index:1; }
+.store-bar > .truncate { padding-inline:78px; text-align:center; }
+.store-bar button {
+    display:inline-flex; justify-content:center; align-items:center; width:38px; height:38px;
+    border-radius:50%; color:inherit; background:transparent; transition:background-color .15s;
+}
+.store-bar button:hover { background:color-mix(in srgb,var(--foreground) 9%,transparent); }
+.store-bar .store-avatar { font-size:12px; font-weight:650; background:var(--foreground); color:var(--background); width:32px; height:32px; margin:0 4px; }
+.store-bar .store-avatar:hover { background:var(--primary); color:var(--primary-foreground); }
+.store-bar .store-wordmark { width:auto; max-width:100%; letter-spacing:-.045em; font-size:18px; font-weight:680; border-radius:12px; }
+.store-bar input { font-size:16px; font-weight:450; width:100%; min-width:0; border-radius:18px; background:color-mix(in srgb,var(--background) 65%,transparent); padding:6px 14px; }
+.neo-studio .store-bar :is(button,input):focus-visible { outline-offset:-2px; }
+.store-art { display:block; width:100%; height:clamp(224px,51cqh,372px); object-fit:cover; pointer-events:none; }
+.store-summary,.store-catalog,.store-feature { padding:22px var(--gutter); }
+.store-summary { background:var(--page); }
+.store-catalog { padding-top:10px; background:var(--page); }
+.store-catalog[data-compact=true] { padding-top:125px; min-height:100cqh; }
+.store-section-heading,.store-feature,.store-feature button,.store-metrics small,.store-menu button { display:flex; align-items:center; gap:6px; }
+.store-section-heading,.store-feature { justify-content:space-between; }
+.store-section-heading { margin-bottom:14px; }
+.application-scroll h2 { font-size:clamp(18px,3.4cqw,24px); letter-spacing:-.04em; font-weight:650; line-height:1.25; }
+.store-section-heading span,.application-scroll small,.store-metrics span { color:var(--muted-ink); font-size:13px; }
+.store-metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:clamp(6px,1.7cqw,16px); }
+.store-metrics > div { display:grid; gap:3px; padding:clamp(9px,2.4cqw,20px); border:1px solid var(--line); border-radius:16px; background:var(--background); }
+.store-metrics strong { line-height:1.25; font-size:clamp(18px,4.2cqw,33px); font-weight:620; letter-spacing:-.045em; }
+.store-metrics small { color:var(--primary); font-weight:550; }
+.print-row { display:flex; align-items:center; width:100%; text-align:left; padding:12px 0; gap:14px; border-top:1px solid var(--line); }
+.print-row img { width:clamp(48px,10cqw,82px); aspect-ratio:1.42; border-radius:9px; object-fit:cover; }
+.print-row span { margin-right:auto; display:grid; }
+.print-row strong { font-weight:590; }
+.print-row:hover,.store-feature button { color:var(--primary); }
+.store-feature button { font-weight:600; padding:9px 12px; background:var(--accent); color:var(--accent-foreground); border-radius:24px; }
+.store-detail-art { width:100%; max-height:30vh; object-fit:cover; border-radius:16px; }
+.store-tabs { display:none; }
+@container (max-width:520px) {
+    .store-tabs {
+        display:block; position:sticky; inset-inline:auto; bottom:10px; width:calc(100% - 26px); margin:0 auto 10px;
+        font-size:13px; z-index:1;
+    }
+    .store-tabs button { height:39px; padding:0 4px; gap:4px; font-size:13px; }
+    .store-tabs svg:not(.neo-glass-optics) { height:17px; width:17px; }
+    .store-catalog[data-compact=true] { min-height:calc(100cqh - 55px); }
+}
+.store-menu button { width:100%; padding:10px 14px; gap:12px; border-radius:10px; }
+.store-menu button:hover { background:var(--accent); }
+.bar-swatches .studio-sample i { width:84%; height:32%; border-radius:3px; transform:translateY(-62%); }
+.bar-swatches .Floating i { width:78%; border-radius:18px; background:#ffffff63; box-shadow:inset 0 1px 2px #ffffffed,inset 0 -1px 1px #ffffffc2,0 3px 7px #0c302342; }
+.bar-swatches .Liquid i { background:#ffffff85; }
+.appbar-engine b { font-weight:600; }
+.studio-preview:has([data-neo-chrome=appbar]) .appbar-engine b::after { content:"CSS frost"; }
+.studio-preview:has([data-neo-chrome=appbar] [data-glass-renderer=native-svg-backdrop]) .appbar-engine b::after { content:"SVG"; }
+.studio-preview:has([data-neo-chrome=appbar] [data-glass-renderer=webgl-picture]) .appbar-engine b::after { content:"WebGL 2"; }
+.studio-preview:has([data-neo-chrome=appbar] [data-glass-renderer=svg-artwork]) .appbar-engine b::after { content:"SVG artwork"; }
+@container (max-width:430px) {
+    .store-bar > .truncate { padding-inline:66px; }
+    .store-bar button:not(.store-wordmark) { width:32px; margin:0; }
+    .store-bar .store-avatar { height:32px; }
+    .store-bar .store-wordmark { font-size:16px; overflow:hidden; }
+    .store-metrics > div { border-radius:12px; }
+    .store-metrics span,.application-scroll small { font-size:11px; }
+    .print-row { gap:8px; }
+    .print-row strong { font-size:13px; }
 }

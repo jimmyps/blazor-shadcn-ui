@@ -44,16 +44,24 @@ export function bindDialog(face) {
     update();
     const releaseEdge = edge && bindEdge(dialog, portal,
         trigger?.querySelector('button') ?? document.querySelector(`[aria-controls="${id}"]`));
+    // While opacity is animated only the panel can see the page. At rest
+    // restore the inner filter so embedded controls can sample the glass.
+    if (!edge && dialog.classList.contains('neo-dialog-motion') &&
+        dialog.getAnimations().some(a => a.animationName === 'enter' && a.playState !== 'finished'))
+        dialog.toggleAttribute('data-neo-entering', true);
     // Entry transforms change screen bounds without firing ResizeObserver.
     // Also settle the final crop when a slide is interrupted.
     const settled = event => {
-        if (event.target === dialog && ['enter','neo-edge-enter'].includes(event.animationName)) face.binding?.refresh();
+        if (event.target !== dialog) return;
+        if (event.animationName === 'enter') dialog.removeAttribute('data-neo-entering');
+        if (event.animationName === 'neo-edge-enter') face.binding?.refresh();
     };
     dialog.addEventListener('animationend', settled);
     dialog.addEventListener('animationcancel', settled);
     return () => {
         dialog.removeEventListener('animationend', settled);
         dialog.removeEventListener('animationcancel', settled);
+        dialog.removeAttribute('data-neo-entering');
         releaseEdge?.();
         theme.disconnect();
         delete face.neoAnchor;

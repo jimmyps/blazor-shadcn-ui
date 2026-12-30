@@ -160,11 +160,22 @@ export function nativeBackdrop() {
 function removePicture(state) {
     state.pictureLens?.destroy();state.pictureLens=null;state.pictureSource=null;
 }
+// Opacity on a centered modal creates a backdrop root. The animated panel
+// must own the filter, while the decorative face still owns the rim and tint.
+function setBackdrop(state, filter) {
+    if (!state.dialog) {
+        styleValue(state.surface,'backdropFilter',filter);
+        return;
+    }
+    const style=state.dialog.style;
+    if (style.getPropertyValue('--neo-dialog-filter')!==filter)
+        style.setProperty('--neo-dialog-filter',filter);
+}
 function removeOptics(state) {
     state.registry?.remove();state.registry=null;
     state.bandMap=null;
     state.finish='';
-    state.surface.style.removeProperty('backdrop-filter');
+    setBackdrop(state,'');
     state.element.removeAttribute('data-glass-renderer');
     state.optics?.remove(); state.optics=null; state.filter=null; state.size=''; state.tuning='';
     state.surface.style.removeProperty('clip-path');
@@ -553,6 +564,19 @@ function invalidateScene(event) {
     }
 }
 
+function lensBounds(state) {
+    const {element,dialog}=state;
+    const box=(element.hasAttribute('data-panel') ? element.parentElement : element).getBoundingClientRect();
+    if (!dialog) return box;
+    // Centered zoom leaves the midpoint fixed. Fit the final, unscaled crop
+    // once and let the compositor carry it through the animation. Edge slides
+    // keep tracking their live position instead.
+    const layout=getComputedStyle(element);
+    const w=parseFloat(layout.width), h=parseFloat(layout.height);
+    if (!(w>0 && h>0)) return box;
+    return new DOMRect(box.left+(box.width-w)/2,box.top+(box.height-h)/2,w,h);
+}
+
 function sourceFor(state,box) {
     if (!state.refract || (state.renderer && state.useNative) ||
         state.transparency.matches || state.contrast.matches || state.forced.matches) return null;
@@ -579,7 +603,7 @@ function render(state, geometry) {
         const source=element.parentElement.querySelector(':scope > [data-glass-content]');
         renderCompound(state,solid,source);return;
     }
-    const box=geometry?.box ?? (element.hasAttribute("data-panel") ? element.parentElement : element).getBoundingClientRect();
+    const box=geometry?.box ?? lensBounds(state);
     const artwork=geometry ? geometry.source : sourceFor(state,box);
     if (state.adaptivePalette && !solid) {
         // Native SVG and CSS skip the picture renderer, but use the same local
@@ -603,7 +627,7 @@ function render(state, geometry) {
     // The native filter lives inside the transformed face. Fit once in
     // layout pixels and let CSS carry the map through lift and stretch.
     // WebGL still needs the live screen crop to sample the correct pixels.
-    const localMap=state.selection && state.renderer && state.useNative;
+    const localMap=state.renderer && state.useNative && (state.selection || state.inDialog);
     const w=localMap ? surface.offsetWidth : Math.round(box.width);
     const h=localMap ? surface.offsetHeight : Math.round(box.height);
     if (state.renderer) {
@@ -626,7 +650,9 @@ function render(state, geometry) {
     }
     // Native backdrops follow browser scrolling. Other engines retain the
     // small artwork SVG fallback; neither path invokes .NET while scrolling.
-    const oversized=w>800 || h>(state.panel?640:260) || w*h>180000;
+    // A full-width AppBar is shallow. Keep the same pixel budget as other lenses.
+    const maxWidth = element.parentElement?.dataset.neoChrome === 'appbar' ? 1920 : 800;
+    const oversized=w>maxWidth || h>(state.panel?640:260) || w*h>180000;
     // Start tracking before the first overlap. Reuse the scroll task and
     // picture texture, and release the animation as soon as the slide ends.
     if (state.slide) {
@@ -660,11 +686,11 @@ function render(state, geometry) {
                 // Blur the composited page once behind the lens. The shader
                 // handles the picture boundary in refracted coordinates.
                 styleValue(canvas,'clipPath','none');
-                styleValue(surface,'backdropFilter',`blur(${state.lensBlur}px) saturate(${state.saturation}%)`);
+                setBackdrop(state,`blur(${state.lensBlur}px) saturate(${state.saturation}%)`);
             } else {
                 const top=Math.max(0,at.top-box.top),right=Math.max(0,box.right-at.right),bottom=Math.max(0,box.bottom-at.bottom),left=Math.max(0,at.left-box.left);
                 styleValue(canvas,'clipPath',`inset(${top}px ${right}px ${bottom}px ${left}px)`);
-                styleValue(surface,'backdropFilter',source.contained?'none':'blur(var(--glass-frost-blur,14px)) saturate(var(--glass-saturation,120%))');
+                setBackdrop(state,source.contained?'none':'blur(var(--glass-frost-blur,14px)) saturate(var(--glass-saturation,120%))');
             }
             attribute(element,'data-glass-renderer','webgl-picture');
             status(state,'enhanced',live?'WebGL refraction over live frost':source.contained?'WebGL picture lens · Glisse optics':'WebGL artwork + CSS frost outside the picture',!!state.crystal,live);return;
@@ -702,7 +728,7 @@ function render(state, geometry) {
             state.tuning=tuning;
         }
         if(state.useNative) {
-            styleValue(surface,'backdropFilter',`url("#${state.filter.id}")`+state.finish);
+            setBackdrop(state,`url("#${state.filter.id}")`+state.finish);
             attribute(element,'data-glass-renderer','native-svg-backdrop');
             attribute(state.rim,'stroke-opacity',Math.min(1,rimLight(element)));
             status(state,'enhanced','Native SVG backdrop · browser-synchronised scrolling',!!state.crystal);
@@ -774,6 +800,9 @@ export function mount(element, options={}, features) {
     const state={id,element,features,control:!!options.control,surface:element.querySelector('.neo-glass-surface'),size:'',tuning:'',revision:0,
         transparency:matchMedia('(prefers-reduced-transparency: reduce)'),contrast:matchMedia('(prefers-contrast: more)'),forced:matchMedia('(forced-colors: active)')};
     if (!state.surface) throw new Error('Glass surface missing');
+    state.inDialog=state.control && !!element.closest('[data-neo-dialog=Liquid].neo-dialog-motion');
+    if (state.inDialog && element.hasAttribute('data-dialog'))
+        state.dialog=element.parentElement.parentElement;
     appearance(state,options);instances.set(id,state);mounted.set(element,id);
     if (options.interactive) state.releasePress = mountButtonPress(element.closest('button'), element);
     state.changed=()=>paint(state);
@@ -783,7 +812,7 @@ export function mount(element, options={}, features) {
             state.layoutDirty=false;
             return () => paint(state);
         }
-        const box=(element.hasAttribute("data-panel") ? element.parentElement : element).getBoundingClientRect();
+        const box=lensBounds(state);
         const source=sourceFor(state,box);
         return () => render(state,{box,source});
     });

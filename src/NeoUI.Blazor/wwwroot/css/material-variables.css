@@ -127,6 +127,71 @@
         --neo-liquid-dialog-scrim:initial;
         --neo-liquid-light-intensity:initial;
     }
+    /* @defaults bar-standard */
+    :where([data-neo-appbar=Standard]) {
+        --neo-appbar-height:60px;
+        --neo-appbar-tone:0%;
+        --neo-appbar-border-width:1px;
+    }
+    /* @defaults bar-liquid */
+    :where([data-neo-appbar=Liquid]) {
+        --neo-appbar-height:60px;
+        --neo-appbar-tint:55%;
+        --neo-appbar-frost:9px;
+        --neo-appbar-rim-width:8px;
+        --neo-appbar-zoom:100%;
+    }
+    /* @defaults bar-floating */
+    :where([data-neo-appbar=Floating]) {
+        --neo-appbar-height:56px;
+        --neo-appbar-inset:12px;
+        --neo-appbar-radius:28px;
+        --neo-appbar-tint:40%;
+        --neo-appbar-frost:6px;
+        --neo-appbar-rim-width:10px;
+        --neo-appbar-zoom:110%;
+    }
+    /* @defaults bar-liquid-dark */
+    :where(.dark [data-neo-appbar=Liquid]:not([data-palette] *),[data-palette=dark] [data-neo-appbar=Liquid]) {
+        --neo-appbar-tint:65%;
+    }
+    /* @defaults bar-floating-dark */
+    :where(.dark [data-neo-appbar=Floating]:not([data-palette] *),[data-palette=dark] [data-neo-appbar=Floating]) {
+        --neo-appbar-tint:58%;
+    }
+    /* Capture the ambient defaults on the header. Only the inert face
+       resolves the AppBar overrides, leaving action and popup tokens alone. */
+    :where([data-neo-appbar]) {
+        --neo-appbar-tint-contrast:var(--neo-liquid-tint-contrast);
+        --neo-appbar-crystal-rim:var(--neo-liquid-crystal-rim);
+        --neo-appbar-rim-taper:var(--neo-liquid-rim-taper);
+        --neo-appbar-rim-reach:var(--neo-liquid-rim-reach);
+        --neo-appbar-rim-bottom-reduction:var(--neo-liquid-rim-bottom-reduction);
+        --neo-appbar-adaptive-rim:var(--neo-liquid-adaptive-rim);
+        --neo-appbar-rim-chroma:var(--neo-liquid-rim-chroma);
+        --neo-appbar-rim-white:var(--neo-liquid-rim-white);
+        --neo-appbar-rim:var(--neo-liquid-rim);
+        --neo-appbar-rim-light:var(--neo-liquid-rim-light);
+        --neo-appbar-edge-contrast:var(--neo-liquid-edge-contrast);
+        --neo-appbar-renderer:var(--neo-liquid-renderer);
+        --neo-appbar-fallback-frost:var(--neo-liquid-fallback-frost);
+        --neo-appbar-quality:var(--neo-liquid-quality);
+        --neo-appbar-bend:var(--neo-liquid-bend);
+        --neo-appbar-depth:var(--neo-liquid-depth);
+        --neo-appbar-dispersion:var(--neo-liquid-dispersion);
+        --neo-appbar-saturation:var(--neo-liquid-saturation);
+        --neo-appbar-squircle:var(--neo-liquid-squircle);
+        --neo-appbar-lighting:var(--neo-liquid-lighting);
+        --neo-appbar-light-direction:var(--neo-liquid-light-direction,var(--neo-light-direction));
+        --neo-appbar-light-intensity:var(--neo-liquid-light-intensity,var(--neo-light-intensity));
+        --neo-appbar-light-bevel:var(--neo-liquid-light-bevel,var(--neo-light-bevel));
+        --neo-appbar-light-bevel-dark-intensity:var(--neo-liquid-light-bevel-dark-intensity,var(--neo-light-bevel-dark-intensity));
+        --neo-appbar-light-bevel-dark-color:var(--neo-liquid-light-bevel-dark-color,var(--neo-light-bevel-dark-color));
+        --neo-appbar-shadow-offset:var(--neo-liquid-shadow-offset,var(--neo-shadow-offset));
+        --neo-appbar-shadow-depth:var(--neo-liquid-shadow-depth,var(--neo-shadow-depth));
+        --neo-appbar-shadow-intensity:var(--neo-liquid-shadow-intensity,var(--neo-shadow-intensity));
+    }
+
     /* Put a size on one Card or on a group. Medium restores the Card face
        defaults inside a small group. Neither size enables the lamp. */
     /* @defaults card-small */
