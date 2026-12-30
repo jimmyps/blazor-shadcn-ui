@@ -60,3 +60,34 @@ test('a dialog still closes when the cached module has no exit helper',()=>fixtu
     const response=await route.fetch();
     await route.fulfill({response,body:(await response.text()).replace('export async function waitForExit','async function waitForExit')});
 })));
+
+for(const kind of ['drawer','sheet']) {
+    test(`${kind} releases its scroll lock once when disposal overlaps close`,()=>fixture(async page=>{
+        const button=name=>page.getByRole('button',{name,exact:true});
+        await button('Open '+kind).click();
+        await page.waitForFunction(()=>document.body.style.overflow==='hidden');
+        await button('Dismiss '+kind).click();
+        await page.waitForFunction(()=>window.unlockCount===1);
+        await button('Unmount panels').click();
+        await page.getByTestId('unmounted').waitFor();
+        await page.evaluate(()=>window.releaseLock());
+        await page.waitForFunction(()=>document.body.style.overflow!=='hidden');
+        assert.equal(await page.evaluate(()=>window.unlockCount),1);
+    },page=>page.route('**/js/primitives/portal.js',async route=>{
+        const response=await route.fetch();
+        // Hold the real unlock until the component has left the render tree.
+        const body=(await response.text()).replace('export function lockBodyScroll() {',`
+            export function lockBodyScroll() {
+                const lock=realLock();
+                window.unlockCount=0;
+                const pending=new Promise(resolve=>window.releaseLock=resolve);
+                return {async apply() {
+                    window.unlockCount++;
+                    await pending;
+                    lock.apply();
+                }};
+            }
+            function realLock() {`);
+        await route.fulfill({response,body});
+    })));
+}

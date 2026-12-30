@@ -103,6 +103,8 @@
     }
 
     private int _opening;
+    private int _exiting = -1;
+    private bool _disposed;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -160,23 +162,25 @@
         }
         else if (!Context.IsOpen && (_isInitialized || firstRender))
         {
-            var opening = _opening;
+            // A second portal render can arrive while the first close awaits JS.
+            if (_exiting == _opening) return;
+            var opening = _exiting = _opening;
             var complete = Context.CompleteExit;
             await CleanupAsync();
-            if (complete == null) return;
+            if (_disposed || complete == null || Context.IsOpen || opening != _opening) return;
             try
             {
                 if (_dialogModule != null)
                     await _dialogModule.InvokeVoidAsync("waitForExit", _contentRef);
             }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException)
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
             {
                 // Close without the animation, e.g. when the browser still caches an older module.
             }
             finally
             {
                 // A reopen cancels the previous exit and reuses this portal.
-                if (!Context.IsOpen && opening == _opening) complete();
+                if (!_disposed && !Context.IsOpen && opening == _opening) complete();
             }
         }
     }
@@ -227,18 +231,16 @@
             _focusTrap = null;
         }
 
-        // Unlock body scroll
-        if (_scrollLockCleanup != null)
+        // The closing render and disposal can both reach cleanup.
+        if (_scrollLockCleanup is { } scrollLock)
         {
+            _scrollLockCleanup = null;
             try
             {
-                await _scrollLockCleanup.InvokeVoidAsync("apply");
+                await using var cleanup = scrollLock;
+                await cleanup.InvokeVoidAsync("apply");
             }
-            catch
-            {
-                // Cleanup may already be disposed
-            }
-            _scrollLockCleanup = null;
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException) { }
         }
 
         // Dispose DotNetObjectReference
@@ -250,21 +252,22 @@
 
     public async ValueTask DisposeAsync()
     {
-        await CleanupAsync();
-
-        if (_dialogModule != null)
-        {
-            await _dialogModule.DisposeAsync();
-        }
-
-        if (_portalModule != null)
-        {
-            await _portalModule.DisposeAsync();
-        }
-
+        _disposed = true;
         if (Context != null)
         {
             Context.OnStateChanged -= HandleContextStateChanged;
+        }
+
+        await CleanupAsync();
+
+        try
+        {
+            if (_dialogModule != null) await _dialogModule.DisposeAsync();
+            if (_portalModule != null) await _portalModule.DisposeAsync();
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException)
+        {
+            // A closed Server circuit can no longer release browser module references.
         }
     }
 }

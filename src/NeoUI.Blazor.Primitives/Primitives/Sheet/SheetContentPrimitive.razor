@@ -167,19 +167,16 @@
             _focusTrap = null;
         }
 
-        // Closing and disposal can overlap. Claim the lock before the first await.
+        // The closing render and disposal can both reach cleanup.
         if (_scrollLockCleanup is { } scrollLock)
         {
             _scrollLockCleanup = null;
             try
             {
-                await scrollLock.InvokeVoidAsync("apply");
-                await scrollLock.DisposeAsync();
+                await using var cleanup = scrollLock;
+                await cleanup.InvokeVoidAsync("apply");
             }
-            catch
-            {
-                // Cleanup may already be disposed
-            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException) { }
         }
 
         _isInitialized = false;
@@ -187,16 +184,20 @@
 
     public async ValueTask DisposeAsync()
     {
-        await CleanupAsync();
-
-        if (_portalModule != null)
-        {
-            await _portalModule.DisposeAsync();
-        }
-
         if (Context != null)
         {
             Context.OnStateChanged -= HandleContextStateChanged;
+        }
+
+        await CleanupAsync();
+
+        try
+        {
+            if (_portalModule != null) await _portalModule.DisposeAsync();
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException)
+        {
+            // A closed Server circuit can no longer release browser module references.
         }
     }
 }

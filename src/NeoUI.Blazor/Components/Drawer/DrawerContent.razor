@@ -245,16 +245,16 @@
             _focusTrap = null;
         }
 
-        // Closing and disposal can overlap. Claim the lock before the first await.
+        // The closing render and disposal can both reach cleanup.
         if (_scrollLockCleanup is { } scrollLock)
         {
             _scrollLockCleanup = null;
             try
             {
-                await scrollLock.InvokeVoidAsync("apply");
-                await scrollLock.DisposeAsync();
+                await using var cleanup = scrollLock;
+                await cleanup.InvokeVoidAsync("apply");
             }
-            catch { }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException) { }
         }
 
         if (_drawerModule != null && _snapInitialized)

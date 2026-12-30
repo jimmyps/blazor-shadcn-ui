@@ -21,7 +21,25 @@
     </AlertDialogContent>
 </AlertDialog>
 
+<button @onclick="() => { _mounted = true; _drawer = true; }">Open drawer</button>
+<button @onclick="() => { _mounted = true; _sheet = true; }">Open sheet</button>
+<button @onclick="() => _mounted = false">Unmount panels</button>
+@if (_mounted)
+{
+    <Drawer @bind-Open="_drawer">
+        <DrawerContent><button @onclick="() => _drawer = false">Dismiss drawer</button></DrawerContent>
+    </Drawer>
+    <SheetPrimitive @bind-Open="_sheet">
+        <SheetContentPrimitive><button @onclick="() => _sheet = false">Dismiss sheet</button></SheetContentPrimitive>
+    </SheetPrimitive>
+}
+else
+{
+    <span data-testid="unmounted">Panels removed</span>
+}
+
 @code {
+    private bool _mounted, _drawer, _sheet;
     private record Person(string Name);
     private Person? _dialog, _alert;
     private int _renders;
