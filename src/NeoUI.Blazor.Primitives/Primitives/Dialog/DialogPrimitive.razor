@@ -1,4 +1,6 @@
 @namespace NeoUI.Blazor.Primitives
+@implements IDisposable
+@inject Microsoft.Extensions.Options.IOptions<InteractionOptions> InteractionDefaults
 
 @* Dialog primitive root component - headless, unstyled behavior only *@
 <CascadingValue Value="@_context" IsFixed="false">
@@ -6,6 +8,13 @@
 </CascadingValue>
 
 @code {
+    /// <summary>Browser keeps the body mounted even when closed. Use Blazor for lazily created content.</summary>
+    [Parameter] public InteractionMode? InteractionMode { get; set; }
+
+    /// <summary>Increment to reassert Open even when the bound value has not changed.</summary>
+    [Parameter] public long InteractionRevision { get; set; }
+    [CascadingParameter] private InteractionPolicy? InteractionPolicy { get; set; }
+
     [CascadingParameter(Name = "ParentDialog")] private DialogContext? ParentDialog { get; set; }
 
     private DialogContext _context = new();
@@ -72,6 +81,20 @@
     protected override void OnParametersSet()
     {
         _context.Parent = ParentDialog;
+        // A global Browser default must not evaluate existing lazy dialog bodies.
+        // Persistent rendering requires opting in on the component or dialog family.
+        var mode = InteractionDefaults.Value.Resolve(InteractionMode, InteractionPolicy,
+            InteractionFamily.Dialogs, NeoUI.Blazor.Primitives.InteractionMode.Blazor);
+        _context.Browser.Sync(mode, Open, DefaultOpen, InteractionRevision);
+        if (_context.Browser.Enabled)
+        {
+            _context.Browser.OpenChanged = OpenChanged.HasDelegate || OnOpenChange.HasDelegate ? async open =>
+            {
+                _context.State.IsOpen = open;
+                await OpenChanged.InvokeAsync(open);
+                await OnOpenChange.InvokeAsync(open);
+            } : null;
+        }
 
         // Update controlled value if it changed
         if (_state.IsControlled && Open.HasValue)

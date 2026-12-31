@@ -87,6 +87,7 @@ function setFocusedOption(container, index, center = false) {
     // Set focus on target item
     if (index >= 0 && index < items.length) {
         items[index].setAttribute('data-focused', 'true');
+        if (items[index].id) container.setAttribute('aria-activedescendant', items[index].id);
         // Use container-aware scrolling to avoid scrolling the page
         scrollIntoContainerView(items[index], container, center);
     }
@@ -175,7 +176,7 @@ function selectFocusedOption(container) {
  * @param {object} dotNetRef - Reference to the Blazor component for callbacks
  * @returns {object} Cleanup object with dispose method
  */
-export function setupKeyboardNavigation(contentId, dotNetRef) {
+export function setupKeyboardNavigation(contentId, dotNetRef, autofocus = true) {
     const container = document.getElementById(contentId);
     if (!container) {
         return { dispose: () => {} };
@@ -246,7 +247,7 @@ export function setupKeyboardNavigation(contentId, dotNetRef) {
     };
 
     // Use double rAF to ensure we're past any pending Blazor updates
-    requestAnimationFrame(() => {
+    if (autofocus) requestAnimationFrame(() => {
         requestAnimationFrame(focusContainer);
     });
 
@@ -338,4 +339,68 @@ export function focusInitialOption(contentId, selectedValue) {
 
     // Use center=true to show context around the selected item
     setFocusedOption(container, targetIndex, true);
+}
+
+// For a mounted Blazor listbox only the presentation follows the rendered
+// open command locally. Item clicks, dismissal and values still go to Blazor.
+export async function watchSelect(wrapper, bridge) {
+    const [positioning, outside] = await Promise.all([import('./positioning.js'), import('./click-outside.js')]);
+    const list = wrapper.querySelector('[role=listbox]');
+    if (!list || !wrapper.isConnected) return { dispose() {} };
+    let generation = 0, placement, clicks, keys, visible = false;
+    const paint = show => {
+        visible = show;
+        wrapper.inert = !show;
+        wrapper.style.visibility = show ? 'visible' : 'hidden';
+        wrapper.style.opacity = show ? '1' : '0';
+        wrapper.style.pointerEvents = show ? 'auto' : 'none';
+        list.dataset.state = show ? 'open' : 'closed';
+        list.setAttribute('aria-hidden', String(!show));
+        wrapper.dispatchEvent(new CustomEvent(show ? 'neoui:visible' : 'neoui:hidden', { bubbles: true }));
+    };
+    const reset = () => {
+        generation++;
+        placement?.apply();
+        clicks?.dispose();
+        keys?.dispose();
+        placement = clicks = keys = null;
+    };
+    const sync = async () => {
+        reset();
+        const ticket = generation;
+        const { options, position } = JSON.parse(wrapper.dataset.neoBrowserConfig);
+        const anchor = document.getElementById(options.triggerId);
+        if (!options.open || !anchor) {
+            if (visible && list.contains(document.activeElement)) anchor?.focus({preventScroll:true});
+            list.removeAttribute('aria-activedescendant');
+            paint(false);
+            return;
+        }
+        const stale = () => generation !== ticket || !wrapper.isConnected || !anchor.isConnected;
+        try {
+            const result = await positioning.computePosition(anchor, wrapper, position);
+            if (stale()) return;
+            positioning.applyPosition(wrapper, result, false);
+            const handle = await positioning.autoUpdate(anchor, wrapper, position, true);
+            if (stale()) { handle.apply(); return; }
+            placement = handle;
+            clicks = outside.onClickOutsideByIds(list.id, bridge, 'HandleClickOutside', anchor.id);
+            keys = setupKeyboardNavigation(list.id, bridge, false);
+            if (!visible) {
+                paint(true);
+                focusInitialOption(list.id);
+                list.focus({ preventScroll: true });
+            }
+        } catch (error) {
+            if (stale()) return;
+            reset();
+            paint(false);
+            console.error('Select positioning failed', error);
+            await bridge.invokeMethodAsync('HandleClickOutside');
+        }
+    };
+    const observer = new MutationObserver(sync);
+    observer.observe(wrapper, { attributeFilter: ['data-neo-browser-config'] });
+    await sync();
+    return { dispose() { observer.disconnect(); reset(); } };
 }

@@ -56,7 +56,7 @@
         Context.OnStateChanged += HandleStateChanged;
 
         // Register initial portal if dialog is open or force mount
-        if (Context.IsOpen || ForceMount)
+        if (Context.Browser.Enabled || Context.IsOpen || ForceMount)
         {
             RegisterPortal();
         }
@@ -65,7 +65,7 @@
     protected override void OnParametersSet()
     {
         // Update portal registration based on open state
-        if (Context.IsOpen || ForceMount || Context.CompleteExit != null)
+        if (Context.Browser.Enabled || Context.IsOpen || ForceMount || Context.CompleteExit != null)
         {
             if (!_isRegistered)
             {
@@ -93,7 +93,7 @@
     {
         if (!_isRegistered && ChildContent != null)
         {
-            if (AnimateExit && !ForceMount)
+            if (AnimateExit && !ForceMount && !Context.Browser.Enabled)
                 Context.CompleteExit = UnregisterPortal;
             PortalService.RegisterPortal(_portalId, PortalCategory.Container, GetPortalContent());
             _isRegistered = true;

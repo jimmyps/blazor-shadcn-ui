@@ -30,7 +30,10 @@ public class TriggerContext
     /// <summary>Whether a browser controller owns trigger interaction and aria-expanded.</summary>
     public bool BrowserOwned { get; init; }
 
-    /// <summary>Allows an independent application click on a browser-owned hover trigger.</summary>
+    /// <summary>Content ID of a browser-owned dialog dismissed by this button.</summary>
+    public string? DialogCloseId { get; init; }
+
+    /// <summary>Allows an independent application click on a browser-owned trigger.</summary>
     public bool BrowserClickPassthrough { get; init; }
 
     /// <summary>Whether the trigger must be disabled, including AsChild elements.</summary>

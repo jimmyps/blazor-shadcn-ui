@@ -11,10 +11,10 @@ else
 {
     <button type="button"
             id="@Context.TriggerId"
-            @onclick="HandleClick"
+            @onclick="@(Context.Browser.Enabled ? OnClick : EventCallback.Factory.Create<MouseEventArgs>(this, HandleClick))"
             @attributes="AdditionalAttributes"
             aria-haspopup="dialog"
-            aria-expanded="@Context.IsOpen.ToString().ToLower()"
+            aria-expanded="@(Context.Browser.Enabled ? null : Context.IsOpen.ToString().ToLowerInvariant())"
             aria-controls="@Context.ContentId">
         @ChildContent
     </button>
@@ -63,6 +63,8 @@ else
     private TriggerContext TriggerContext => new()
     {
         TriggerId = Context.TriggerId,
+        BrowserOwned = Context.Browser.Enabled,
+        BrowserClickPassthrough = Context.Browser.Enabled,
         IsOpen = Context.IsOpen,
         Toggle = () => Context.Toggle(),
         Open = () => Context.Open(),
@@ -93,6 +95,8 @@ else
 
     protected override void OnInitialized()
     {
+        if (Context?.Browser.Enabled == true && CustomClickHandling)
+            throw new InvalidOperationException("Custom dialog trigger handling requires Blazor interaction.");
         if (Context == null)
         {
             throw new InvalidOperationException(

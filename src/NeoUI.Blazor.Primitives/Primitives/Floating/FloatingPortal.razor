@@ -164,6 +164,9 @@
         LoggerMessage.Define<string>(LogLevel.Warning, new EventId(4, "MissingPositioningParameters"),
             "FloatingPortal '{PortalId}' - Neither AnchorElement nor X/Y coordinates provided.");
 
+    /// <summary>Initialize persistent content before its first reveal, once the portal exists.</summary>
+    [Parameter] public Func<Task>? OnMounted { get; set; }
+
     /// <summary>Optional browser-owned interaction behavior. Requires persistent content.</summary>
     [Parameter] public BrowserFloatingOptions? BrowserOptions { get; set; }
 
@@ -311,6 +314,7 @@
             // First mount: register portal immediately (regardless of IsOpen)
             _previousIsOpen = IsOpen;  // Initialize edge tracking BEFORE any async operations
             await MountPortalAsync();
+            if (OnMounted != null) await OnMounted();
 
             // If already open on mount, set up positioning
             if (IsOpen)

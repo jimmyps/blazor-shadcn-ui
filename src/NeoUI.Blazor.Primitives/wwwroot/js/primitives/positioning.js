@@ -417,7 +417,13 @@ function observePosition(lib, reference, floating, update, options) {
   // A queued observer can outlive its DOM anchor before async owner disposal.
   // Preserve initial-position validation, but don't position a detached pair.
   const canUpdate = () => !disposed && isElementReady(reference?.contextElement ?? reference) && isElementReady(floating);
-  const cleanup = lib.autoUpdate(reference, floating, () => { if (canUpdate()) void update(); }, { elementResize: false });
+  // Floating UI calls back synchronously when subscribing. The caller has
+  // already positioned this pair. Only subsequent changes need a new layout.
+  let subscribing = true;
+  const cleanup = lib.autoUpdate(reference, floating, () => {
+    if (!subscribing && canUpdate()) void update();
+  }, { elementResize: false });
+  subscribing = false;
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
     if (disposed || frame !== null) return;
     frame = requestAnimationFrame(() => { frame = null; if (canUpdate()) void update(); });
@@ -456,7 +462,7 @@ function observePosition(lib, reference, floating, update, options) {
  * @param {Object} options - Positioning options
  * @returns {Object} Disposable object with id and apply() method for cleanup
  */
-export async function autoUpdate(reference, floating, options = {}) {
+export async function autoUpdate(reference, floating, options = {}, positioned = false) {
   try {
     const lib = await loadFloatingUI();
 
@@ -465,8 +471,7 @@ export async function autoUpdate(reference, floating, options = {}) {
       applyPosition(floating, position);
     };
 
-    // Initial position
-    await update();
+    if (!positioned) await update();
 
     // Set up auto-update - this returns a cleanup function
     const cleanupFunc = observePosition(lib, reference, floating, update, options);

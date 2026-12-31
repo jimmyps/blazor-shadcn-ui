@@ -1,4 +1,4 @@
-# P6e · Liquid interactions under network latency
+# P6e and P6f · Liquid interactions under network latency
 
 Use the [shared demo](glass-demo.md) on both hosts. The [benchmark page](../../demo/NeoUI.Demo.Shared/Pages/Experiments/Studio/BenchmarkStudio.razor) accepts `?preset=liquid&interaction=browser` or `?preset=liquid&interaction=blazor`. This pins the measured controls in Application and Settings. Omitting the interaction parameter preserves the older rendering benchmarks and their mixed component defaults. The rest of the gallery keeps its existing policy.
 
@@ -14,13 +14,13 @@ NEOUI_SERVER_URL=http://127.0.0.1:4293 NEOUI_WASM_URL=http://127.0.0.1:4292 \
 
 The [runner](../../tests/browser/materials-interaction-bench.mjs) creates an isolated browser context per configuration. It checks the interactive renderer name, SignalR use and Browser-mode control markers. A loopback TCP relay adds half the selected delay to each direction, including already-open WebSockets. The application first loads, connects and warms up without added delay. An uncached HTTP probe checks each delay level. The Blazor runs use ascending delays and the Browser runs reverse that order.
 
-- **Application** opens the AppBar profile menu, waits for keyboard readiness and dismisses it with Escape. The interval to open ends when a menu item has layout and visible styling in the viewport. Blazor installs its keyboard listener after positioning. The runner records that registration and waits for it before testing Escape. The raw menu.listener field is its signed offset from pointer down. A negative offset means the mounted portal already had a listener from an earlier open. Escape ends when the trigger reports collapsed. The focus check waits for the menu to disappear, another 200 ms plus the configured round trip, then up to one second for the trigger to regain focus.
+- **Application** opens the AppBar profile menu, waits for keyboard readiness and dismisses it with Escape. The interval to open ends when a menu item has layout and visible styling in the viewport. P6e Blazor installed its keyboard listener after positioning. P6f persistent menus install it on mount. The runner records that registration and waits for it before testing Escape. The raw menu.listener field is its signed offset from pointer down. A negative offset means the mounted portal already had a listener before this open. Escape ends when the trigger reports collapsed. The focus check waits for the menu to disappear, another 200 ms plus the configured round trip, then up to one second for the trigger to regain focus.
 - **Settings** toggles New orders, fills Store name, opens Email summary and alternates Daily and Weekly. The timer starts in the browser on pointer down, key down or the native input event. It observes the checked attribute, field value, first visible option or selected trigger text. Input timing excludes inserting the text itself. Each bound measurement ends when a .NET render supplies the expected value to a separate hidden marker. A trial fails on timeout, a wrong final value or an unhandled page error.
 - **Scrolling** covers the full AppBar range and returns in 24 steps once per configuration and delay. The harness records renderer continuity, animation callback gaps and outbound SignalR frame counts during the sweep. A frame can be a heartbeat. This probe cannot time physical presentation.
 
 These are warm DOM response times. They exclude cold startup, data fetching, persistence to an application API and the end of visual transitions. WebAssembly updates local .NET state without a network request in this workload. The probes still pass through the delayed relay. Do not extrapolate to a form that calls a remote service on each edit. The same Chromium native SVG renderer runs in every cell to isolate hosting and interaction policy. The [P6d checks](glass-application-bench.md#p6d--full-scroll-range) separately cover WebKit regional refraction.
 
-## Results
+## P6e results
 
 Chromium 156.0.8078.79, Release .NET 10, 1100 × 820 viewport on Linux with software graphics. Each number is a median in milliseconds over five trials after a warm-up. Each host and interaction pair was run in its own context. Host label detection used RendererInfo on Server, then OperatingSystem.IsBrowser on WebAssembly after the diagnostic property was unavailable in the published client. The final source uses the latter check for both hosts.
 
@@ -60,8 +60,96 @@ WebAssembly ran the measured application logic on the client. The variability ac
 
 All 384 scroll samples across 16 sweeps retained native SVG. The eight Server sweeps sent zero outbound SignalR frames. Median animation callback gaps per sweep ranged from 50 to 83.3 ms on this software-rendered host. This run cannot establish 60 fps on hardware.
 
-## Follow-up checks
+## P6e follow-up checks
 
 - All 80 timed menus closed. Investigate focus restoration in Blazor mode on both hosts. Add a separate first-open test for Escape while the menu is positioning. A preliminary run missed an early Escape before the keyboard handler was ready.
 - Investigate the JSDisconnectedException logged by SelectContentPrimitive during Server cleanup after disconnection. The measured actions all reached their expected state.
 - Verify nested dialog exits, focus return, keyboard handling and scroll locks in Browser mode before changing modal defaults. Repeat the gallery checks on physical devices.
+
+## P6f · Interaction and dialog lifecycle
+
+The four configurations keep their P6e meanings. The benchmark route now forwards the same interaction override to Dialog and AlertDialog. [Browser dialogs](../browser-interactions.md#browser-dialogs-p6f-unreleased) keep the existing portal mounted. Hidden content is inert. Button, scrim and keyboard actions can update presentation immediately. Subscribed changes flow to .NET in order, and versioned Open commands take precedence over old notifications. Model-dependent dialogs can continue using the lazy Blazor path.
+
+### Changes under test
+
+- **DropdownMenu** installs the keyboard handler before allowing the portal to autofocus. A mounted menu reuses its subscriptions. Escape returns focus to the trigger unless another overlay took focus.
+- **Dialog and AlertDialog** use the shared browser trap and reference-counted scroll lock. Blazor installs keyboard handling, focus and locking together. Browser mode also handles local dismissal, exits and reopening during an exit. The default animation and palette are unchanged.
+- **Select** keeps the Blazor trigger and item callbacks. For the default persistent popup, the browser reads the open command from the portal render, positions the listbox and reveals it with its keyboard handler ready. A stale placement cannot reopen a dismissed listbox. Floating UI skips redundant initial measurements when the caller already applied the position. The nonpersistent Select path retains its existing setup. Module disposal handles a disconnected circuit.
+
+### Comparing the same workloads
+
+Run the P6e command above against both Release hosts. Each cell is the P6e median followed by the P6f median in milliseconds. Both sessions used the same Chromium version, viewport, software graphics, network relay, warm-up, actions and five trials per delay. The Server Blazor Application run overlapped a separate test suite, so the entire Application run for that configuration was repeated in isolation. Only the isolated run is included. The Settings run was separate.
+
+| Host | Interaction | Added RTT | Menu | Escape | Select | Choice | Switch |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Server | Blazor | 0 | 85.5 → 80.5 | 35.5 → 47.1 | 711.1 → 748.7 | 115 → 235.5 | 87 → 80.1 |
+| Server | Blazor | 50 | 162.6 → 196.9 | 79.9 → 77.8 | 848.4 → 360.4 | 128.3 → 171.8 | 97 → 105 |
+| Server | Blazor | 100 | 250.1 → 264.9 | 118.3 → 124.1 | 756.9 → 564 | 157.1 → 216.9 | 135.1 → 142.8 |
+| Server | Blazor | 200 | 432.4 → 452.8 | 221.4 → 221.1 | 846.8 → 437.1 | 274.1 → 347.4 | 227.5 → 261.1 |
+| Server | Browser | 0 | 56.9 → 58.3 | 23.9 → 27.6 | 184 → 199.5 | 29.2 → 41.9 | 6 → 7.7 |
+| Server | Browser | 50 | 64.6 → 60.1 | 34.4 → 30.7 | 293.5 → 209.7 | 35.6 → 40.1 | 4.2 → 6.6 |
+| Server | Browser | 100 | 63.7 → 90 | 40.1 → 81.2 | 181.7 → 192.9 | 45.2 → 47.9 | 6 → 7.6 |
+| Server | Browser | 200 | 42.1 → 67.1 | 32.1 → 77.9 | 171.6 → 264.1 | 46.3 → 47.9 | 4.5 → 10.7 |
+| WebAssembly | Blazor | 0 | 166.1 → 72.9 | 64.5 → 56.6 | 238.7 → 263.3 | 132.5 → 105.2 | 97 → 76.2 |
+| WebAssembly | Blazor | 50 | 131.1 → 76.7 | 46.3 → 59.3 | 219.7 → 264.7 | 99.6 → 79.5 | 80.2 → 69.9 |
+| WebAssembly | Blazor | 100 | 103.4 → 67.4 | 44.3 → 57.4 | 244.5 → 199.4 | 74.3 → 88.6 | 71.9 → 50.2 |
+| WebAssembly | Blazor | 200 | 232.5 → 66.5 | 51 → 47.7 | 210.2 → 225.3 | 77 → 93.5 | 49.6 → 56.6 |
+| WebAssembly | Browser | 0 | 49.2 → 61.4 | 68.6 → 81.3 | 230.3 → 263.4 | 44.7 → 67.1 | 40.2 → 70.4 |
+| WebAssembly | Browser | 50 | 57.2 → 43.3 | 74.6 → 68.8 | 249.9 → 229.3 | 45.2 → 41 | 47.4 → 70.2 |
+| WebAssembly | Browser | 100 | 49.4 → 47.1 | 63.9 → 77.7 | 183.4 → 310.7 | 40.7 → 48.4 | 57.8 → 46.5 |
+| WebAssembly | Browser | 200 | 47.6 → 45.5 | 94.1 → 89.2 | 208.4 → 265.2 | 35.3 → 55.9 | 43.6 → 59.4 |
+
+AppBar Escape restored focus in 20/20 trials in each configuration. Blazor improved from 0/40 to 40/40 across the two hosts. Browser retained 40/40. All 384 sampled steps across 16 scroll sweeps retained native SVG. The eight Server sweeps sent zero outbound SignalR frames. Median callback gaps by sweep ranged from 50 to 108.3 ms compared with 50 to 83.3 ms in P6e. The unchanged Switch workload also varied between sessions. Use the results to diagnose round trips and focus behavior. The host is unsuitable for certifying hardware frame rate.
+
+### Dialog comparison
+
+The original P6e benchmark did not time dialogs. Run the following against the saved P6e builds with MATERIAL_MODES=Blazor, then against P6f with both modes. The older demo used Blazor for every dialog, including when a Browser workload was requested. Both P6f modes therefore share the same P6e baseline per host.
+
+```sh
+MATERIAL_WORKLOADS=dialogs MATERIAL_RTT=0,200 MATERIAL_TRIALS=5 \
+  node tests/browser/materials-interaction-bench.mjs > dialogs.json
+```
+
+The Details workload measures pointer down to a visible dialog with focus inside and the body locked. After entry finishes, Escape is timed until the trigger has focus again, the panel reports closed and the lock has been released. Each run waits for the exit to finish before reopening. Frame counts include possible SignalR heartbeats. This dialog has no application callback. The bound editor is covered separately in regression tests.
+
+| Host | P6f interaction | Added RTT | Focus and lock | Restore and unlock |
+| --- | --- | ---: | ---: | ---: |
+| Server | Blazor | 0 | 438.8 → 343.4 | 156.6 → 86.6 |
+| Server | Blazor | 200 | 1417.5 → 698 | 873.9 → 435.8 |
+| Server | Browser | 0 | 438.8 → 206.2 | 156.6 → 59.2 |
+| Server | Browser | 200 | 1417.5 → 221.5 | 873.9 → 46.8 |
+| WebAssembly | Blazor | 0 | 371.5 → 338.7 | 128.7 → 92.3 |
+| WebAssembly | Blazor | 200 | 440.2 → 406.9 | 91.1 → 94.2 |
+| WebAssembly | Browser | 0 | 371.5 → 239.1 | 128.7 → 102.3 |
+| WebAssembly | Browser | 200 | 440.2 → 226.5 | 91.1 → 76.2 |
+
+At 200 ms added delay the median Server frame count for one open and Escape fell from 17 to 9 with Blazor. All five Browser trials at this delay finished with zero outbound frames. Across all 40 P6f dialog trials the panel gained focus, locked scrolling and restored the trigger and scrolling after Escape. Browser-mode dialog opening improved on both hosts. The Blazor WebAssembly close measurement at 200 ms rose 3.1 ms. That client has no remote application calls in this test.
+
+### Repeating the Settings baseline
+
+To check timing variance, the same P6e Release binaries ran Settings again at the two endpoints during the P6f session. Each comparison run uses five trials per cell. The measurements are sequential, with no competing test suite during these runs. The repetition is a separate control and does not replace the P6e numbers above.
+
+| Host | Interaction | Added RTT | Select · archived P6e | Select · repeated P6e | Select · P6f | Choice · repeated P6e | Choice · P6f |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Server | Blazor | 0 | 711.1 | 746.3 | 748.7 | 76 | 235.5 |
+| Server | Blazor | 200 | 846.8 | 797.8 | 437.1 | 271.8 | 347.4 |
+| Server | Browser | 0 | 184 | 161.9 | 199.5 | 30.1 | 41.9 |
+| Server | Browser | 200 | 171.6 | 198.5 | 264.1 | 33.9 | 47.9 |
+| WebAssembly | Blazor | 0 | 238.7 | 274.9 | 263.3 | 137.3 | 105.2 |
+| WebAssembly | Blazor | 200 | 210.2 | 274 | 225.3 | 82.3 | 93.5 |
+| WebAssembly | Browser | 0 | 230.3 | 210.8 | 263.4 | 43.3 | 67.1 |
+| WebAssembly | Browser | 200 | 208.4 | 180.8 | 265.2 | 46.2 | 55.9 |
+
+The strongest Select result was opening on Server with Blazor at 200 ms, down 48% against the archived run and 45% against the repeat. At zero added delay it was essentially unchanged against the repeat. Choice feedback on Server with Blazor took longer, by 75.6 ms at 200 ms compared with the repeat. For Browser interaction on both hosts, opening and choice feedback were slower at both endpoints than in either baseline. The separate Switch timings also moved. Five samples on a software graphics host cannot isolate the cause. Profile pointer handling, layout, material rendering and the selection commit separately before expanding the optimization. Keep the interaction policy independent of the Liquid theme.
+
+### Regression checks
+
+Run the first command against the browser test host, then the second once per published demo host. Point CHROMIUM at the test executable if necessary.
+
+```sh
+NEOUI_TEST_URL=http://127.0.0.1:4328 node --test --test-concurrency=1 \
+  tests/browser/dialog-exit.spec.mjs tests/browser/menu-opening-focus.spec.mjs
+NEOUI_DEMO_URL=http://127.0.0.1:4323 node --test tests/browser/materials-interaction.spec.mjs
+```
+
+The fixture covers nested dismissal, simultaneous exits, reopening, delayed binding acknowledgements, retained editor state, lazy model cleanup, focus trapping, lock release and menu opening with keyboard, mouse and emulated touch. The demo tests issue Escape on first menu focus and exercise the Select trigger width, active option, keyboard cancel and commit, reopening and focus after an outside click. Physical iPhone and iPad testing remains outstanding.

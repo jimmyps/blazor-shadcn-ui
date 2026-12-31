@@ -9,7 +9,7 @@
             <span role="status">@Status</span>
         </div>
         <div class="studio-row">
-            <Dialog @bind-Open="Editing">
+            <Dialog InteractionMode="Mode" @bind-Open="Editing">
                 <DialogTrigger AsChild><Button OnClick="Prepare">Edit album</Button></DialogTrigger>
                 <DialogContent Variant="DialogContentVariant.Form" Class="studio-modal" ShowClose="false">
                     <DialogHeader>
@@ -29,7 +29,7 @@
                         </PopoverContent>
                     </Popover>
                     <div class="studio-row">
-                        <AlertDialog @bind-Open="Confirming">
+                        <AlertDialog InteractionMode="Mode" @bind-Open="Confirming">
                             <AlertDialogTrigger><Button Variant="ButtonVariant.Outline">Discard</Button></AlertDialogTrigger>
                             <AlertDialogContent Class="studio-modal">
                                 <AlertDialogHeader>
@@ -46,7 +46,7 @@
                     </div>
                 </DialogContent>
             </Dialog>
-            <Dialog>
+            <Dialog InteractionMode="Mode">
                 <DialogTrigger AsChild><Button Variant="ButtonVariant.Secondary">Details</Button></DialogTrigger>
                 <DialogContent Class="studio-modal">
                     <DialogHeader>
@@ -74,8 +74,9 @@
 <DialogHost />
 
 @code {
+    [Parameter] public InteractionMode? Mode { get; set; }
     private string Title = "After the rain";
-    private string Draft = "";
+    private string Draft = "After the rain";
     private string Status = "12 photos";
     private bool Editing, Confirming;
     private void Prepare() => Draft = Title;

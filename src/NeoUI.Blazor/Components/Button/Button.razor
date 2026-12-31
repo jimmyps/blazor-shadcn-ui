@@ -10,6 +10,7 @@
     aria-disabled="@((Disabled || TriggerContext?.Disabled == true).ToString().ToLowerInvariant())"
     aria-haspopup="@(TriggerContext?.AriaHasPopup)"
     aria-expanded="@(TriggerContext != null && !TriggerContext.BrowserOwned ? TriggerContext.IsOpen.ToString().ToLower() : null)"
+    data-neo-dialog-close="@TriggerContext?.DialogCloseId"
     aria-controls="@(TriggerContext?.AriaControls)"
     data-neo-hover-informational="@(TriggerContext?.BrowserOwned == true && TriggerContext.BrowserClickPassthrough && !OnClick.HasDelegate && Type == ButtonType.Button ? "true" : null)"
     @onclick="@(TriggerContext?.BrowserOwned == true ? (TriggerContext.BrowserClickPassthrough ? OnClick : default(EventCallback<MouseEventArgs>)) : EventCallback.Factory.Create<MouseEventArgs>(this, HandleClick))"

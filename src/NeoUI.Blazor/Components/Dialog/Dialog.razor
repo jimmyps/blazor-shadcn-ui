@@ -4,7 +4,7 @@
     Wraps the Dialog primitive with shadcn/ui styling.
 *@
 
-<DialogPrimitive Open="@Open"
+<DialogPrimitive InteractionMode="@InteractionMode" InteractionRevision="@InteractionRevision" Open="@Open"
                     OpenChanged="@OpenChanged"
                     DefaultOpen="@DefaultOpen"
                     OnOpenChange="@OnOpenChange"
@@ -13,6 +13,12 @@
 </DialogPrimitive>
 
 @code {
+    /// <summary>Browser keeps the body mounted even when closed. Use Blazor for lazily created content.</summary>
+    [Parameter] public InteractionMode? InteractionMode { get; set; }
+
+    /// <summary>Increment to reassert Open even when the bound value has not changed.</summary>
+    [Parameter] public long InteractionRevision { get; set; }
+
     /// <summary>
     /// The child content to render within the dialog.
     /// </summary>

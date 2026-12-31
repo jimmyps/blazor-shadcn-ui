@@ -19,7 +19,7 @@ public sealed class DialogBody : ComponentBase
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     /// <inheritdoc />
-    protected override bool ShouldRender() => Context.IsOpen;
+    protected override bool ShouldRender() => Context.Browser.Enabled || Context.IsOpen;
 
     /// <inheritdoc />
     protected override void BuildRenderTree(RenderTreeBuilder builder)

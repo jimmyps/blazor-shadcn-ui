@@ -24,6 +24,39 @@ Blazor render mode. It supports Interactive Server and WebAssembly. Initializati
 requires an interactive render; static SSR-only pages are not supported by Browser mode.
 Auto and Hybrid hosting have not been separately runtime-verified.
 
+## Browser dialogs (P6f, unreleased)
+
+Choose Browser for dialogs whose content can render while closed. The existing
+`DialogPortal` keeps the body mounted, including its form state. Use Blazor for
+content that reads a model created on open or cleared on close. A global
+`DefaultMode = Browser` alone preserves lazy Blazor dialogs. Set the component
+parameter, an applicable interaction scope or `options.Dialogs` to opt in.
+
+```razor
+<Dialog InteractionMode="InteractionMode.Browser">
+    <DialogTrigger AsChild><Button>Details</Button></DialogTrigger>
+    <DialogContent>
+        <DialogTitle>Album details</DialogTitle>
+        <DialogDescription>12 photos</DialogDescription>
+        <DialogClose AsChild><Button>Done</Button></DialogClose>
+    </DialogContent>
+</Dialog>
+```
+
+Use the same mode on nested AlertDialogs. The browser handles trigger clicks,
+Tab, Escape, the scroll lock, focus return and exits. An alert ignores scrim
+clicks by default. The built-in Button carries the trigger and close attributes
+for AsChild. A custom child needs the same `aria-controls` or
+`data-neo-dialog-close` ID from TriggerContext. Custom trigger handling
+requires Blazor mode.
+
+`OpenChanged`, `OnOpenChange` and application actions can complete later.
+Keep actions that require validation or saving as ordinary buttons and set
+the bound Open value after success. Increment `InteractionRevision` to reassert
+the same bound value. Changing a dialog's mode requires recreating it with
+`@key`. See the [interaction benchmark](experiments/glass-interactions.md)
+for timings and test coverage.
+
 ## Application defaults and scoped exceptions
 
 The precedence is **explicit component setting → nearest InteractionModeProvider →
@@ -59,7 +92,7 @@ builder.Services.ConfigureNeoUIInteractions(options =>
 ```
 
 Alternatively set `DefaultMode = Browser` and retain `Inputs = Blazor` and `Selection = Blazor`.
-A null family setting falls back to `DefaultMode`. A scoped provider overrides every application
+A null family setting normally falls back to `DefaultMode`. Dialogs preserve lazy rendering as described above. A scoped provider overrides every application
 family setting; explicit component settings override the scope, including explicit Blazor.
 Optionally limit a scope to one family with
 `<InteractionModeProvider Family="InteractionFamily.Menus" Mode="InteractionMode.Browser">`.
@@ -74,6 +107,7 @@ form fields into Browser mode.
 | Selection | Select, Combobox, MultiSelect, DatePicker, DateRangePicker, TimePicker and ColorPicker shells |
 | Inputs | Input, Textarea, InputGroup, formatted inputs, standalone Command, Checkbox, Switch, RadioGroup, Toggle/ToggleGroup, Slider/RangeSlider, InputOtp, DateInput/TimeInput, TagInput and MarkdownEditor |
 | Disclosures | Accordion, Collapsible and Tabs |
+| Dialogs (P6f, unreleased) | Dialog and AlertDialog with persistent content |
 
 A selection control forwards its resolved mode explicitly to its Popover and composed search UI.
 `Floating = Browser` therefore does not enable Browser mode for selection controls. With

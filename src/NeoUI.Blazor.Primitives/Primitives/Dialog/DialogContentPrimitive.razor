@@ -1,6 +1,5 @@
 @namespace NeoUI.Blazor.Primitives
 @using Microsoft.Extensions.Logging
-@inject IFocusManager FocusManager
 @inject IJSRuntime JSRuntime
 @inject ILogger<DialogContentPrimitive> Logger
 @implements IAsyncDisposable
@@ -10,7 +9,7 @@
     Handles focus trap, escape key, scroll lock, and ARIA attributes.
 *@
 
-@if (Context.IsOpen || Context.CompleteExit != null)
+@if (Context.Browser.Enabled || Context.IsOpen || Context.CompleteExit != null)
 {
     <div @ref="_contentRef"
          id="@Context.ContentId"
@@ -20,8 +19,10 @@
          aria-describedby="@Context.DescriptionId"
          tabindex="-1"
          @attributes="AdditionalAttributes"
-         inert="@(!Context.IsOpen)"
-         data-state="@(Context.IsOpen ? "open" : "closed")">
+         data-neo-dialog-config="@BrowserConfig"
+         hidden="@Context.Browser.Enabled"
+         inert="@(Context.Browser.Enabled || !Context.IsOpen)"
+         data-state="@(Context.Browser.Enabled ? null : Context.IsOpen ? "open" : "closed")">
         @* Nested roots need the parent reference only. Subscribing to the live
            dialog cascade can replay a stale Open binding during a trigger click. *@
         <CascadingValue Name="ParentDialog" Value="Context" IsFixed="true">
@@ -34,14 +35,6 @@
     private static readonly Action<ILogger, string, Exception?> LogKeyboardSetupFailed =
         LoggerMessage.Define<string>(LogLevel.Warning, new EventId(1, "KeyboardSetupFailed"),
             "Failed to set up keyboard handling: {ErrorMessage}");
-
-    private static readonly Action<ILogger, string, Exception?> LogFocusTrapFailed =
-        LoggerMessage.Define<string>(LogLevel.Warning, new EventId(2, "FocusTrapFailed"),
-            "Failed to set up focus trap: {ErrorMessage}");
-
-    private static readonly Action<ILogger, string, Exception?> LogScrollLockFailed =
-        LoggerMessage.Define<string>(LogLevel.Warning, new EventId(3, "ScrollLockFailed"),
-            "Failed to lock body scroll: {ErrorMessage}");
 
     [CascadingParameter]
     private DialogContext Context { get; set; } = null!;
@@ -86,10 +79,7 @@
     public EventCallback<KeyboardEventArgs> OnEscapeKeyDown { get; set; }
 
     private ElementReference _contentRef;
-    private IAsyncDisposable? _focusTrap;
-    private IJSObjectReference? _portalModule;
     private IJSObjectReference? _dialogModule;
-    private IJSObjectReference? _scrollLockCleanup;
     private DotNetObjectReference<DialogContentPrimitive>? _dotNetRef;
     private bool _isInitialized = false;
 
@@ -106,15 +96,50 @@
         Context.OnStateChanged += HandleContextStateChanged;
     }
 
+    private IJSObjectReference? _browserController;
+    private string? BrowserConfig => !Context.Browser.Enabled ? null : System.Text.Json.JsonSerializer.Serialize(new
+    {
+        open = Context.Browser.Open, version = Context.Browser.OpenVersion,
+        parent = Context.Parent?.ContentId, notify = Context.Browser.OpenChanged != null,
+        escape = CloseOnEscape, notifyEscape = OnEscapeKeyDown.HasDelegate,
+        trap = TrapFocus, lockScroll = LockScroll
+    });
+
+    /// <summary>Observe a local change without replaying a stale binding as a new command.</summary>
+    [JSInvokable]
+    public async Task ReportDialogAsync(bool open, bool escape, long version)
+    {
+        if (_disposed || version != Context.Browser.OpenVersion) return;
+        if (escape) await OnEscapeKeyDown.InvokeAsync(new KeyboardEventArgs { Key = "Escape" });
+        if (!_disposed && (!escape || CloseOnEscape) && version == Context.Browser.OpenVersion)
+            await Context.Browser.ReportOpenAsync(open);
+    }
+
     private int _opening;
     private int _exiting = -1;
     private bool _disposed;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (Context.Browser.Enabled)
+        {
+            if (!firstRender) return;
+            try
+            {
+                _dialogModule = await JSRuntime.InvokeAsync<IJSObjectReference>(
+                    "import", "./_content/NeoUI.Blazor.Primitives/js/primitives/dialog.js");
+                if (_disposed) { await _dialogModule.DisposeAsync(); return; }
+                _dotNetRef = DotNetObjectReference.Create(this);
+                _browserController = await _dialogModule.InvokeAsync<IJSObjectReference>(
+                    "mountDialog", _contentRef, _dotNetRef);
+                if (_disposed) await ReleaseBrowserAsync();
+            }
+            catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException) { }
+            return;
+        }
         if (Context.IsOpen && !_isInitialized)
         {
-            _opening++;
+            var opening = ++_opening;
             _isInitialized = true;
 
             // Create DotNetObjectReference for JS callbacks
@@ -125,43 +150,15 @@
             {
                 _dialogModule ??= await JSRuntime.InvokeAsync<IJSObjectReference>(
                     "import", "./_content/NeoUI.Blazor.Primitives/js/primitives/dialog.js");
-                await _dialogModule.InvokeVoidAsync(
-                    "initializeKeyboardHandler",
-                    Context.ContentId,
-                    CloseOnEscape,
-                    _dotNetRef);
+                if (_disposed || !Context.IsOpen || opening != _opening) return;
+                // One browser turn owns keyboard readiness, trap and lock. A
+                // close during initialization cannot acquire a late scroll lock.
+                await _dialogModule.InvokeVoidAsync("initializeKeyboardHandler",
+                    Context.ContentId, CloseOnEscape, _dotNetRef, TrapFocus, LockScroll);
             }
             catch (Exception ex)
             {
                 LogKeyboardSetupFailed(Logger, ex.Message, ex);
-            }
-
-            // Set up focus trap
-            if (TrapFocus)
-            {
-                try
-                {
-                    _focusTrap = await FocusManager.TrapFocus(_contentRef);
-                }
-                catch (Exception ex)
-                {
-                    LogFocusTrapFailed(Logger, ex.Message, ex);
-                }
-            }
-
-            // Lock body scroll
-            if (LockScroll)
-            {
-                try
-                {
-                    _portalModule ??= await JSRuntime.InvokeAsync<IJSObjectReference>(
-                        "import", "./_content/NeoUI.Blazor.Primitives/js/primitives/portal.js");
-                    _scrollLockCleanup = await _portalModule.InvokeAsync<IJSObjectReference>("lockBodyScroll");
-                }
-                catch (Exception ex)
-                {
-                    LogScrollLockFailed(Logger, ex.Message, ex);
-                }
             }
         }
         else if (!Context.IsOpen && (_isInitialized || firstRender))
@@ -216,42 +213,29 @@
     private async Task CleanupAsync()
     {
         // Dispose keyboard handler
-        if (_dialogModule != null)
-        {
-            try
-            {
-                await _dialogModule.InvokeVoidAsync("disposeKeyboardHandler", Context.ContentId);
-            }
-            catch
-            {
-                // Cleanup may already be disposed
-            }
-        }
-
-        // Dispose focus trap
-        if (_focusTrap != null)
-        {
-            await _focusTrap.DisposeAsync();
-            _focusTrap = null;
-        }
-
-        // The closing render and disposal can both reach cleanup.
-        if (_scrollLockCleanup is { } scrollLock)
-        {
-            _scrollLockCleanup = null;
-            try
-            {
-                await using var cleanup = scrollLock;
-                await cleanup.InvokeVoidAsync("apply");
-            }
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException) { }
-        }
-
-        // Dispose DotNetObjectReference
-        _dotNetRef?.Dispose();
-        _dotNetRef = null;
-
+        var wasOpen = _isInitialized;
         _isInitialized = false;
+        var reference = _dotNetRef;
+        _dotNetRef = null;
+        try
+        {
+            if (wasOpen && _dialogModule != null)
+                await _dialogModule.InvokeVoidAsync("disposeKeyboardHandler", Context.ContentId);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException) { }
+        finally { reference?.Dispose(); }
+    }
+
+    private async Task ReleaseBrowserAsync()
+    {
+        if (_browserController is not { } controller) return;
+        _browserController = null;
+        try
+        {
+            await using var reference = controller;
+            await reference.InvokeVoidAsync("dispose");
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException) { }
     }
 
     public async ValueTask DisposeAsync()
@@ -262,12 +246,12 @@
             Context.OnStateChanged -= HandleContextStateChanged;
         }
 
+        await ReleaseBrowserAsync();
         await CleanupAsync();
 
         try
         {
             if (_dialogModule != null) await _dialogModule.DisposeAsync();
-            if (_portalModule != null) await _portalModule.DisposeAsync();
         }
         catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException)
         {

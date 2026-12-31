@@ -12,7 +12,9 @@ public enum InteractionFamily
     /// <summary>Text and structured inputs, checkboxes, radio groups, switches, toggles, sliders and editors.</summary>
     Inputs,
     /// <summary>Accordion, Collapsible and Tabs.</summary>
-    Disclosures
+    Disclosures,
+    /// <summary>Dialog and AlertDialog with persistent browser content.</summary>
+    Dialogs
 }
 
 /// <summary>Application defaults for supported controls. Configure before mounting components.</summary>
@@ -31,6 +33,9 @@ public sealed class InteractionOptions
     /// <summary>Optional default for disclosures and tabs.</summary>
     public InteractionMode? Disclosures { get; set; }
 
+    /// <summary>Optional mode for dialogs. Browser mode renders content while closed.</summary>
+    public InteractionMode? Dialogs { get; set; }
+
     /// <summary>Gets the configured family override, or null to inherit the global default.</summary>
     public InteractionMode? GetFamilyMode(InteractionFamily family) => family switch
     {
@@ -39,6 +44,7 @@ public sealed class InteractionOptions
         InteractionFamily.Selection => Selection,
         InteractionFamily.Inputs => Inputs,
         InteractionFamily.Disclosures => Disclosures,
+        InteractionFamily.Dialogs => Dialogs,
         _ => throw new ArgumentOutOfRangeException(nameof(family), family, null)
     };
 

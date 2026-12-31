@@ -21,6 +21,7 @@
                 MatchAnchorWidth="@MatchTriggerWidth"
                 Strategy="@Strategy"
                 ZIndex="@ZIndex"
+                OnMounted="@SetupKeyboardNavAsync"
                 OnReady="@HandleFloatingReady">
     @RenderDropdownContent()
 </FloatingPortal>
@@ -222,7 +223,6 @@
              role="menu"
              tabindex="-1"
              data-state="@(Context.Browser.Enabled ? null : (Context.IsOpen ? "open" : "closed"))"
-             data-autofocus
              @attributes="GetAttributesWithoutStyle()">
             <CascadingValue Value="Context" IsFixed="false">
                 <CascadingValue Value="this" Name="DropdownMenuContentContext" IsFixed="true">
@@ -235,17 +235,13 @@
     private async Task HandleFloatingReady()
     {
         if (Context?.Browser.Enabled == true) return;
-        // Set up click-outside detection
-        if (CloseOnClickOutside)
-        {
-            await SetupClickOutsideAsync();
-        }
-
-        // Set up keyboard navigation
-        await SetupKeyboardNavAsync();
+        // Focus only after the Escape listener exists. Mounted menus retain
+        // one outside subscription and one bridge across opens.
+        await Task.WhenAll(SetupKeyboardNavAsync(),
+            CloseOnClickOutside && _clickOutsideCleanup == null ? SetupClickOutsideAsync() : Task.CompletedTask);
 
         // Set up width matching if needed
-        if (MatchTriggerWidth)
+        if (MatchTriggerWidth && _matchWidthCleanup == null)
         {
             await SetupMatchTriggerWidthAsync();
         }
@@ -255,10 +251,10 @@
     {
         try
         {
-            _clickOutsideModule = await JSRuntime.InvokeAsync<IJSObjectReference>(
+            _clickOutsideModule ??= await JSRuntime.InvokeAsync<IJSObjectReference>(
                 "import", "./_content/NeoUI.Blazor.Primitives/js/primitives/click-outside.js");
 
-            _dotNetRef = DotNetObjectReference.Create(this);
+            _dotNetRef ??= DotNetObjectReference.Create(this);
 
             // Pass trigger element to exclude it, and the portal ID so submenu content
             // (rendered as siblings in the same portal) is not treated as "outside"
@@ -275,17 +271,22 @@
         }
     }
 
+    private (bool Loop, bool Restore)? _keyboardOptions;
+
     private async Task SetupKeyboardNavAsync()
     {
+        if (_disposed || (ForceMount && _keyboardOptions == (Loop, CloseOnEscape))) return;
         try
         {
             _menuKeyboardModule ??= await JSRuntime.InvokeAsync<IJSObjectReference>(
                 "import", "./_content/NeoUI.Blazor.Primitives/js/primitives/menu-keyboard.js");
 
+            if (_disposed) return;
             _dotNetRef ??= DotNetObjectReference.Create(this);
 
             await _menuKeyboardModule.InvokeVoidAsync("initialize", _contentRef, _dotNetRef, Context.ContentId,
-                new { mode = "vertical", loop = Loop });
+                new { mode = "vertical", loop = Loop, initialFocus = "container", triggerId = Context.TriggerId, restore = CloseOnEscape });
+            _keyboardOptions = (Loop, CloseOnEscape);
         }
         catch (JSDisconnectedException)
         {

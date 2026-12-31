@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 const url = process.env.NEOUI_TEST_URL ?? 'http://localhost:5198';
 const floating = await readFile(new URL('./node_modules/@floating-ui/core/dist/floating-ui.core.umd.js', import.meta.url),'utf8') + '\n' + await readFile(new URL('./node_modules/@floating-ui/dom/dist/floating-ui.dom.umd.js', import.meta.url),'utf8');
 let browser;
-before(async () => { browser = await (process.env.NEOUI_BROWSER_ENGINE === 'webkit' ? webkit.launch({headless:true}) : chromium.launch({channel:'msedge',headless:true})); });
+before(async () => { browser = await (process.env.NEOUI_BROWSER_ENGINE === 'webkit' ? webkit.launch({headless:true}) : chromium.launch({channel:process.env.CHROMIUM?undefined:'msedge',executablePath:process.env.CHROMIUM,headless:true})); });
 after(async () => { await browser?.close(); });
 const names = ['Dropdown', 'Split', 'Pill', 'PillSplit', 'Menubar'];
 async function open(mode, touch) {
@@ -52,6 +52,7 @@ for (const mode of ['Blazor','Browser']) for (const touch of [false,true]) {
                 await page.keyboard.press('ArrowDown'); await focusedMenu(page,item(page,`${name} Inbox`));
                 await page.keyboard.press('ArrowDown'); await focusedMenu(page,item(page,`${name} Campaigns`));
                 await page.keyboard.press('Escape'); await popup.waitFor({state:'hidden'});
+                if (name === 'Dropdown') await focusedMenu(page,button);
                 await button[touch?'tap':'click'](); await popup.waitFor({state:'visible'});await focusedMenu(page,popup);
                 assert.equal(await popup.locator('[data-focused="true"]').count(),0,'Reopen clears old keyboard highlights');
                 await page.waitForFunction(el=>!el.hasAttribute('data-si-hover') && Number(getComputedStyle(el).opacity)===0,await popup.locator('[data-selection-indicator]').elementHandle());

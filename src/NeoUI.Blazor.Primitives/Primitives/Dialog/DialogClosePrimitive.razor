@@ -14,8 +14,8 @@
 else
 {
     <button type="button"
-            @onclick="HandleClick"
-            @onkeydown="HandleKeyDown"
+            data-neo-dialog-close="@(Context.Browser.Enabled && !PreventClose ? Context.ContentId : null)"
+            @onclick="@(Context.Browser.Enabled ? OnClick : EventCallback.Factory.Create<MouseEventArgs>(this, HandleClick))"
             @attributes="AdditionalAttributes">
         @ChildContent
     </button>
@@ -68,7 +68,10 @@ else
     {
         IsOpen = Context.IsOpen,
         // Note: Toggle is intentionally null - this tells Button it's a close-only button
-        Close = () => Context.Close()
+        BrowserOwned = Context.Browser.Enabled,
+        BrowserClickPassthrough = Context.Browser.Enabled,
+        DialogCloseId = Context.Browser.Enabled && !PreventClose ? Context.ContentId : null,
+        Close = PreventClose ? null : Context.Close
     };
 
     protected override void OnInitialized()
@@ -91,23 +94,6 @@ else
         if (OnClick.HasDelegate)
         {
             await OnClick.InvokeAsync(args);
-        }
-    }
-
-    private async Task HandleKeyDown(KeyboardEventArgs args)
-    {
-        // Support Enter and Space for accessibility
-        if (args.Key == "Enter" || args.Key == " ")
-        {
-            if (!PreventClose)
-            {
-                Context.Close();
-            }
-
-            if (OnClick.HasDelegate)
-            {
-                await OnClick.InvokeAsync(new MouseEventArgs());
-            }
         }
     }
 }

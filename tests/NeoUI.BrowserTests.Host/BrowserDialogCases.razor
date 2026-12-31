@@ -1,0 +1,40 @@
+<p data-testid="renders">@renders</p>
+<button @onclick="() => renders++">Render page</button>
+<p data-testid="changes">@string.Join(",", changes)</p>
+<button @onclick="() => mounted = !mounted">Toggle mount</button>
+@if (mounted)
+{
+    <Dialog InteractionMode="InteractionMode.Browser" @bind-Open="open" OnOpenChange='value => Record("parent", value)'>
+        <DialogTrigger AsChild><Button>Open editor</Button></DialogTrigger>
+        <DialogContent ShowClose="false">
+            <DialogTitle>Editor</DialogTitle>
+            <DialogDescription>Browser dialog</DialogDescription>
+            <input aria-label="Draft" />
+            <AlertDialog InteractionMode="InteractionMode.Browser" @bind-Open="confirm" OnOpenChange='value => Record("child", value)'>
+                <AlertDialogTrigger><Button>Discard</Button></AlertDialogTrigger>
+                <AlertDialogContent>
+                    <AlertDialogTitle>Confirm</AlertDialogTitle>
+                    <AlertDialogDescription>Discard the draft?</AlertDialogDescription>
+                    <AlertDialogCancel><Button>Keep editing</Button></AlertDialogCancel>
+                    <button @onclick="() => open = confirm = false">Close both</button>
+                </AlertDialogContent>
+            </AlertDialog>
+            <DialogClose>Done</DialogClose>
+        </DialogContent>
+    </Dialog>
+    <Dialog InteractionMode="InteractionMode.Browser">
+        <DialogTrigger>Open locked</DialogTrigger>
+        <DialogContent CloseOnEscape="false" ShowClose="false">
+            <DialogTitle>Locked</DialogTitle>
+            <DialogDescription>Close via the button</DialogDescription>
+            <DialogClose AsChild><Button>Close locked</Button></DialogClose>
+        </DialogContent>
+    </Dialog>
+}
+
+@code {
+    private int renders;
+    private bool open, confirm, mounted = true;
+    private readonly List<string> changes = [];
+    private void Record(string name, bool value) => changes.Add(name + (value ? "+" : "-"));
+}

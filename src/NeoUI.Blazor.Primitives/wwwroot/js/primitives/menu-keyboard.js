@@ -92,7 +92,7 @@ function navigateLast(container) {
 function focusWithDoubleRaf(element) {
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      if (element) {
+      if (element?.isConnected && element.dataset.state !== 'closed') {
         element.focus({ preventScroll: true });
       }
     });
@@ -151,7 +151,15 @@ export function initialize(container, dotNetRef, instanceId, config) {
 
       case 'Escape':
         e.preventDefault();
-        dotNetRef.invokeMethodAsync('JsOnEscapeKey').catch(() => {});
+        dotNetRef.invokeMethodAsync('JsOnEscapeKey').then(() => {
+          if (!config?.restore) return;
+          const doc = container.ownerDocument;
+          const trigger = doc.getElementById(config.triggerId) ??
+            doc.querySelector('[aria-controls="' + CSS.escape(container.id) + '"]');
+          // An Escape callback may have opened another overlay.
+          if (trigger && (doc.activeElement === doc.body || container.contains(doc.activeElement)))
+            trigger.focus({ preventScroll: true });
+        }).catch(() => {});
         break;
 
       case 'ArrowRight':
@@ -201,7 +209,9 @@ export function initialize(container, dotNetRef, instanceId, config) {
   } else if (initialFocus === 'container') {
     // Focus the container itself so keyboard events are received, but leave
     // no specific item highlighted. ArrowDown will move to the first item.
-    focusWithDoubleRaf(container);
+    // The portal can only autofocus a persistent menu once it is ready.
+    container.setAttribute('data-autofocus', '');
+    if (container.dataset.state !== 'closed') focusWithDoubleRaf(container);
   }
 }
 

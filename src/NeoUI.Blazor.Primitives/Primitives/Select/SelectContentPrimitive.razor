@@ -12,7 +12,7 @@
     Maintains SelectPrimitive-specific behavior: keyboard navigation, item focus, ARIA attributes.
 *@
 
-<FloatingPortal BrowserOptions="@GetBrowserOptions()" BrowserEvents="@browserEvents?.Reference" IsOpen="@(_context?.IsOpen == true)"
+<FloatingPortal BrowserOptions="@GetBrowserOptions()" BrowserEvents="@(browserEvents?.Reference ?? (object?)_dotNetRef)" IsOpen="@(_context?.IsOpen == true)"
                 AnchorElement="@_context?.State.TriggerElement"
                 PortalId="@_portalId"
                 Side="@Side"
@@ -93,7 +93,19 @@
     private BrowserFloatingEvents? browserEvents;
     private BrowserFloatingOptions? GetBrowserOptions()
     {
-        if (_context?.Browser.Enabled != true) return null;
+        if (_context == null) return null;
+        if (!_context.Browser.Enabled)
+        {
+            // Blazor still owns trigger, selection and dismissal. A persistent
+            // portal can position directly from the same render as the trigger.
+            if (!ForceMount) return null;
+            _dotNetRef ??= DotNetObjectReference.Create(this);
+            return new BrowserFloatingOptions
+            {
+                Kind = "blazor-select", ContentId = _context.ContentId,
+                TriggerId = _context.TriggerId, Open = _context.IsOpen
+            };
+        }
         return new BrowserFloatingOptions
         {
             TriggerId = _context.TriggerId, ContentId = _context.ContentId,
@@ -134,7 +146,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_context?.Browser.Enabled != true && firstRender && _jsModule == null)
+        if (_context?.Browser.Enabled != true && !ForceMount && _jsModule == null)
         {
             _jsModule = await JS.InvokeAsync<IJSObjectReference>(
                 "import", "./_content/NeoUI.Blazor.Primitives/js/primitives/select.js");
@@ -156,7 +168,7 @@
             contentBuilder.AddAttribute(4, "aria-activedescendant", _context.Browser.Enabled ? null : GetActiveDescendantId());
             contentBuilder.AddAttribute(5, "data-select-content", "true");
             // CRITICAL: data-state must reflect actual open state for CSS animations
-            contentBuilder.AddAttribute(6, "data-state", _context.Browser.Enabled ? null : (_context.IsOpen ? "open" : "closed"));
+            contentBuilder.AddAttribute(6, "data-state", _context.Browser.Enabled || ForceMount ? null : (_context.IsOpen ? "open" : "closed"));
             contentBuilder.AddAttribute(7, "data-side", GetDataSide());
             contentBuilder.AddAttribute(8, "tabindex", "-1");
             contentBuilder.AddMultipleAttributes(9, AdditionalAttributes);
@@ -193,7 +205,7 @@
         // Without ForceMount: setup on every open (cleanup happens on close)
         if (!_isKeyboardSetup)
         {
-            _dotNetRef = DotNetObjectReference.Create(this);
+            _dotNetRef ??= DotNetObjectReference.Create(this);
             await _jsModule.InvokeVoidAsync("setupKeyboardNavigation", _context.ContentId, _dotNetRef);
             _isKeyboardSetup = true;
         }
@@ -214,7 +226,7 @@
 
             if (_dotNetRef == null)
             {
-                _dotNetRef = DotNetObjectReference.Create(this);
+                _dotNetRef ??= DotNetObjectReference.Create(this);
             }
 
             // Use ID-based lookup instead of ElementReference
@@ -298,7 +310,7 @@
     [JSInvokable]
     public void HandleClickOutside()
     {
-        if (_context.IsOpen)
+        if (_context?.IsOpen == true)
             _context?.Close();
     }
 
@@ -345,16 +357,12 @@
 
         await CleanupSelectAsync();
 
-        if (_clickOutsideModule != null)
-        {
-            await _clickOutsideModule.DisposeAsync();
-        }
-
-        if (_jsModule != null)
-        {
-            await _jsModule.DisposeAsync();
-        }
-
         _dotNetRef?.Dispose();
+        foreach (var module in new[] { _clickOutsideModule, _jsModule })
+        {
+            if (module == null) continue;
+            try { await module.DisposeAsync(); }
+            catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException) { }
+        }
     }
 }

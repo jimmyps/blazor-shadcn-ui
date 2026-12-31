@@ -50,8 +50,8 @@ async function relay(origin) {
 // Capture in the page clock. Playwright locator waits and Node communication
 // are outside the interval. A .NET-rendered marker reports the bound value.
 function instrument() {
-    // Blazor registers its menu keyboard listener after positioning. Focus can
-    // arrive earlier. Observe registration without replacing the key handler.
+    // In P6e focus could arrive before the Blazor menu keyboard handler.
+    // A negative listener offset means the handler was already registered.
     const listening = new WeakMap();
     const add=HTMLElement.prototype.addEventListener;
     HTMLElement.prototype.addEventListener=function(type,...args) {
@@ -76,12 +76,16 @@ function instrument() {
             input:{local:()=>read('#store-name').value===value,bound:()=>bound().name===value},
             select:{local:()=>visible('[role=listbox] [role=option]')},
             choose:{local:()=>trigger().textContent.includes(value),bound:()=>bound().schedule===value},
+            dialogOpen:{local:()=>visible('[role=dialog][data-state=open]') &&
+                document.body.style.overflow==='hidden' && document.activeElement.closest('[role=dialog]')},
+            dialogEscape:{local:()=>document.body.style.overflow!=='hidden' &&
+                document.activeElement===window.dialogOpener && !read('[role=dialog][data-state=open]')},
             menu:{local:()=>visible('[role=menu] [role=menuitem]')},
             escape:{local:()=>read('[aria-label="Store profile"]').getAttribute('aria-expanded')==='false'}
         }[kind];
         const result={};
         window.actionResult=null;
-        const event=kind==='escape'?'keydown':kind==='input'?'input':'pointerdown';
+        const event=kind==='escape'||kind==='dialogEscape'?'keydown':kind==='input'?'input':'pointerdown';
         window.addEventListener(event,()=>{
             const start=window.actionStart=performance.now();
             const observer=new MutationObserver(sample);
@@ -158,6 +162,20 @@ async function application(page,rtt) {
     return {menu,escape,restored};
 }
 
+// Details has no application callbacks. In Browser mode even a delayed
+// Server circuit should never be required to complete this entire sequence.
+async function dialogs(page) {
+    const trigger=page.getByRole('button',{name:'Details',exact:true});
+    await trigger.evaluate(el=>window.dialogOpener=el);
+    const dialogOpen=await measure(page,'dialogOpen',()=>trigger.click());
+    const panel=page.getByRole('dialog',{name:'After the rain',exact:true});
+    await panel.waitFor();
+    await panel.evaluate(el=>Promise.allSettled(el.getAnimations().map(a=>a.finished)));
+    const dialogEscape=await measure(page,'dialogEscape',()=>page.keyboard.press('Escape'));
+    await page.locator('[role=dialog]:visible').waitFor({state:'hidden'});
+    return {dialogOpen,dialogEscape};
+}
+
 // A separate full-range scroll per latency level. Record outbound frames
 // independently so a SignalR heartbeat cannot be mistaken for a lens draw.
 async function scroll(page) {
@@ -210,7 +228,10 @@ async function run(host,mode) {
             await page.locator('[data-scenario="'+workload+'"]').waitFor();
             await page.evaluate(()=>document.fonts.ready);
             await wait(650);
-            const execute=workload==='application'?application:settings;
+            const execute={application,settings,dialogs}[workload];
+            assert(execute,'Unknown workload');
+            if (workload==='dialogs' && mode==='Browser')
+                await page.locator('[role=dialog][data-neo-dialog-ready]').first().waitFor({state:'attached'});
             console.error(host,mode,workload,'warm-up');
             await execute(page,0,'warm');
             if (workload==='settings') {
@@ -238,13 +259,15 @@ async function run(host,mode) {
                 }
                 const start=outgoing;
                 for (let i=0;i<trials;i++) {
+                    const before=outgoing;
                     const data=await execute(page,rtt,rtt+'-'+i);
+                    if (workload==='dialogs') data.frames=outgoing-before;
                     const row={host,mode,workload,rtt,probe,i,...data};
                     samples.push(row);
                     console.error(JSON.stringify(row));
                     assert.deepEqual(errors,[]);
                 }
-                if (host==='Server') assert(outgoing>start,'Expected SignalR activity');
+                if (host==='Server' && !(workload==='dialogs' && mode==='Browser')) assert(outgoing>start,'Expected SignalR activity');
             }
         }
     } catch(e) {

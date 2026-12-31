@@ -7,14 +7,16 @@
     Can handle click-outside-to-close if configured.
 *@
 
-@if (Context.IsOpen || Context.CompleteExit != null)
+@if (Context.Browser.Enabled || Context.IsOpen || Context.CompleteExit != null)
 {
     <div @ref="_overlayRef"
          id="@(Context.Id)-overlay"
-         @onclick="HandleClick"
+         data-neo-dismiss="@(Context.Browser.Enabled && CloseOnClick ? "true" : null)"
+         @onclick="@(Context.Browser.Enabled ? OnClick : EventCallback.Factory.Create<MouseEventArgs>(this, HandleClick))"
          @attributes="AdditionalAttributes"
-         inert="@(!Context.IsOpen)"
-         data-state="@(Context.IsOpen ? "open" : "closed")">
+         hidden="@Context.Browser.Enabled"
+         inert="@(Context.Browser.Enabled || !Context.IsOpen)"
+         data-state="@(Context.Browser.Enabled ? null : Context.IsOpen ? "open" : "closed")">
         @ChildContent
     </div>
 }

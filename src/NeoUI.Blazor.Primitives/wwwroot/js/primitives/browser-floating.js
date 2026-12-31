@@ -189,7 +189,7 @@ export function createController(floating, initialOptions, initialPosition, brid
             const result = await positioning.computePosition(positionReference(), floating, positionOptions());
             if (disposed || !opened || version !== generation) return;
             positioning.applyPosition(floating, result, false);
-            const handle = await positioning.autoUpdate(positionReference(), floating, positionOptions());
+            const handle = await positioning.autoUpdate(positionReference(), floating, positionOptions(), true);
             if (disposed || !opened || version !== generation) { handle?.apply(); return; }
             cleanup = handle;
             setVisible(true);
@@ -564,7 +564,7 @@ export function createController(floating, initialOptions, initialPosition, brid
                         const result = await positioning.computePosition(positionReference(), floating, positionOptions());
                         if (disposed || !opened || version !== generation) return;
                         positioning.applyPosition(floating, result, false);
-                        const handle = await positioning.autoUpdate(positionReference(), floating, positionOptions());
+                        const handle = await positioning.autoUpdate(positionReference(), floating, positionOptions(), true);
                         if (disposed || !opened || version !== generation) { handle?.apply(); return; }
                         cleanup = handle;
                         setVisible(true);
@@ -607,6 +607,8 @@ export function createController(floating, initialOptions, initialPosition, brid
 
 /** Blazor interop entry point. Disposing also unregisters the controller's DOM listeners. */
 export function initialize(floating, options, position, bridge) {
+    if (options.kind === 'blazor-select')
+        return import('./select.js').then(module => module.watchSelect(floating, bridge));
     return createController(floating, options, position, bridge);
 }
 

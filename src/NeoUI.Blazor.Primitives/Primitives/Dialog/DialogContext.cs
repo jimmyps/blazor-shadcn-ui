@@ -58,6 +58,7 @@ public class DialogContext : PrimitiveContextWithEvents<DialogState>
     // A closing DialogBody freezes its last content, including the nested
     // Open binding. The separate child portal still reads this live ancestry
     // in the same host render, without evaluating a cleared parent model.
+    internal BrowserFloatingState Browser { get; } = new();
     internal DialogContext? Parent { get; set; }
 
     // Only an already-mounted, animated portal may render its closed state.
