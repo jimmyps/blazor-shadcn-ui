@@ -1,5 +1,7 @@
 # NeoUI Glass roadmap
 
+[Research and renderer decisions](glass-research.md)
+
 **Device milestone — qualify the floating pill on a physical iPhone.** The WebKit renderer is the newest part of the experiment. Automated checks show that the pill and inspection lens can share one HTML texture and reuse it during movement. A user can still see a late reflection or a dropped frame even when those checks pass.
 
 The [Materials](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/glass/materials/) and [Notes](https://neoui-glass-lab.jimmyps-ong.chatgpt.site/experiments/glass/notes/) playgrounds run the feature-branch experiments. The original v26 build remains the measurement baseline. [Implementation and run instructions](glass.md)
@@ -75,6 +77,8 @@ Keep the public Razor API, bindings and Classic rendering stable. Add each famil
 **8. P5 · Dense components.** [Data table](/experiments/neoui?demo=table) uses DataTable’s built-in toolbar and pagination. Search print orders, toggle columns, sort by a header, change density and switch from 10 to 100 rows per page. The lens count should stay constant. [Advanced editors](/experiments/neoui?demo=writing) combines CurrencyInput and NumericInput with RichTextEditor and MarkdownEditor. Check a draft across palette and Card changes, including Markdown preview.
 
 **9. P6 · Qualification.** Check performance and accessibility across applications and qualify on physical devices, including iPhone and iPad keyboards, drag and interrupted touch transitions.
+
+Start with the [Liquid and Luma application benchmarks](glass-application-bench.md). Repeat the same workloads after renderer changes and retain the per-round samples for comparison.
 
 **Acceptance checks.** Capture matching light and dark frames over ivory, an image and moving text. Compare Chromium SVG and WebKit WebGL 2 with the current implementation on the same device. Record median and p95 frame intervals, texture uploads and idle draws during open, movement and close. Verify repeated open/close cycles leave no active lenses, listeners or scroll locks. Run the existing portal, trigger and menu checks before and after each change, then add coverage for nested modal focus and cleanup. Include physical Safari and touch review before settling the defaults.
 

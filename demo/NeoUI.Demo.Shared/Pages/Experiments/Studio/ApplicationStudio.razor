@@ -3,6 +3,10 @@
 
 <StudioPositioning />
 <div class="application-scroll" style="@SideStyle" role="region" aria-label="Store preview" tabindex="0" @ref="Viewport">
+    @if (RegionalCapture)
+    {
+        <studio-store-capture hidden></studio-store-capture>
+    }
     <div class="application-header">
         <Sidebar Class="store-sidebar" Treatment="Side" Style="@SideStyle" aria-label="Store sidebar">
             <SidebarHeader Class="store-brand">
@@ -275,6 +279,7 @@
     public enum ToolLabels { Icons, Both, Text, Mixed }
     [Parameter] public ToolLayout Tools { get; set; }
     [Parameter] public ToolLabels Labels { get; set; }
+    [Parameter] public bool RegionalCapture { get; set; }
     [Parameter] public bool Pills { get; set; }
 
     private RenderFragment Tool(string label, string icon, Func<Task> action, bool showInMixed = false)

@@ -666,10 +666,10 @@ neo-selection-trace {
 .application-header { position:sticky; top:0; height:0; display:flex; align-items:flex-start; z-index:2; }
 .application-scroll { --store-space:0px; }
 .application-scroll:has(.store-sidebar[data-state=expanded]) {
-    --store-space:calc(min(var(--neo-sidebar-width),36cqw) + var(--neo-sidebar-inset,0px));
+    --store-space:calc(min(var(--neo-sidebar-width,var(--sidebar-width)),36cqw) + var(--neo-sidebar-inset,0px));
 }
 .application-scroll:has(.store-sidebar[data-state=collapsed]) {
-    --store-space:calc(var(--neo-sidebar-rail) + var(--neo-sidebar-inset,0px));
+    --store-space:calc(var(--neo-sidebar-rail,var(--sidebar-width-icon)) + var(--neo-sidebar-inset,0px));
 }
 .application-header > .store-sidebar[data-sidebar] {
     height:100cqh; max-width:36cqw; flex:none; color:var(--foreground);

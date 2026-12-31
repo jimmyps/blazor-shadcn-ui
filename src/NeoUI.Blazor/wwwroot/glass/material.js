@@ -5,6 +5,19 @@ import { mountButtonPress } from './press.js';
 import { bindDialog } from './dialog.js';
 import { createFrameTask } from './frames.js';
 
+// An optional, owner-provided source for a horizontal bar. Keep this separate
+// from theme CSS so a palette change can refit an already attached scene.
+const barScenes = new WeakMap();
+export function bindBarScene(face, scene) {
+    barScenes.set(face,scene);
+    face.task?.wake();
+    return () => {
+        if (barScenes.get(face) !== scene) return;
+        barScenes.delete(face);
+        face.task?.wake();
+    };
+}
+
 // Keep field geometry and portal theme binding independent of the heavier
 // optical module graph. CSS glass remains usable if the renderer fails.
 let renderer;
@@ -159,6 +172,9 @@ if (globalThis.customElements && !customElements.get('neo-material-face')) {
                 this.pressLens = button && !recessed && css.getPropertyValue('--neo-liquid-press-lens').trim() === '1';
                 const pressed = this.pressLens && this.hasAttribute('data-pressed');
                 const settings = optics(this, css, bar || pressed);
+                // A registered scene provides pixels only when the renderer needs
+                // them. Auto still prefers native SVG backdrop displacement.
+                if (owner.dataset.neoChrome === 'appbar') settings.scene = barScenes.get(this);
                 this.adaptive = !!settings.crystal || settings.tintContrast > 0;
                 this.pressTint = this.adaptive && !!css.getPropertyValue('--neo-liquid-pressed-tint').trim();
                 if (pressed && settings.rimWidth > 0 && settings.renderer !== 'css')

@@ -548,13 +548,10 @@ function scene(source) {
     scenes.set(source, made);
     return made;
 }
-function survey(made, pen) {
+function survey(made, pen, changed = ()=>{ made.version++; }) {
     made.stale = false;
     made.version++;
     const pieces = made.pieces = [];
-    const changed = ()=>{
-        made.version++;
-    };
     const visit = (element, alpha)=>{
         const style = getComputedStyle(element);
         if (style.display === "none" || element.classList.contains("lg-drawn")) return;
@@ -570,6 +567,18 @@ function survey(made, pen) {
     };
     visit(made.source, 1);
 }
+// A bounded, one-shot paint for the application benchmark. The caller owns
+// invalidation and the texture. Do not start the inspection lens animation loop.
+export function paintRegion(pen, source, changed) {
+    const made = {source, version: 0};
+    survey(made, pen, changed);
+    for (const piece of made.pieces) {
+        pen.globalAlpha = piece.alpha;
+        piece.paint(pen, piece.element.getBoundingClientRect());
+    }
+    pen.globalAlpha = 1;
+}
+
 function measure(made, frame, pen) {
     if (made.measured === frame) return;
     made.measured = frame;

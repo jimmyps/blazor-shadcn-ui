@@ -1,0 +1,70 @@
+@page "/experiments/neoui/benchmark"
+@layout StudioLayout
+
+<PageTitle>Application benchmarks · NeoUI</PageTitle>
+<link rel="stylesheet" href="_content/NeoUI.Demo.Shared/studio/studio.css" />
+
+@* Reuse the Lab workloads without the settings inspector. Pin the C# variant as well
+   as the material locally, leaving the user's saved theme untouched. *@
+<div class="neo-studio @(Dark ? "dark" : "")" data-palette="@(Dark ? "dark" : "light")">
+    <main style="width:min(840px,100%);margin:auto;padding-block:16px">
+        <label>Scenario
+            <select @bind="Scene">
+                @foreach (var name in Scenes)
+                {
+                    <option value="@name">@name</option>
+                }
+            </select>
+        </label>
+        <span>@Theme.Name</span>
+        <AppProvider Material="@Theme.Material">
+            <CascadingValue Name="StyleVariant" Value="@Theme.StyleVariant">
+                <section @key="Scene" class="studio-scene neo-card-lighting-sm" style="height:440px"
+                         data-scenario="@Scene" data-variant="@Theme.StyleVariant" data-material="@Theme.Material"
+                         data-card-treatment="@(Cards ? Theme.Name : null)">
+                    @if (Scene is "application" or "bars")
+                    {
+                        <SidebarProvider DefaultOpen="@(!Pills)" CollapsedMode="@(Pills ? SidebarCollapsedMode.Pill : SidebarCollapsedMode.Icon)"
+                                         Variant="SidebarVariant.Inset" HeightClass="store-shell" CookieKey="@null" InteractionMode="InteractionMode.Blazor">
+                            <ApplicationStudio Pills="Pills" Tools="ApplicationStudio.ToolLayout.Split" Labels="ApplicationStudio.ToolLabels.Icons"
+                                               Treatment="AppBarTreatment.Floating" Side="SidebarTreatment.Floating"
+                                               SideStyle="@(Theme.Material == MaterialPreset.Liquid ? FloatingSide.Variables(Dark) : null)" />
+                        </SidebarProvider>
+                    }
+                    else
+                    {
+                        <img data-glass-backdrop="local" src="_content/NeoUI.Demo.Shared/studio/stillwater.svg" alt="" />
+                        @if (Cards)
+                        {
+                            @* Use the same ToggleGroup and Select in both runs, including Luma. *@
+                            <div class="card-workspace">
+                                @switch (Scene)
+                                {
+                                    case "dashboard": <DashboardStudio Liquid="true" /> break;
+                                    case "settings": <SettingsStudio Liquid="true" /> break;
+                                    case "table": <DataTableStudio /> break;
+                                    case "writing": <WritingStudio /> break;
+                                }
+                            </div>
+                        }
+                        else if (Scene == "forms") { <FormStudio /> }
+                        else if (Scene == "dialogs") { <DialogStudio /> }
+                    }
+                </section>
+                <ContainerPortalHost />
+                <OverlayPortalHost />
+            </CascadingValue>
+        </AppProvider>
+    </main>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "preset")] public string? Preset { get; set; }
+    [SupplyParameterFromQuery(Name = "dark")] public bool Dark { get; set; }
+    private readonly StudioSettings FloatingSide = new(MaterialPreset.Liquid, StudioSurface.SideFloating);
+    private ThemePreset Theme => Preset == "liquid" ? ThemePreset.Liquid : ThemePreset.Luma;
+    private static readonly string[] Scenes = ["application", "bars", "dashboard", "settings", "forms", "table", "writing", "dialogs"];
+    private string Scene = "application";
+    private bool Pills => Scene == "bars";
+    private bool Cards => Scene is "dashboard" or "settings" or "table" or "writing";
+}

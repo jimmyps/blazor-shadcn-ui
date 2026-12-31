@@ -109,6 +109,8 @@ test('AppBar playback reuses its WebGL texture and releases it on Standard',()=>
         assert.equal((await bar.boundingBox()).y,position);
         await page.waitForTimeout(200);
         assert.deepEqual(await sample(),rest);
+        // Picture-only mode still falls back when the artwork leaves the bar.
+        await input('regional').uncheck();
         await view.evaluate(el=>el.scrollTop=400);
         await page.waitForFunction(()=>document.querySelector('[data-neo-chrome=appbar] neo-material-face').dataset.glassMode==='frost');
         await button('Back to top').click();
@@ -605,4 +607,80 @@ test('A flipped menu refracts only artwork visible inside its scrollport',()=>
         await trigger.click();
         await lens.locator('canvas:visible').waitFor();
         assert.equal((await alpha())[0],255,'the artwork returns when the menu opens over the image');
+    }));
+
+test('Regional capture follows the Lab toggle, Sidebar, navigation and replaced toolbars',()=>
+    visit(async ({page,view,face,button})=>{
+        page.setDefaultTimeout(60000);
+        const toggle=page.getByLabel('Regional capture (experimental)',{exact:true});
+        const marker=view.locator('studio-store-capture');
+        const ready=()=>page.waitForFunction(()=>document.querySelector('studio-store-capture')?.capture?.scene?.stats.captures>0);
+        const move=async y=>view.evaluate(async (el,y)=>{
+            el.scrollTop=y ?? el.querySelector('.store-summary').getBoundingClientRect().top-el.getBoundingClientRect().top+20;
+            for(let i=0;i<3;i++) await new Promise(requestAnimationFrame);
+            return el.scrollTop;
+        },y);
+        const captures=()=>marker.evaluate(el=>el.capture.scene.stats.captures);
+        const space=()=>view.evaluate(el=>el.querySelector('.store-summary h2').getBoundingClientRect().left-
+            el.querySelector('.store-sidebar').getBoundingClientRect().right);
+        const useWebGL=async()=>{
+            if (wk) return;
+            const renderer=page.locator('#studio-renderer');
+            if (!await renderer.isVisible()) await page.locator('summary').filter({hasText:'Refraction'}).click();
+            await renderer.selectOption('1');
+        };
+        assert.equal(await toggle.isChecked(),true);
+        await page.waitForFunction(()=>document.querySelector('studio-store-capture')?.capture?.faces.length===1);
+        assert.ok(await space()>0);
+        const y=await move(null);
+        if (wk) await ready();
+        else {
+            assert.equal(await face.getAttribute('data-glass-renderer'),'native-svg-backdrop');
+            assert.equal(await marker.evaluate(el=>!!el.capture.scene),false);
+            assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource')
+                .some(r=>r.name.endsWith('/glass/upstream/drawn.js'))),false);
+        }
+        await toggle.uncheck();
+        await marker.waitFor({state:'detached'});
+        await useWebGL();
+        const frost=()=>page.waitForFunction(()=>document.querySelector('header[data-neo-appbar] neo-material-face').dataset.glassMode==='frost');
+        await frost();
+        await toggle.check();
+        await ready();
+        assert.equal(await face.getAttribute('data-glass-renderer'),'webgl-picture');
+        assert.equal(await view.evaluate(el=>el.scrollTop),y);
+        await move(y+12);
+        const warm=await captures();
+        await move(y+54);
+        await move(y+25);
+        assert.equal(await captures(),warm);
+        await button('Dark').click();
+        await page.waitForFunction(n=>document.querySelector('studio-store-capture').capture.scene.stats.captures>n,warm);
+        await button('Store navigation').click();
+        await view.locator('aside[data-state=collapsed]').waitFor();
+        await page.waitForFunction(()=>document.querySelector('.store-summary').getAnimations().length===0);
+        assert.ok(await space()>0);
+        await toggle.uncheck();
+        await marker.waitFor({state:'detached'});
+        await frost();
+        await page.getByRole('link',{name:'Pill & toolbar'}).click();
+        await view.locator('.store-tools').waitFor();
+        await useWebGL();
+        await toggle.check();
+        await move(null);
+        await ready();
+        const count=n=>page.waitForFunction(n=>document.querySelector('studio-store-capture')?.capture?.faces.length===n,n);
+        await count(3);
+        await button('Toolbar').click();
+        await button('Grouped').click();
+        await count(2);
+        await view.locator('.store-tools').getByRole('button',{name:'Prints'}).click();
+        await view.locator('.store-catalog[data-compact=true]').waitFor();
+        await ready();
+        await view.locator('.store-tools').getByRole('button',{name:'Back'}).click();
+        await view.locator('.store-summary').waitFor();
+        await move(null);
+        await ready();
+        await page.getByRole('link',{name:'Containers'}).click();
+        await marker.waitFor({state:'detached'});
     }));

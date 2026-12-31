@@ -54,3 +54,25 @@ export function search(view, open) {
     if (searches.has(view)) view.scrollTop = searches.get(view);
     searches.delete(view);
 }
+
+// The marker lives exactly as long as the enabled Lab preview, including
+// client-side page changes where a Blazor element reference is already gone.
+if (!customElements.get('studio-store-capture')) {
+    customElements.define('studio-store-capture',class extends HTMLElement {
+        async connectedCallback() {
+            const ticket = this.ticket = {};
+            try {
+                const {attachStoreRegion} = await import('../glass/regional.js');
+                if (this.isConnected && ticket===this.ticket)
+                    this.capture = attachStoreRegion(this.parentElement);
+            } catch (error) {
+                console.warn('Regional capture unavailable. Using the normal backdrop.',error);
+            }
+        }
+        disconnectedCallback() {
+            this.ticket = null;
+            this.capture?.dispose();
+            this.capture = null;
+        }
+    });
+}

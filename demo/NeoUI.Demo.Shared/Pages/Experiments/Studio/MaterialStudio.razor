@@ -114,7 +114,7 @@
                     {
                         <SidebarProvider @key="Pills" DefaultOpen="@(!Pills)" CollapsedMode="@(Pills ? SidebarCollapsedMode.Pill : SidebarCollapsedMode.Icon)"
                                          Variant="SidebarVariant.Inset" HeightClass="store-shell" CookieKey="@null" InteractionMode="InteractionMode.Blazor">
-                            <ApplicationStudio Pills="Pills" Tools="Tools" Labels="Labels"
+                            <ApplicationStudio RegionalCapture="RegionalCapture" Pills="Pills" Tools="Tools" Labels="Labels"
                                                PillStyle="@(Pills ? Layer(StudioSurface.NavPill).Variables(Dark) : null)"
                                                FloatingSearch="@(!Pills && FloatingSearch)" SearchStyle="@Layer(SearchLayer).Variables(Dark)"
                                                Treatment="Bar" BarStyle="@Layer(BarLayer).Variables(Dark)"
@@ -219,6 +219,11 @@
                     <button aria-pressed="@Flag(EditSidebar)" @onclick="() => NavTarget = NavigationTarget.Sidebar">Sidebar</button>
                     <button aria-pressed="@Flag(NavTarget == NavigationTarget.Alternate)" @onclick="() => NavTarget = NavigationTarget.Alternate">@(Pills ? "Toolbar" : "Search")</button>
                 </div>
+                <div class="studio-line edge-choice">
+                    <label for="studio-regional">Regional capture (experimental)</label>
+                    <input type="checkbox" id="studio-regional" aria-describedby="studio-regional-help" @bind="RegionalCapture" />
+                </div>
+                <p class="studio-tip" id="studio-regional-help">Auto prefers native SVG. On WebGL 2, keep the bars refracting over the list and captions as you scroll. The Sidebar keeps its usual renderer.</p>
                 @if (EditSearch)
                 {
                     <div class="container-choices" role="group" aria-label="Search placement">
@@ -811,6 +816,7 @@
     private bool EditSidebar => NavTarget == NavigationTarget.Sidebar;
     private bool EditSearch => NavTarget == NavigationTarget.Alternate && !Pills;
     private bool EditPill => NavTarget == NavigationTarget.Bar && Pills;
+    private bool RegionalCapture = true;
     private bool FloatingSearch;
     private StudioSurface SearchLayer => FloatingSearch || Pills ? StudioSurface.SearchFloating : StudioSurface.SearchIntegrated;
     private SidebarTreatment Side = SidebarTreatment.Floating;

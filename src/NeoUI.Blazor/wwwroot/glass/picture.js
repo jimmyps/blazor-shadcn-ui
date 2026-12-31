@@ -316,6 +316,7 @@ void main() {
 
 // Share the stage, program and immutable source textures. Copy each completed
 // frame synchronously before the next lens can reuse the drawing buffer.
+export const maxLensArea = 180000;
 let shared;
 function createStage() {
     const stage=document.createElement('canvas');
@@ -382,13 +383,57 @@ function createStage() {
             entry.refs++;
             return entry;
         }
+        // Optional regional scene. Reuse only an already uploaded picture.
+        // This reference cannot keep the stage alive after its last lens.
+        function retain(key) {
+            const entry=textures.get(key);
+            if (!entry) return;
+            entry.refs++;
+            let held=true;
+            return ()=>{
+                if (held && textures.get(key)===entry) release(entry);
+                held=false;
+            };
+        }
         function release(entry) {
             if(entry && --entry.refs===0) {
                 gl.deleteTexture(entry.texture);
                 textures.delete(entry.key);
             }
         }
-        return {gl,stage,at,clients,acquire,release,dispose};
+        // Cache only the straight, reusable rows, with a shared 8 MiB RGBA8
+        // limit. Allocation is optional. The 2D copy remains available under
+        // memory pressure or if the driver cannot supply a complete target.
+        let cachedPixels=0;
+        function reserveRows(width,rows) {
+            const pixels=width*rows;
+            if (cachedPixels+pixels>2*1024*1024) return null;
+            const fb=gl.createFramebuffer(), buffer=gl.createRenderbuffer();
+            let ready=false;
+            try {
+                if (!fb || !buffer) return null;
+                gl.bindRenderbuffer(gl.RENDERBUFFER,buffer);
+                gl.renderbufferStorage(gl.RENDERBUFFER,gl.RGBA8,width,rows);
+                gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,fb);
+                gl.framebufferRenderbuffer(gl.DRAW_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,buffer);
+                ready=gl.checkFramebufferStatus(gl.DRAW_FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+            } finally {
+                gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null);
+                gl.bindRenderbuffer(gl.RENDERBUFFER,null);
+                if (!ready) {
+                    gl.deleteFramebuffer(fb);
+                    gl.deleteRenderbuffer(buffer);
+                }
+            }
+            if (!ready) return null;
+            cachedPixels+=pixels;
+            return {width,rows,fb,release() {
+                gl.deleteFramebuffer(fb);
+                gl.deleteRenderbuffer(buffer);
+                cachedPixels-=pixels;
+            }};
+        }
+        return {gl,stage,at,clients,acquire,retain,release,dispose,reserveRows};
     } catch(error) {
         dispose();
         throw error;
@@ -407,7 +452,16 @@ export function rimLight(element) {
     return base/100*(Number.isFinite(gain) ? gain : 1)*(boost ? .25 : 1);
 }
 
-export function createPictureLens(surface,image,changed) {
+function pictureKey(image,filter) {
+    return [image.currentSrc||image.src,image.naturalWidth,image.naturalHeight,filter].join('|');
+}
+
+// The caller releases the returned reference when leaving a bounded scene.
+export function retainPicture(image) {
+    return shared?.retain(pictureKey(image,getComputedStyle(image).filter));
+}
+
+export function createPictureLens(surface,image,changed,card=false,bar=false) {
     const canvas=document.createElement('canvas');
     canvas.className='neo-glass-webgl';
     canvas.setAttribute('aria-hidden','true');
@@ -419,11 +473,12 @@ export function createPictureLens(surface,image,changed) {
     const {gl,stage,at,clients}=pool;
     const client={changed};
     clients.add(client);
-    let entry,last='',uploads=0,draws=0;
+    let entry,history,last='',lastY,uploads=0,draws=0;
     return {
         canvas,
         destroy() {
             if(!clients.delete(client))return;
+            history?.release();
             canvas.remove();
             pool.release(entry);
             if(!clients.size) {
@@ -434,10 +489,11 @@ export function createPictureLens(surface,image,changed) {
         draw(options,source) {
             if(!clients.has(client)||gl.isContextLost())return false;
             const {box,at:scene,visible=scene,rasterKey,layers=[],live,surround}=source;
+            if (bar && source.image) image=source.image;
             const css=rasterKey ? null : getComputedStyle(image);
             const own=rasterKey ? [image.width,image.height] : [image.naturalWidth,image.naturalHeight];
             if ((!rasterKey && !image.complete)||!own[0]||!own[1])return false;
-            const textureKey=rasterKey ?? [image.currentSrc||image.src,...own,css.filter].join('|');
+            const textureKey=rasterKey ?? pictureKey(image,css.filter);
             const density=Math.min(devicePixelRatio||1,2),width=Math.round(box.width*density),height=Math.round(box.height*density);
             const fit=Math.max(scene.width/own[0],scene.height/own[1]);
             const iw=rasterKey ? scene.width : own[0]*fit,ih=rasterKey ? scene.height : own[1]*fit;
@@ -445,8 +501,11 @@ export function createPictureLens(surface,image,changed) {
             const x=scene.left+(scene.width-iw)*(position[0]??.5),y=scene.top+(scene.height-ih)*(position[1]??.5);
             const rim=rasterKey ? 0 : rimLight(surface.parentElement);
             const bounds=live ? [visible.left-box.left,visible.top-box.top,visible.right-box.left,visible.bottom-box.top] : null;
-            const key=[textureKey,bounds,surround,layers.length && JSON.stringify(layers),width,height,(box.left-x).toFixed(3),(box.top-y).toFixed(3),iw,ih,options.depth,options.bend,options.dispersion,options.zoom,options.lensBlur,options.squircle,options.saturation,rim,options.radius,options.edgeContrast,options.finishKey].join('|');
-            if(last===key)return true;
+            const originX=(box.left-x)*density,originY=(box.top-y)*density;
+            const cropX=card ? originX : (box.left-x).toFixed(3);
+            const cropY=card ? originY : (box.top-y).toFixed(3);
+            const key=[textureKey,bounds,surround,layers.length && JSON.stringify(layers),width,height,density,cropX,iw,ih,options.depth,options.bend,options.dispersion,options.zoom,options.lensBlur,options.squircle,options.saturation,rim,options.radius,options.edgeContrast,options.finishKey].join('|');
+            if(last===key && lastY===cropY)return true;
 
             try {
                 if (entry?.key!==textureKey) {
@@ -458,11 +517,18 @@ export function createPictureLens(surface,image,changed) {
                 }
                 const {tw,th,texture}=entry;
                 gl.bindTexture(gl.TEXTURE_2D,texture);
-                if(stage.width!==width)stage.width=width;
-                if(stage.height!==height)stage.height=height;
+                // Keep the pill and its shorter toolbars in a single bounded
+                // drawing buffer. Never inherit a tall panel for a small bar.
+                const reuse=(card || (bar && stage.height<=Math.max(height,80*density))) &&
+                    Math.max(width,stage.width)*Math.max(height,stage.height)<=maxLensArea*density*density;
+                if(stage.width<width || (!reuse && stage.width!==width))stage.width=width;
+                if(stage.height<height || (!reuse && stage.height!==height))stage.height=height;
                 if(canvas.width!==width)canvas.width=width;
                 if(canvas.height!==height)canvas.height=height;
-                gl.viewport(0,0,width,height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+                gl.viewport(0,0,width,height);
+                // The full-screen triangle writes even the transparent corners.
+                // Only the active bar viewport is copied to the visible canvas.
+                if (!bar) gl.clear(gl.COLOR_BUFFER_BIT);
                 // renderer.js fits the bezel relative to height, like the SVG map.
                 // Free lenses and the paper adapter use a short-side fraction.
                 const short=Math.min(width,height);
@@ -470,7 +536,7 @@ export function createPictureLens(surface,image,changed) {
                 const radius=rasterKey || options.control ? options.radius*density : short/2;
                 gl.uniform2f(at.size,width,height);gl.uniform1f(at.radius,radius);gl.uniform1f(at.curve,2+2*options.squircle);
                 gl.uniform1f(at.depth,depth);gl.uniform1f(at.bend,options.bend*depth);gl.uniform1f(at.split,.2*options.dispersion);gl.uniform1f(at.zoom,options.zoom);
-                gl.uniform2f(at.origin,(box.left-x)*density,(box.top-y)*density);gl.uniform2f(at.span,iw*density,ih*density);
+                gl.uniform2f(at.origin,originX,originY);gl.uniform2f(at.span,iw*density,ih*density);
                 if (bounds) gl.uniform4fv(at.liveBounds,bounds.map(v=>v*density));
                 else gl.uniform4f(at.liveBounds,0,0,0,0);
                 if (surround) gl.uniform4fv(at.surround,surround);
@@ -500,9 +566,54 @@ export function createPictureLens(surface,image,changed) {
                     gl.uniform1fv(at['blurs[0]'],layers.map(l=>l.blur*density));
                 }
 
-                gl.drawArrays(gl.TRIANGLES,0,3);
+                // At unit zoom the straight sides and interior sample the same texels
+                // after a whole-pixel vertical translation. Reuse only the overlap,
+                // excluding both frames' curved ends and the newly exposed strip.
+                const dy=card ? originY-lastY : 0;
+                const inset=Math.ceil(Math.max(radius,depth,1.5*density,.07*short,(c?.lip||0)*density))+1;
+                const top=inset+Math.max(0,-dy), bottom=inset+Math.max(0,dy);
+                const reusable=card && options.zoom===1 && source.local && !rasterKey && !live &&
+                    !surround && !layers.length && 2*inset<height*.75;
+                const shift=reusable && last===key && Number.isInteger(dy) && top+bottom<height*.75;
+                const rows=height-2*inset;
+                if (history && (!reusable || history.width!==width || history.rows!==rows)) {
+                    history.release();
+                    history=null;
+                }
                 output.globalCompositeOperation='copy';
-                output.drawImage(stage,0,0);
+                if (shift) {
+                    // GL uses bottom-left coordinates. Translate without sampling
+                    // the old 2D output or rescaling its device pixels.
+                    if (history) {
+                        gl.bindFramebuffer(gl.READ_FRAMEBUFFER,history.fb);
+                        const start=bottom-dy-inset;
+                        gl.blitFramebuffer(0,start,width,start+height-top-bottom,
+                            0,bottom,width,height-top,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+                        gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);
+                    }
+                    gl.enable(gl.SCISSOR_TEST);
+                    try {
+                        gl.scissor(0,height-top,width,top);
+                        gl.drawArrays(gl.TRIANGLES,0,3);
+                        gl.scissor(0,0,width,bottom);
+                        gl.drawArrays(gl.TRIANGLES,0,3);
+                    } finally { gl.disable(gl.SCISSOR_TEST); }
+                    if (!history) {
+                        const count=height-top-bottom;
+                        output.drawImage(canvas,0,top+dy,width,count,0,top,width,count);
+                        output.globalCompositeOperation='source-over';
+                    }
+                } else gl.drawArrays(gl.TRIANGLES,0,3);
+                if (reusable && !shift && !history) history=pool.reserveRows(width,rows);
+                if (history) {
+                    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,history.fb);
+                    gl.blitFramebuffer(0,inset,width,height-inset,0,0,width,rows,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+                    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null);
+                }
+                if (bar && (width!==stage.width || height!==stage.height))
+                    output.drawImage(stage,0,stage.height-height,width,height,0,0,width,height);
+                else output.drawImage(stage,0,height-stage.height);
+                lastY=cropY;
                 if(canvas.parentElement!==surface)surface.append(canvas);
                 last=key;
                 canvas.dataset.draws=String(++draws);

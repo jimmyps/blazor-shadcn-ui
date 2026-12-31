@@ -27,7 +27,7 @@ SOFTWARE.
  * Copyright (c) 2026 Kelvin Zhang — MIT. Full notice: ./GLISSE-LICENSE.txt
  * https://github.com/0kzh/glisse
  */
-import { createPictureLens, rimLight } from './picture.js';
+import { createPictureLens, rimLight, maxLensArea } from './picture.js';
 import { needsContrast } from './contrast.js';
 import { mountButtonPress } from './press.js';
 import { packedMap, maps } from './packed.js';
@@ -173,8 +173,19 @@ function setBackdrop(state, filter) {
     if (style.getPropertyValue('--neo-dialog-filter')!==filter)
         style.setProperty('--neo-dialog-filter',filter);
 }
+// Identical native cards can share immutable SVG definitions. Each browser
+// backdrop still samples its own live pixels. Keep definitions only while used.
+const cardFilters=new Map();
 function removeOptics(state) {
-    state.registry?.remove();state.registry=null;
+    if (state.cardFilter) {
+        const entry=state.cardFilter;
+        if (!--entry.refs) {
+            cardFilters.delete(entry.key);
+            entry.registry.remove();
+        }
+        state.cardFilter=null;
+    } else state.registry?.remove();
+    state.registry=null;
     state.bandMap=null;
     state.finish='';
     setBackdrop(state,'');
@@ -392,7 +403,7 @@ function contentBehind(state) {
     for(const source of scope.querySelectorAll('[data-glass-content]')) {
         if(source.contains(element) || element.contains(source))continue;
         const at=source.getBoundingClientRect();
-        if(at.width*at.height>180000 || box.left<at.left || box.right>at.right ||
+        if(at.width*at.height>maxLensArea || box.left<at.left || box.right>at.right ||
             box.top<at.top || box.bottom>at.bottom)continue;
         let clipped=false;
         for(let parent=source.parentElement;parent && parent!==document.body;parent=parent.parentElement){
@@ -522,12 +533,17 @@ function adaptiveBand(graph,w,h,state) {
         svg('feComposite',{in:'lit',in2:'tinted',operator:'over'}));
 }
 
-function makeOptics(state,w,h) {
+function clipSurface(state,shape) {
+    state.surface.style.clipPath=shape?`path('${shape}')`:`inset(0 round ${state.rounding})`;
+    state.surface.style.borderRadius=state.inspector?'0':state.rounding;
+}
+
+function makeOptics(state,w,h,size,cardKey) {
     const exponent=2+2*state.squircle, id=`neo-glass-lens-${state.id}-${++state.revision}`;
-    const optics=svg('svg',{viewBox:`0 0 ${w} ${h}`,width:'100%',height:'100%','aria-hidden':true,class:'neo-glass-optics'});
+    const optics=cardKey ? null : svg('svg',{viewBox:`0 0 ${w} ${h}`,width:'100%',height:'100%','aria-hidden':true,class:'neo-glass-optics'});
     const defs=svg('defs');
     const graph=svg('filter',{id,x:-w/2,y:-h/2,width:2*w,height:2*h,filterUnits:'userSpaceOnUse','color-interpolation-filters':'sRGB'});
-    const fit = () => maps(w,h,state.depth,exponent,state.radius,state.edgeContrast);
+    const fit = (cols,rows) => maps(w,h,state.depth,exponent,state.radius,state.edgeContrast,cols,rows);
     // The packed cache can serve repeated button sizes without fitting another field.
     const fields=state.packed ? fit : fit();
     const input=state.renderer?'frosted':'SourceGraphic';
@@ -579,21 +595,28 @@ function makeOptics(state,w,h) {
         contrastBand(graph,'saturated',mapName,state.edgeContrast);
     }
     if(!state.renderer)graph.append(svg('feGaussianBlur',{in:'saturated',stdDeviation:0,'data-frost':''}));
-    defs.append(graph); optics.append(defs);
-    const group=svg('g',{filter:`url(#${id})`}), picture=svg('image',{preserveAspectRatio:'none'});
-    group.append(picture); optics.append(group);
-    const shape=outline(w,h,exponent);
-    const rim=svg(state.inspector?'path':'rect',{...(state.inspector?{d:shape}:{x:1,y:1,width:w-2,height:h-2,rx:state.control ? Math.max(0,state.radius-1) : (h-2)/2}),fill:'none',stroke:'white','stroke-width':2,'stroke-opacity':.6,'data-rim':''});
-    optics.append(rim);
-    removeOptics(state); state.surface.append(optics);
+    defs.append(graph); optics?.append(defs);
+    removeOptics(state);
+    const shape=state.inspector ? outline(w,h,exponent) : null;
+    let group,picture,rim;
+    // Native card rims are CSS. Only artwork and inspector surfaces need
+    // the in-face SVG and its filtered image or stroke.
+    if (!cardKey) {
+        group=svg('g',{filter:`url(#${id})`});
+        picture=svg('image',{preserveAspectRatio:'none'});
+        group.append(picture); optics.append(group);
+        rim=svg(state.inspector?'path':'rect',{...(shape?{d:shape}:{x:1,y:1,width:w-2,height:h-2,rx:state.control ? Math.max(0,state.radius-1) : (h-2)/2}),fill:'none',stroke:'white','stroke-width':2,'stroke-opacity':.6,'data-rim':''});
+        optics.append(rim);
+        state.surface.append(optics);
+    }
     if(state.useNative) {
         const registry=svg('svg',{width:0,height:0,'aria-hidden':true});
         registry.style.cssText='position:absolute;pointer-events:none';registry.append(defs);document.body.append(registry);
-        state.registry=registry;group.style.display='none';
+        state.registry=registry;
+        if(group) group.style.display='none';
     }
-    Object.assign(state,{finish,bandMap,finishFit:state.finishKey,optics,filter:graph,group,picture,rim,fields,mapTuning:"",size:`${w}:${h}:${state.depth}:${state.squircle}:${state.packed}:${state.edgeContrast}:${state.radius}`});
-    state.surface.style.clipPath=state.inspector?`path('${shape}')`:`inset(0 round ${state.rounding})`;
-    state.surface.style.borderRadius=state.inspector?'0':state.rounding;
+    Object.assign(state,{finish,bandMap,finishFit:state.finishKey,optics,filter:graph,group,picture,rim,fields,mapTuning:"",size});
+    clipSurface(state,shape);
 }
 function paint(state) {
     const {element}=state;
@@ -643,7 +666,12 @@ function sourceFor(state,box) {
     if (!state.refract || (state.renderer && state.useNative) ||
         state.transparency.matches || state.contrast.matches || state.forced.matches) return null;
     if (state.scene && !state.webglFailed) {
-        try { return state.scene.sample(box); }
+        try {
+            // A bounded scene can defer to normal picture discovery outside
+            // its own region. Explicit null still requests CSS frost.
+            const sample=state.scene.sample(box);
+            if (sample!==undefined) return sample;
+        }
         catch { state.webglFailed=true; }
     }
     return backdropFor(state.element,!state.inspector,box);
@@ -717,7 +745,7 @@ function render(state, geometry) {
     const maxWidth=chrome==='appbar' ? 1920 : 800;
     const maxHeight=chrome==='sidebar' || element.parentElement?.parentElement?.hasAttribute('data-neo-sidebar')
         ? 1200 : state.panel ? 640 : 260;
-    const oversized=w>maxWidth || h>maxHeight || w*h>180000;
+    const oversized=w>maxWidth || h>maxHeight || w*h>maxLensArea;
     // Start tracking before the first overlap. Reuse the scroll task and
     // picture texture, and release the animation as soon as the slide ends.
     if (state.slide) {
@@ -737,8 +765,14 @@ function render(state, geometry) {
     // Both inspection and fixed navigation sample still artwork with the same
     // GPU shader. Retain its texture while temporarily outside the artwork.
     if(source && !state.webglFailed) {
-        if(state.pictureSource!==source.image){removePicture(state);state.pictureSource=source.image;}
-        state.pictureLens ||= createPictureLens(surface,source.image,state.changed);
+        // A scrolling bar can cross image and HTML sources on the same
+        // surface. Keep its output canvas and exchange only the texture.
+        const bar=chrome==='appbar';
+        if (state.pictureSource!==source.image) {
+            if (!bar) removePicture(state);
+            state.pictureSource=source.image;
+        }
+        state.pictureLens ||= createPictureLens(surface,source.image,state.changed,chrome==='card',bar);
         if(state.pictureLens?.draw(state,source)) {
             if(state.optics || state.registry)removeOptics(state);
             const shapeKey=`${w}:${h}:${state.squircle}`;
@@ -770,15 +804,39 @@ function render(state, geometry) {
         removeOptics(state);status(state,'frost','CSS frost · outside the artwork');return;
     }
     try {
-        if (state.finishFit!==state.finishKey || state.size!==`${w}:${h}:${state.depth}:${state.squircle}:${state.packed}:${state.edgeContrast}:${state.radius}`) makeOptics(state,w,h);
+        const size=`${w}:${h}:${state.depth}:${state.squircle}:${state.packed}:${state.edgeContrast}:${state.radius}`;
         const tuning=[state.bend,state.zoom,state.dispersion,state.lensBlur,state.saturation].join(':');
-        if (state.tuning!==tuning) {
+        const cardKey=chrome==='card' && state.useNative && state.packed &&
+            element.parentElement.parentElement?.dataset.neoCard==='Liquid' &&
+            [size,tuning,state.finishKey,devicePixelRatio].join('|');
+        const entry=cardKey && cardFilters.get(cardKey);
+        if (entry) {
+            if (state.cardFilter!==entry) {
+                removeOptics(state);
+                state.cardFilter=entry;
+                state.registry=entry.registry;
+                entry.refs++;
+                clipSurface(state);
+            }
+        } else if (cardKey || state.cardFilter || state.finishFit!==state.finishKey || state.size!==size) {
+            // Never edit a shared graph when just one card changes treatment.
+            makeOptics(state,w,h,size,cardKey);
+        }
+        if (!entry && state.tuning!==tuning) {
             const mapTuning=[state.bend,state.zoom,state.dispersion].join(':');
             if(state.mapTuning!==mapTuning) {
                 if (state.packed) {
-                    const map = packedMap(state.size+':'+mapTuning,state.fields,w,h,state.bend,state.zoom);
+                    const cardRim = chrome==='card' ? Math.max(state.radius,state.depth*h/2) : 0;
+                    const map = packedMap(state.size+':'+mapTuning,state.fields,w,h,state.bend,state.zoom,cardRim);
                     attribute(state.filter.querySelector('[data-map]'),'href',map.url);
                     attribute(state.filter.querySelector('feDisplacementMap'),'scale',map.scale);
+                    if (cardKey) {
+                        // Retain the full displacement and Gaussian sampling margin.
+                        const pad=Math.ceil(Math.abs(map.scale)/2+3*state.lensBlur)+2;
+                        const x=Math.min(w/2,pad), y=Math.min(h/2,pad);
+                        for (const [name,value] of Object.entries({x:-x,y:-y,width:w+2*x,height:h+2*y}))
+                            attribute(state.filter,name,value);
+                    }
                 } else {
                     const pictures=rasterMaps(state.fields,w,h,state.bend,state.zoom,state.dispersion);
                     state.filter.querySelectorAll('[data-map]').forEach((node,k)=>attribute(node,'href',pictures[k]));
@@ -789,13 +847,18 @@ function render(state, geometry) {
             state.filter.querySelector('[data-saturation]').setAttribute('values',state.saturation/100);
             state.filter.querySelector('[data-frost]').setAttribute('stdDeviation',state.lensBlur);
             const id=`neo-glass-lens-${state.id}-${++state.revision}`;
-            state.filter.id=id; state.group.setAttribute('filter',`url(#${id})`);
+            state.filter.id=id; state.group?.setAttribute('filter',`url(#${id})`);
             state.tuning=tuning;
         }
         if(state.useNative) {
-            setBackdrop(state,`url("#${state.filter.id}")`+state.finish);
+            const css=entry ? entry.css : `url("#${state.filter.id}")`+state.finish;
+            if (cardKey && !entry) {
+                state.cardFilter={key:cardKey,registry:state.registry,css,refs:1};
+                cardFilters.set(cardKey,state.cardFilter);
+            }
+            setBackdrop(state,css);
             attribute(element,'data-glass-renderer','native-svg-backdrop');
-            attribute(state.rim,'stroke-opacity',Math.min(1,rimLight(element)));
+            if (!cardKey) attribute(state.rim,'stroke-opacity',Math.min(1,rimLight(element)));
             status(state,'enhanced','Native SVG backdrop · browser-synchronised scrolling',!!state.crystal);
             return;
         }
@@ -826,7 +889,7 @@ function renderCompound(state,solid,source) {
         status(state,'enhanced','Compound lens · paused outside view');
         return;
     }
-    if(!state.enhanced||solid||!source||source.offsetWidth*source.offsetHeight>180000){
+    if(!state.enhanced||solid||!source||source.offsetWidth*source.offsetHeight>maxLensArea){
         releaseContent(state);removeOptics(state);
         status(state,solid?'solid':'frost',solid?'Solid surface · accessibility preference':'CSS frost · compound content unfiltered');return;
     }

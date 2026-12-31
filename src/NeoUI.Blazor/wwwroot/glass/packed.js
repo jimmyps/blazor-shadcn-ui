@@ -28,13 +28,19 @@ const cache = new Map();
 let bytes = 0;
 const budget = 2 * 1024 * 1024;
 
-export function packedMap(key, fields, w, h, bend, zoom) {
+export function packedMap(key, fields, w, h, bend, zoom, cardRim = 0) {
     if (cache.has(key)) return cache.get(key);
-    if (typeof fields === 'function') fields = fields();
-    const offsets = new Float32Array(w * h * 2);
+    // At unit zoom a rounded card has four mirrored corners, constant
+    // straight edges and a neutral interior. Fit one corner plus one sample
+    // on either straight edge, preserving the original coordinate system.
+    const corner = typeof fields === 'function' && zoom === 1 && cardRim > 0 ? Math.ceil(cardRim) + 1 : 0;
+    const cols = corner ? Math.min(corner, Math.ceil(w/2)) : w;
+    const rows = corner ? Math.min(corner, Math.ceil(h/2)) : h;
+    if (typeof fields === 'function') fields = fields(cols, rows);
+    const offsets = new Float32Array(cols * rows * 2);
     const magnification = 1 - 1 / zoom;
     let peak = 0;
-    for (let i = 0; i < w * h; i++) {
+    for (let i = 0; i < cols * rows; i++) {
         for (let axis = 0; axis < 2; axis++) {
             const pixel = (fields[axis][i] * bend + fields[axis+2][i] * magnification) * (axis ? h : w);
             offsets[i * 2 + axis] = pixel;
@@ -47,11 +53,33 @@ export function packedMap(key, fields, w, h, bend, zoom) {
     const ctx = canvas.getContext('2d');
     const map = ctx.createImageData(w, h);
     const scale = peak * 2;
-    for (let i = 0; i < w * h; i++) {
-        map.data[4*i] = Math.round(127.5 + offsets[2*i] * 255 / (scale || 1));
-        map.data[4*i+1] = Math.round(127.5 + offsets[2*i+1] * 255 / (scale || 1));
-        if (fields[4]) map.data[4*i+2] = fields[4][i];
-        map.data[4*i+3] = 255;
+    const pixel = (dst, src, sx, sy) => {
+        map.data[4*dst] = Math.round(127.5 + sx * offsets[2*src] * 255 / (scale || 1));
+        map.data[4*dst+1] = Math.round(127.5 + sy * offsets[2*src+1] * 255 / (scale || 1));
+        if (fields[4]) map.data[4*dst+2] = fields[4][src];
+        map.data[4*dst+3] = 255;
+    };
+    if (corner) {
+        // Flip signed offsets before rounding. Even a zero displacement
+        // encodes as 128 on both sides, so subtracting from 255 is lossy.
+        const rgba = new Uint32Array(map.data.buffer);
+        for (let y = 0; y < rows; y++) {
+            const top = y*w, bottom = (h-1-y)*w;
+            for (let x = 0; x < cols; x++) {
+                const src = y*cols+x;
+                pixel(top+x, src, 1, 1);
+                pixel(top+w-1-x, src, -1, 1);
+                pixel(bottom+x, src, 1, -1);
+                pixel(bottom+w-1-x, src, -1, -1);
+            }
+            rgba.fill(rgba[top+cols-1], top+cols, top+w-cols);
+            rgba.fill(rgba[bottom+cols-1], bottom+cols, bottom+w-cols);
+        }
+        for (let y = rows; y < h-rows; y++) {
+            rgba.copyWithin(y*w, (rows-1)*w, rows*w);
+        }
+    } else {
+        for (let i = 0; i < w * h; i++) pixel(i, i, 1, 1);
     }
     ctx.putImageData(map, 0, 0);
     const entry = { url: canvas.toDataURL(), scale };
@@ -83,18 +111,18 @@ const profile = Array.from({length:256}, (_, i) => {
     return Math.tan(incident-Math.asin(Math.sin(incident)/1.5))*(.6+surface);
 });
 const maximum = Math.max(...profile);
-export function maps(w, h, depth, exponent, radius = h / 2, contrast = 0) {
-    const data=Array.from({length:4},()=>new Float32Array(w*h));
+export function maps(w, h, depth, exponent, radius = h / 2, contrast = 0, cols = w, rows = h) {
+    const data=Array.from({length:4},()=>new Float32Array(cols*rows));
     // The displacement map has a spare blue channel. Use it as a soft
     // mask for the outer part of the bezel without another image upload.
-    if (contrast) data.push(new Uint8Array(w*h));
+    if (contrast) data.push(new Uint8Array(cols*rows));
     const band=depth*h/2,reach=3.2*band;
-    for (let row=0;row<h;row++) for (let col=0;col<w;col++) {
+    for (let row=0;row<rows;row++) for (let col=0;col<cols;col++) {
         const x=col+.5-w/2,y=row+.5-h/2,at=edge(x,y,w,h,exponent,radius);
         const t=Math.min(1,Math.max(0,-at.distance/band));
         const index=t*255, low=Math.floor(index);
         const amount=at.distance<0 && -at.distance<band ? (profile[low]+(profile[Math.min(255,low+1)]-profile[low])*(index-low))/maximum : 0;
-        const offset=row*w+col;
+        const offset=row*cols+col;
         data[0][offset]=-at.nx*amount*band/w;data[1][offset]=-at.ny*amount*band/h;
         if (contrast) {
             const u=Math.max(0,1-t*(contrast<0 ? 3 : 1.25));

@@ -57,6 +57,10 @@ Standard exposes the fill, accent mix and bottom border width. Set `ShowBorder="
 
 Native SVG follows the browser backdrop. For WebGL 2, place the sticky header and local pictures in the same scroll container and mark each source with `data-glass-backdrop="local"`. The renderer reuses the picture texture as the crop moves. Over ordinary page content without a registered picture it uses CSS frost. Shallow AppBars allow up to 1920 CSS pixels of width within the existing 180,000 pixel area limit. Reduced transparency, increased contrast and forced colors use a solid surface.
 
+**Regional capture (experimental)** starts enabled under Navigation in [Application](/experiments/neoui?demo=application) and [Pill & toolbar](/experiments/neoui?demo=bars). Auto keeps native SVG backdrop displacement where available. When Auto uses WebGL 2, the horizontal bars use the registered store scene over text and artwork. On a native SVG browser, choose WebGL 2 under Refraction to try it explicitly. Clear the checkbox to compare picture-only WebGL at the same position. CSS only and accessibility settings still take priority. The Sidebar retains its usual path.
+
+The Lab supplies a [bounded store scene](glass-application-bench.md#p6d--full-scroll-range) for the overview, print list, later captions and space below the final print. Scroll past **Top prints** to the bottom and back. The bars use the original picture texture over artwork and share cached sections when crossing text. The adapter keeps at most two sections within a 4.5 million pixel budget. Unsupported regions and oversized captures keep their fallback. The option is local to the Lab and excluded from theme CSS exports.
+
 Run `node --test tests/browser/materials-appbar.spec.mjs` with `NEOUI_DEMO_URL` set to the running demo. Set `NEOUI_WEBKIT=1` to repeat in WebKit.
 
 ### Sidebars
