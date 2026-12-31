@@ -44,7 +44,7 @@
         <div class="store-header-stack">
             @if (Pills)
             {
-                <SidebarPillNav Class="store-pills" style="@PillStyle" InteractionMode="InteractionMode.Browser">
+                <SidebarPillNav Class="store-pills" style="@PillStyle" InteractionMode="@(Mode ?? InteractionMode.Browser)">
                     <ChildContent>
                         <SidebarPillNavItem AsChild>
                             <SplitButton DropdownContentClass="store-pill-menu" AriaLabel="Overview" DropdownAriaLabel="Workspace menu" Size="ButtonSize.Icon"
@@ -135,7 +135,7 @@
                         <button class="store-wordmark" aria-label="Back to top" @onclick="Restart">Northlight</button>
                     </TitleContent>
                     <RightContent>
-                        <DropdownMenu InteractionMode="InteractionMode.Browser">
+                        <DropdownMenu InteractionMode="@(Mode ?? InteractionMode.Browser)">
                             <DropdownMenuTriggerPrimitive class="store-avatar" aria-label="Store profile" @onfocus="Pause">JD</DropdownMenuTriggerPrimitive>
                             <DropdownMenuContent>
                                 <DropdownMenuItem OnClick="ShowUpdates" Class="gap-2"><LucideIcon Name="bell" Size="16" /> Notifications</DropdownMenuItem>
@@ -269,6 +269,7 @@
 </div>
 
 @code {
+    [Parameter] public InteractionMode? Mode { get; set; }
     [CascadingParameter] private SidebarContext Navigation { get; set; } = default!;
     [Parameter] public SidebarTreatment Side { get; set; }
     [Parameter] public string? SideStyle { get; set; }

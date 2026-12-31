@@ -16,7 +16,7 @@
                 }
             </select>
         </label>
-        <span>@Theme.Name</span>
+        <span data-host="@(OperatingSystem.IsBrowser() ? "WebAssembly" : "Server")" data-interaction="@Mode">@Theme.Name</span>
         <AppProvider Material="@Theme.Material">
             <CascadingValue Name="StyleVariant" Value="@Theme.StyleVariant">
                 <section @key="Scene" class="studio-scene neo-card-lighting-sm" style="height:440px"
@@ -25,8 +25,9 @@
                     @if (Scene is "application" or "bars")
                     {
                         <SidebarProvider DefaultOpen="@(!Pills)" CollapsedMode="@(Pills ? SidebarCollapsedMode.Pill : SidebarCollapsedMode.Icon)"
-                                         Variant="SidebarVariant.Inset" HeightClass="store-shell" CookieKey="@null" InteractionMode="InteractionMode.Blazor">
-                            <ApplicationStudio Pills="Pills" Tools="ApplicationStudio.ToolLayout.Split" Labels="ApplicationStudio.ToolLabels.Icons"
+                                         Variant="SidebarVariant.Inset" HeightClass="store-shell" CookieKey="@null" InteractionMode="@(Mode ?? InteractionMode.Blazor)">
+                            <ApplicationStudio Mode="Mode" RegionalCapture="@(Mode.HasValue && Theme.Material == MaterialPreset.Liquid)"
+                                               Pills="Pills" Tools="ApplicationStudio.ToolLayout.Split" Labels="ApplicationStudio.ToolLabels.Icons"
                                                Treatment="AppBarTreatment.Floating" Side="SidebarTreatment.Floating"
                                                SideStyle="@(Theme.Material == MaterialPreset.Liquid ? FloatingSide.Variables(Dark) : null)" />
                         </SidebarProvider>
@@ -41,7 +42,7 @@
                                 @switch (Scene)
                                 {
                                     case "dashboard": <DashboardStudio Liquid="true" /> break;
-                                    case "settings": <SettingsStudio Liquid="true" /> break;
+                                    case "settings": <SettingsStudio Mode="Mode" Liquid="true" /> break;
                                     case "table": <DataTableStudio /> break;
                                     case "writing": <WritingStudio /> break;
                                 }
@@ -61,6 +62,14 @@
 @code {
     [SupplyParameterFromQuery(Name = "preset")] public string? Preset { get; set; }
     [SupplyParameterFromQuery(Name = "dark")] public bool Dark { get; set; }
+    // Only the interaction benchmark overrides the mixed per-control defaults.
+    [SupplyParameterFromQuery(Name = "interaction")] public string? Interaction { get; set; }
+    private InteractionMode? Mode => Interaction switch
+    {
+        "browser" => InteractionMode.Browser,
+        "blazor" => InteractionMode.Blazor,
+        _ => null
+    };
     private readonly StudioSettings FloatingSide = new(MaterialPreset.Liquid, StudioSurface.SideFloating);
     private ThemePreset Theme => Preset == "liquid" ? ThemePreset.Liquid : ThemePreset.Luma;
     private static readonly string[] Scenes = ["application", "bars", "dashboard", "settings", "forms", "table", "writing", "dialogs"];

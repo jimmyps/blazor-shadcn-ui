@@ -1,15 +1,20 @@
 <div class="store-settings">
+    @if (Mode.HasValue)
+    {
+        @* Only a .NET render can update these acknowledgements. *@
+        <span hidden data-orders="@Draft.Orders.ToString()" data-schedule="@Draft.Schedule" data-name="@Draft.Name"></span>
+    }
     <Card Class="store-profile">
         <h2><LucideIcon Name="store" Size="18" />Store profile</h2>
         <div class="store-fields">
             <div>
                 <label for="store-name">Store name</label>
-                <Input Id="store-name" InteractionMode="InteractionMode.Browser" @bind-Value="Draft.Name" ValueRevision="@Revision"
+                <Input Id="store-name" InteractionMode="@(Mode ?? InteractionMode.Browser)" @bind-Value="Draft.Name" ValueRevision="@Revision"
                        UpdateOn="InputUpdateMode.Input" DebounceDelay="0" Required />
             </div>
             <div>
                 <label for="store-email">Contact email</label>
-                <Input Id="store-email" Type="InputType.Email" InteractionMode="InteractionMode.Browser" @bind-Value="Draft.Email" ValueRevision="@Revision"
+                <Input Id="store-email" Type="InputType.Email" InteractionMode="@(Mode ?? InteractionMode.Browser)" @bind-Value="Draft.Email" ValueRevision="@Revision"
                        UpdateOn="InputUpdateMode.Input" DebounceDelay="0" Required />
             </div>
         </div>
@@ -18,11 +23,11 @@
         <h2><LucideIcon Name="bell" Size="18" />Order alerts</h2>
         <div class="store-row">
             <label for="store-orders">New orders<small>Notify me when a customer checks out.</small></label>
-            <Switch Id="store-orders" AriaLabel="New orders" @bind-Checked="Draft.Orders" />
+            <Switch InteractionMode="Mode" Id="store-orders" AriaLabel="New orders" @bind-Checked="Draft.Orders" />
         </div>
         <div class="store-row">
             <label for="store-stock">Low inventory<small>Flag prints with fewer than 10 copies left.</small></label>
-            <Switch Id="store-stock" AriaLabel="Low inventory" @bind-Checked="Draft.Stock" />
+            <Switch InteractionMode="Mode" Id="store-stock" AriaLabel="Low inventory" @bind-Checked="Draft.Stock" />
         </div>
     </Card>
     <Card Class="store-reports">
@@ -32,7 +37,7 @@
             @if (Liquid)
             {
                 <StudioPositioning />
-                <Select TValue="string" InteractionMode="InteractionMode.Browser" InteractionRevision="@Revision" @bind-Value="Draft.Schedule">
+                <Select TValue="string" InteractionMode="@(Mode ?? InteractionMode.Browser)" InteractionRevision="@Revision" @bind-Value="Draft.Schedule">
                     <SelectTrigger aria-labelledby="schedule-label"><SelectValue /></SelectTrigger>
                     <SelectContent>
                         @foreach (var period in Schedules)
@@ -61,6 +66,7 @@
 </div>
 
 @code {
+    [Parameter] public InteractionMode? Mode { get; set; }
     [Parameter] public bool Liquid { get; set; }
     private static readonly string[] Schedules = ["Daily", "Weekly", "Monthly", "Off"];
     private sealed record Preferences

@@ -2,6 +2,8 @@
 
 The [benchmark page](/experiments/neoui/benchmark?preset=liquid) uses the same Blazor components and sample data as the Component Lab. Open it with `?preset=luma` for the baseline. The Lab's Solid card setting alone does not select the Luma C# classes. Each benchmark page pins the preset's style variant and material for the scene and its portals. Both share the Lab palette and typography. The picker does not persist theme changes.
 
+For the four WebAssembly and Interactive Server configurations under network latency, see [P6e interaction benchmarks](glass-interactions.md).
+
 ## Reproduce
 
 Serve a Release build of NeoUI.Demo.Wasm with route fallback to index.html. Install the Playwright dependencies in `tests/browser`. Run one browser at a time from the repository root, on an otherwise idle machine.

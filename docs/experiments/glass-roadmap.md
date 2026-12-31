@@ -1,6 +1,6 @@
 # NeoUI Glass roadmap
 
-[Research and renderer decisions](glass-research.md)
+[Research and renderer decisions](glass-research.md) · [Demo shell and switcher proposal](glass-demo.md) · [Host and interaction benchmarks](glass-interactions.md)
 
 **Device milestone — qualify the floating pill on a physical iPhone.** The WebKit renderer is the newest part of the experiment. Automated checks show that the pill and inspection lens can share one HTML texture and reuse it during movement. A user can still see a late reflection or a dropped frame even when those checks pass.
 
