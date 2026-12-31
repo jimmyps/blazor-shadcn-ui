@@ -15,7 +15,7 @@
          data-disabled="@(Disabled ? "true" : null)"
          @onclick="@(_context.Browser.Enabled ? default(EventCallback<MouseEventArgs>) : EventCallback.Factory.Create<MouseEventArgs>(this, HandleClick))"
          @onclick:stopPropagation="true"
-         @onmouseenter="@(_context.Browser.Enabled ? default(EventCallback<MouseEventArgs>) : EventCallback.Factory.Create<MouseEventArgs>(this, HandleMouseEnter))"
+         @onmouseenter="@(_context.HasMountedListbox || _context.Browser.Enabled ? default(EventCallback<MouseEventArgs>) : EventCallback.Factory.Create<MouseEventArgs>(this, HandleMouseEnter))"
          @attributes="AdditionalAttributes">
         @ChildContent
     </div>

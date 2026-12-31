@@ -56,11 +56,14 @@ for (const mode of ['blazor', 'browser']) {
                 await active('Off');
                 await page.keyboard.press('Home');
                 await active('Daily');
-                if (mode === 'browser') {
-                    await page.getByRole('option',{name:'Weekly',exact:true}).hover();
-                    await active('Weekly');
-                    await page.getByRole('option',{name:'Daily',exact:true}).hover();
-                    await active('Daily');
+                // Hover shares the keyboard cursor. It must neither commit a
+                // choice nor leave a second row highlighted on a mounted list.
+                for (const text of ['Weekly','Daily']) {
+                    await page.getByRole('option',{name:text,exact:true}).hover();
+                    await active(text);
+                    assert.deepEqual(await list.locator('[role=option][data-focused=true]').allTextContents()
+                        .then(values=>values.map(value=>value.trim())),[text]);
+                    assert.equal(await page.locator('[data-schedule]').getAttribute('data-schedule'),'Weekly');
                 }
                 assert.equal(await list.evaluate(el=>el.focusCalls),calls,'navigation keeps listbox focus');
                 await page.keyboard.press(commit?'Enter':'Escape');

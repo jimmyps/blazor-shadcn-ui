@@ -398,8 +398,26 @@ export async function watchSelect(wrapper, bridge) {
             await bridge.invokeMethodAsync('HandleClickOutside');
         }
     };
+    // Use the same active descendant as keyboard navigation. Hover must not
+    // scroll the list, invoke a value callback or rerender the portal.
+    const hover = event => {
+        if (!visible || event.pointerType === 'touch') return;
+        const item = event.target.closest('[role="option"]');
+        if (!item || item.closest('[role="listbox"]') !== list || item.contains(event.relatedTarget) ||
+            item.matches('[aria-disabled="true"],[data-disabled="true"]') ||
+            list.getAttribute('aria-activedescendant') === item.id) return;
+        for (const previous of list.querySelectorAll('[role="option"][data-focused="true"]'))
+            previous.dataset.focused = 'false';
+        item.dataset.focused = 'true';
+        list.setAttribute('aria-activedescendant', item.id);
+    };
+    list.addEventListener('pointerover', hover);
     const observer = new MutationObserver(sync);
     observer.observe(wrapper, { attributeFilter: ['data-neo-browser-config'] });
     await sync();
-    return { dispose() { observer.disconnect(); reset(); } };
+    return { dispose() {
+        list.removeEventListener('pointerover', hover);
+        observer.disconnect();
+        reset();
+    } };
 }

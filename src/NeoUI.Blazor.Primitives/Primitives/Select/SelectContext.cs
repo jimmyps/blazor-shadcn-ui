@@ -54,6 +54,8 @@ public class SelectContext<TValue> : PrimitiveContextWithEvents<SelectState<TVal
     public bool IsBrowserInteraction => Browser.Enabled;
     internal void RefreshBrowserValue() => NotifyStateChanged();
     internal BrowserFloatingState Browser { get; } = new();
+    // The mounted listbox already manages active descendants for keyboard navigation.
+    internal bool HasMountedListbox { get; set; }
 
     /// <summary>
     /// Callback invoked when the selected value changes.

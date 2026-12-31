@@ -1,4 +1,4 @@
-# P6e through P6g · Liquid interactions under network latency
+# P6e through P6h · Liquid interactions under network latency
 
 Use the [shared demo](glass-demo.md) on both hosts. The [benchmark page](../../demo/NeoUI.Demo.Shared/Pages/Experiments/Studio/BenchmarkStudio.razor) accepts `?preset=liquid&interaction=browser` or `?preset=liquid&interaction=blazor`. This pins the measured controls in Application and Settings. Omitting the interaction parameter preserves the older rendering benchmarks and their mixed component defaults. The rest of the gallery keeps its existing policy.
 
@@ -226,3 +226,88 @@ Run `node --test tests/browser/positioning-detach.spec.mjs` with CHROMIUM set, t
 The demo test above now covers Home and End, pointer movement in Browser mode, and the number of listbox focus calls during navigation. All four combinations passed in Chromium, including cancel, commit, reopen, focus restoration and outside-click handling. The separate visual check uses the published Server Settings page in Chromium. The first observable native Select filter and the settled filter 650 ms later agreed in both themes and both interaction modes over two opens each. All eight checks matched P6f for geometry, palette, color, clipping, renderer and SVG definitions after normalizing generated IDs. The four settled popup screenshots matched P6f pixel for pixel.
 
 This comparison covers Application and Settings. The P6f dialog timings above remain the latest separate lifecycle measurements. Physical iPhone and iPad interaction and first-frame rendering still need device verification.
+
+## P6h · Selection feedback and Server with Browser interaction
+
+The change is limited to the mounted Blazor Select. The listbox already controls the keyboard cursor locally. It now uses a delegated pointer handler for the same active descendant. This avoids sending a Blazor mouseenter event, changing shared state and rendering the portal on the way to a click. Pointer movement leaves the selected value, list scroll and DOM focus alone. Touch, disabled options and movement within one option are ignored. Selection, dismissal and binding stay with Blazor. The unmounted path retains its existing handlers. Browser interaction retains the P6g controller and positioning sequence.
+
+### What the Select timer includes
+
+The release runner measures the first visible option on open and the changed trigger text on choice. A separate Settings diagnostic traced pointer events, WebSocket sends, listbox focus, trigger focus and the popup visibility events in the page clock. It repeated four warm trials each at 0 and 200 ms added round trip per tested configuration. These instrumented runs are separate from the full release results below.
+
+- **Server using Browser interaction.** In the archived runs, opening took 182.8 ms in P6e and 222.8 ms in P6g. During the repeat, neither version sent any WebSocket frames between pressing the trigger and observing the option across 16 opens. The Browser controller handles the click, positions and focuses the panel locally. In both versions the option click updates the trigger and restores focus before the application commit. The network still affects when the application receives a choice.
+- **Server using Blazor interaction.** P6e showed the selected text without a synchronous return of focus to the trigger in all eight traces. P6g called focus on the trigger in all eight. The median call took 40.9 ms, including any pending style or layout work. On WebAssembly with Blazor that call took 63.4 ms in the P6g diagnostic. The text timer can include this work because mutation observers run at a microtask checkpoint. Delaying focus just to move this cost outside the timer would weaken the interaction.
+- **Hover traffic.** Both P6e and P6g sent a message before pointer down on each of the eight Server Blazor choices. The option's mouseenter handler propagated focus through the Select context even though keyboard navigation was already local. This is avoidable work common to both releases. It does not by itself explain the difference between versions.
+
+#### Server with Browser interaction, instrumented opening
+
+| Version | Press to click | Click to listbox focus call | Focus call | End of focus call to visible option | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| P6e | 50.4 | 33.5 | 52.7 | 74.4 | 199.1 |
+| P6g | 55.1 | 35.6 | 53.8 | 43.3 | 189.8 |
+
+Medians are in milliseconds. Each column is calculated independently. The last interval includes material initialization and browser scheduling. At 0 ms added delay P6g opened 21.9 ms later, while at 200 ms it opened 40.7 ms sooner. The earlier Server with Browser slowdown did not reproduce consistently. The traces do not establish a persistent positioning or transport penalty. The full release comparison below uses fresh P6h trials against archived P6e, P6f and P6g trials.
+
+#### Mounted Blazor Select, instrumented repeat
+
+| Host | Revision | Open | Choice text | Trigger focus call | Sends before pointer down on option |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Server | P6g | 381.4 | 257.1 | 40.9 | 8 in 8 trials |
+| Server | P6h | 363.1 | 177.4 | 38.1 | 0 in 8 trials |
+| WebAssembly | P6g | 263.6 | 154.2 | 63.4 | No circuit |
+| WebAssembly | P6h | 266.8 | 112.5 | 32.7 | No circuit |
+
+In each P6h Server trace the click still sent a commit and the trigger regained focus. The removed traffic happened before the timer started, so its effect on the measured choice interval depends on overlap with pending renders. The WebAssembly traces also show that focus cost alone can fluctuate substantially. The smaller choice times in these runs are encouraging, but the measurements cannot assign the entire change to the hover handler.
+
+#### Interleaved controls at 100 ms added RTT
+
+One Chromium process kept two independent Server demo contexts warm. The runner alternated which context was in front in a balanced order. Each revision completed eight Settings trials at 100 ms added round trip. Each trial started with the Switch and Store name actions to preserve the original focus path.
+
+| Interaction | Revision | Select open | Choice text | Choice binding |
+| --- | --- | ---: | ---: | ---: |
+| Blazor | P6g | 370.0 | 184.7 | 184.7 |
+| Blazor | P6h | 324.3 | 162.4 | 162.5 |
+| Browser | P6e | 193.9 | 34.8 | 151.9 |
+| Browser | P6g | 193.8 | 40.9 | 152.0 |
+
+Blazor choice time fell 12% in this comparison. The median click-to-focus interval fell from 140.9 to 120.2 ms while the focus call itself stayed close at 41.9 and 40.3 ms. The eight sends before option presses in P6g disappeared in P6h. The pooled opening slowdown against the archived P6g build did not recur in this comparison.
+
+Browser opening medians differed by 0.1 ms, and there were zero sends during these 16 opens. Press to click took 44.1 ms in P6e and 69.1 ms in P6g. Time after focus returned until the first visible option went the other way at 64.5 and 37.0 ms. The earlier difference is consistent with variation in local event and rendering costs. The data cannot identify one cause for the original run. Browser choice feedback was 6.1 ms slower in this control while the binding time was almost identical. Keep the P6g Browser path and avoid dropping focus restoration.
+
+### Release comparison
+
+Timings are medians in milliseconds for **P6e → P6f → P6g → P6h**. Each delay includes five trials per action. All combines the 20 trials per action. The same runner, Chromium 156, .NET 10 Release builds, Linux software graphics and 1100 × 820 viewport were used throughout. Application and Settings ran on each configuration sequentially. P6h changes the mounted Blazor option hover path. The Browser controller, positioning modules and Liquid material code are unchanged from P6g.
+
+| Host | Interaction | RTT | Select open | Choice text | Menu open | Menu Escape | Switch |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Server | Blazor | 0 | 711.1 → 748.7 → 292.1 → 343.3 | 115 → 235.5 → 250.3 → 129.1 | 85.5 → 80.5 → 114.9 → 118.3 | 35.5 → 47.1 → 30 → 64.5 | 87 → 80.1 → 37.1 → 61.6 |
+| Server | Blazor | 50 | 848.4 → 360.4 → 338.7 → 440.2 | 128.3 → 171.8 → 196 → 235 | 162.6 → 196.9 → 192.1 → 181 | 79.9 → 77.8 → 85.1 → 79.1 | 97 → 105 → 84.5 → 95.2 |
+| Server | Blazor | 100 | 756.9 → 564 → 313 → 422.1 | 157.1 → 216.9 → 254 → 164.7 | 250.1 → 264.9 → 273.5 → 262.4 | 118.3 → 124.1 → 120.9 → 123.4 | 135.1 → 142.8 → 139.6 → 141 |
+| Server | Blazor | 200 | 846.8 → 437.1 → 407.9 → 605.5 | 274.1 → 347.4 → 260.2 → 301.5 | 432.4 → 452.8 → 457.5 → 460.7 | 221.4 → 221.1 → 221.6 → 225.6 | 227.5 → 261.1 → 229.8 → 234.5 |
+| Server | Blazor | All | 840 → 496.9 → 337.6 → 447.6 | 152.3 → 251.8 → 253.3 → 191.8 | 203.8 → 237.6 → 249.1 → 246.9 | 102.9 → 115.3 → 118.5 → 110 | 112.9 → 122.3 → 116.9 → 124.1 |
+| Server | Browser | 0 | 184 → 199.5 → 214 → 196.1 | 29.2 → 41.9 → 45.4 → 43.7 | 56.9 → 58.3 → 46.7 → 68.8 | 23.9 → 27.6 → 30 → 48.7 | 6 → 7.7 → 6.1 → 6.8 |
+| Server | Browser | 50 | 293.5 → 209.7 → 264.1 → 248.6 | 35.6 → 40.1 → 48.3 → 41.4 | 64.6 → 60.1 → 62.7 → 87.7 | 34.4 → 30.7 → 33.6 → 60 | 4.2 → 6.6 → 5.8 → 5 |
+| Server | Browser | 100 | 181.7 → 192.9 → 229.5 → 193.7 | 45.2 → 47.9 → 42.6 → 38.6 | 63.7 → 90 → 48.8 → 67.9 | 40.1 → 81.2 → 29.2 → 39.9 | 6 → 7.6 → 4.5 → 6.9 |
+| Server | Browser | 200 | 171.6 → 264.1 → 203.2 → 217.5 | 46.3 → 47.9 → 58.4 → 63.2 | 42.1 → 67.1 → 80.6 → 47 | 32.1 → 77.9 → 46.6 → 30.9 | 4.5 → 10.7 → 6.4 → 5.1 |
+| Server | Browser | All | 182.8 → 230.9 → 222.8 → 201.9 | 39.2 → 44.5 → 48.2 → 44.1 | 59.5 → 65.4 → 54 → 59.9 | 33.4 → 31.2 → 33.5 → 43.8 | 5.5 → 7.3 → 6 → 5.8 |
+| WebAssembly | Blazor | 0 | 238.7 → 263.3 → 268 → 232.4 | 132.5 → 105.2 → 158 → 117.3 | 166.1 → 72.9 → 90.7 → 79.5 | 64.5 → 56.6 → 85.8 → 83.8 | 97 → 76.2 → 67.5 → 60.4 |
+| WebAssembly | Blazor | 50 | 219.7 → 264.7 → 255 → 207.6 | 99.6 → 79.5 → 85.7 → 105 | 131.1 → 76.7 → 60.4 → 73.1 | 46.3 → 59.3 → 56.6 → 57.3 | 80.2 → 69.9 → 68.4 → 71.4 |
+| WebAssembly | Blazor | 100 | 244.5 → 199.4 → 220.3 → 192.2 | 74.3 → 88.6 → 138.1 → 84.4 | 103.4 → 67.4 → 66.4 → 77.4 | 44.3 → 57.4 → 58.4 → 51.4 | 71.9 → 50.2 → 64.6 → 63.1 |
+| WebAssembly | Blazor | 200 | 210.2 → 225.3 → 161 → 235.6 | 77 → 93.5 → 119.3 → 67.2 | 232.5 → 66.5 → 66.8 → 83 | 51 → 47.7 → 42.6 → 50.7 | 49.6 → 56.6 → 56 → 59.7 |
+| WebAssembly | Blazor | All | 222.5 → 227.1 → 195.7 → 218.9 | 89 → 91.6 → 113.2 → 91.2 | 143.3 → 70.2 → 68.8 → 78.5 | 49.8 → 53.3 → 57.5 → 54.5 | 73.7 → 62.2 → 65.6 → 60.6 |
+| WebAssembly | Browser | 0 | 230.3 → 263.4 → 142.1 → 168 | 44.7 → 67.1 → 44.6 → 46.5 | 49.2 → 61.4 → 55.4 → 51.2 | 68.6 → 81.3 → 67.7 → 76 | 40.2 → 70.4 → 36.7 → 39.9 |
+| WebAssembly | Browser | 50 | 249.9 → 229.3 → 170.4 → 174.3 | 45.2 → 41 → 44 → 38.2 | 57.2 → 43.3 → 44.7 → 39.8 | 74.6 → 68.8 → 91.1 → 77.1 | 47.4 → 70.2 → 42 → 39.1 |
+| WebAssembly | Browser | 100 | 183.4 → 310.7 → 211.9 → 169.8 | 40.7 → 48.4 → 49.7 → 45.8 | 49.4 → 47.1 → 46.3 → 48.8 | 63.9 → 77.7 → 80.4 → 85.7 | 57.8 → 46.5 → 57.7 → 46.7 |
+| WebAssembly | Browser | 200 | 208.4 → 265.2 → 201.6 → 161.2 | 35.3 → 55.9 → 36.2 → 34.7 | 47.6 → 45.5 → 51 → 44.6 | 94.1 → 89.2 → 114.5 → 95 | 43.6 → 59.4 → 44.5 → 46.1 |
+| WebAssembly | Browser | All | 208.8 → 260.4 → 180.1 → 168.9 | 43.3 → 47.3 → 43.5 → 41.7 | 49.3 → 48.2 → 48.6 → 47.8 | 76.4 → 82.6 → 89.1 → 82.8 | 46.7 → 48.3 → 44.4 → 43 |
+
+### Interpretation and checks
+
+- **Server with Blazor interaction.** Compared with P6g the pooled median choice time fell 24% from 253.3 to 191.8 ms, while the opening time rose 33% from 337.6 to 447.6 ms. Choice feedback was still slower than P6e. At 200 ms added delay the new trigger text took 301.5 ms, up from 260.2 ms in P6g. This workload still requires a round trip for the commit.
+- **WebAssembly with Blazor interaction.** Choice feedback improved 19% against P6g to 91.2 ms, close to P6e and P6f. Opening rose 12% from 195.7 to 218.9 ms. There are no remote application calls in this host.
+- **Browser interaction.** Server opening still took 19.1 ms longer than archived P6e. WebAssembly was 39.9 ms faster than archived P6e. The P6h run changed on both hosts even with the same Browser controller. Avoid assigning differences across sessions to the hover change. The median Server Browser choice was shown at 44.1 ms and confirmed in the binding at 145.8 ms.
+- **Application.** All 80 AppBar Escape trials restored focus. All 384 sampled steps in 16 scroll sweeps kept the native SVG backdrop. The Server sweeps sent zero frames. Median callback intervals per sweep ranged from 50 to 100 ms. This is a software graphics measurement, with no physical iPhone or iPad qualification.
+
+Use the reproduction command above for the full comparison and run the demo regression test against both hosts. The test now checks Home and End, pointer moves, exactly one active row, unchanged binding on hover, keyboard commit and dismissal, reopening, outside click and focus restoration. The isolated pointer fixture also covers touch, pen, disabled options, nested labels, scrolling and disposal in Chromium and WebKit.
+
+All four demo combinations passed in Chromium. Four Server Select popup screenshots in light and dark mode across both interaction modes matched P6g pixel for pixel. Across eight opens, the first observable native filter and its settled state agreed on bounds, clipping, palette, color and SVG definitions after normalizing IDs. These checks cover the tested Select scenarios. Dialog lifecycle timings remain those from P6f.

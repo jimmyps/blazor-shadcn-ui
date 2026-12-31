@@ -116,6 +116,11 @@
         };
     }
 
+    protected override void OnParametersSet()
+    {
+        if (_context != null) _context.HasMountedListbox = ForceMount;
+    }
+
     protected override void OnInitialized()
     {
         if (_context == null)
