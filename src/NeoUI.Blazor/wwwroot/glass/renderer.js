@@ -208,11 +208,11 @@ function readPaint(color) {
 
 // Only take over the tint when the renderer covers the entire face. Cache
 // the resolved color across scroll crops until the theme or contrast changes.
-function fitMaterial(state,covered) {
+function fitMaterial(state,covered,color) {
     if (!state.paintDirty && state.covered===covered) return;
     state.covered=covered;
     state.paintDirty=false;
-    const paint=covered && (state.adaptiveRim || state.tintContrast) && readPaint(getComputedStyle(state.surface).color);
+    const paint=covered && (state.adaptiveRim || state.tintContrast) && readPaint(color ?? getComputedStyle(state.surface).color);
     state.crystal=paint && state.adaptiveRim ? {...state.adaptiveRim,paint} : null;
     if (!state.crystal) state.mask=null;
 
@@ -618,7 +618,7 @@ function makeOptics(state,w,h,size,cardKey) {
     Object.assign(state,{finish,bandMap,finishFit:state.finishKey,optics,filter:graph,group,picture,rim,fields,mapTuning:"",size});
     clipSurface(state,shape);
 }
-function paint(state) {
+function paint(state, geometry) {
     const {element}=state;
     const active=!state.control && element.querySelector('[aria-current="location"]');
     if (active) {
@@ -626,7 +626,7 @@ function paint(state) {
         if(element.style.getPropertyValue('--active-left')!==left)element.style.setProperty('--active-left',left);
         if(element.style.getPropertyValue('--active-width')!==width)element.style.setProperty('--active-width',width);
     }
-    render(state);
+    render(state, geometry);
     state.overlay?.refreshLayout();
     state.selectionController?.update(state);
 }
@@ -724,7 +724,7 @@ function render(state, geometry) {
         state.radius=state.panel ? Math.min(19,w/2,h/2) : h/2;
         if (state.control) {
             // Respect the actual theme radius, including icon-only and square controls.
-            const corner=getComputedStyle(element.hasAttribute("data-panel") ? element.parentElement : element).borderTopLeftRadius;
+            const corner=geometry?.corner ?? getComputedStyle(element.hasAttribute("data-panel") ? element.parentElement : element).borderTopLeftRadius;
             const px=parseFloat(corner)*(corner.endsWith('%') ? Math.min(w,h)/100 : 1);
             state.radius=Math.min(px || 0,w/2,h/2);
             state.rounding=state.radius+'px';
@@ -761,7 +761,7 @@ function render(state, geometry) {
         return;
     }
     if (state.control && (state.paintDirty || state.finishKey || state.adaptiveRim || state.tintContrast))
-        fitMaterial(state,state.useNative || !!source?.contained || !!source?.live);
+        fitMaterial(state,state.useNative || !!source?.contained || !!source?.live,geometry?.color);
     // Both inspection and fixed navigation sample still artwork with the same
     // GPU shader. Retain its texture while temporarily outside the artwork.
     if(source && !state.webglFailed) {
@@ -931,6 +931,14 @@ export function mount(element, options={}, features) {
     state.inDialog=state.control && !!element.closest('[data-neo-dialog=Liquid].neo-dialog-motion');
     if (state.inDialog && element.hasAttribute('data-dialog'))
         state.dialog=element.parentElement.parentElement;
+    // Opening a floating panel already required layout for positioning and
+    // focus. Read its box, corner and tint together before any face writes.
+    // Native backdrop filters need no external source for this first paint.
+    const panelGeometry = options.panel && element.hasAttribute('data-panel') &&
+        options.renderer === 'auto' && nativeBackdrop() ? {
+            box: lensBounds(state), corner: getComputedStyle(element.parentElement).borderTopLeftRadius,
+            color: getComputedStyle(state.surface).color, source: null
+        } : null;
     appearance(state,options);instances.set(id,state);mounted.set(element,id);
     if (options.interactive) state.releasePress = mountButtonPress(element.closest('button'), element);
     state.changed=()=>paint(state);
@@ -1033,7 +1041,7 @@ export function mount(element, options={}, features) {
         const panel=element.closest('[data-neo-edge]');
         state.slide=panel?.getAnimations().find(a=>a.animationName==='neo-edge-enter');
     }
-    paint(state);return id;
+    paint(state, panelGeometry);return id;
 }
 export function refresh(id) { instances.get(id)?.task.wake(); }
 export function update(id,options={}) {

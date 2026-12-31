@@ -412,14 +412,14 @@ export function applyPosition(floating, position, makeVisible = false) {
 
 // ResizeObserver delivery must not contain layout writes. Scroll, ancestor resize
 // and layout-shift updates retain their immediate callback path in both modes.
-function observePosition(lib, reference, floating, update, options) {
+function observePosition(lib, reference, floating, update, options, updateOnSubscribe = false) {
   let frame = null, disposed = false;
   // A queued observer can outlive its DOM anchor before async owner disposal.
   // Preserve initial-position validation, but don't position a detached pair.
   const canUpdate = () => !disposed && isElementReady(reference?.contextElement ?? reference) && isElementReady(floating);
-  // Floating UI calls back synchronously when subscribing. The caller has
-  // already positioned this pair. Only subsequent changes need a new layout.
-  let subscribing = true;
+  // Browser controllers rely on Floating UI's immediate callback. Blazor
+  // already applied its initial position before subscribing.
+  let subscribing = !updateOnSubscribe;
   const cleanup = lib.autoUpdate(reference, floating, () => {
     if (!subscribing && canUpdate()) void update();
   }, { elementResize: false });
@@ -460,9 +460,10 @@ function observePosition(lib, reference, floating, update, options) {
  * @param {HTMLElement} reference - Reference element
  * @param {HTMLElement} floating - Floating element
  * @param {Object} options - Positioning options
+ * @param {Object} setup - Whether placement is already applied and whether to update on subscription
  * @returns {Object} Disposable object with id and apply() method for cleanup
  */
-export async function autoUpdate(reference, floating, options = {}, positioned = false) {
+export async function autoUpdate(reference, floating, options = {}, { positioned = false, updateOnSubscribe = false } = {}) {
   try {
     const lib = await loadFloatingUI();
 
@@ -474,7 +475,7 @@ export async function autoUpdate(reference, floating, options = {}, positioned =
     if (!positioned) await update();
 
     // Set up auto-update - this returns a cleanup function
-    const cleanupFunc = observePosition(lib, reference, floating, update, options);
+    const cleanupFunc = observePosition(lib, reference, floating, update, options, updateOnSubscribe);
 
     // Store cleanup function in registry with unique ID
     const id = cleanupIdCounter++;

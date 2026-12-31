@@ -116,7 +116,7 @@ export function createController(floating, initialOptions, initialPosition, brid
         if (options.kind === 'select') {
             if (focused?.id) content.setAttribute('aria-activedescendant', focused.id);
             else content.removeAttribute('aria-activedescendant');
-            content.focus({ preventScroll: true });
+            if (doc.activeElement !== content) content.focus({ preventScroll: true });
         } else focused?.focus({ preventScroll: true });
         focused?.scrollIntoView({ block: 'nearest' });
     };
@@ -189,7 +189,7 @@ export function createController(floating, initialOptions, initialPosition, brid
             const result = await positioning.computePosition(positionReference(), floating, positionOptions());
             if (disposed || !opened || version !== generation) return;
             positioning.applyPosition(floating, result, false);
-            const handle = await positioning.autoUpdate(positionReference(), floating, positionOptions(), true);
+            const handle = await positioning.autoUpdate(positionReference(), floating, positionOptions(), { updateOnSubscribe: true });
             if (disposed || !opened || version !== generation) { handle?.apply(); return; }
             cleanup = handle;
             setVisible(true);
@@ -482,6 +482,10 @@ export function createController(floating, initialOptions, initialPosition, brid
         const item = event.target.closest(itemSelector);
         if (!opened || !item || item.closest('[data-neo-browser-content]') !== content || disabled(item)) return;
         if (item.contains(event.relatedTarget)) return;
+        // Re-entering the active Select row needs no scroll or focus change.
+        // Keyboard navigation still scrolls the active row back into view.
+        if (options.kind === 'select' && focused === item && doc.activeElement === content &&
+            item.getAttribute('data-focused') === 'true' && content.getAttribute('aria-activedescendant') === item.id) return;
         focus(item);
         clearTimeout(hoverTimer);
         hoverTimer = setTimeout(() => {
@@ -564,7 +568,7 @@ export function createController(floating, initialOptions, initialPosition, brid
                         const result = await positioning.computePosition(positionReference(), floating, positionOptions());
                         if (disposed || !opened || version !== generation) return;
                         positioning.applyPosition(floating, result, false);
-                        const handle = await positioning.autoUpdate(positionReference(), floating, positionOptions(), true);
+                        const handle = await positioning.autoUpdate(positionReference(), floating, positionOptions(), { updateOnSubscribe: true });
                         if (disposed || !opened || version !== generation) { handle?.apply(); return; }
                         cleanup = handle;
                         setVisible(true);

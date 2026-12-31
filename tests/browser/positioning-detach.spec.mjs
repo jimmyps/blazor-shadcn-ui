@@ -6,7 +6,7 @@ const require=createRequire(import.meta.url);
 const {chromium,webkit}=require(process.env.NEOUI_PLAYWRIGHT_MODULE || 'playwright');
 const source=await readFile(process.env.NEOUI_POSITIONING_MODULE || new URL('../../src/NeoUI.Blazor.Primitives/wwwroot/js/primitives/positioning.js',import.meta.url),'utf8');
 let browser;
-before(async()=>browser=await (process.env.NEOUI_BROWSER_ENGINE==='webkit'?webkit.launch({headless:true}):chromium.launch({channel:'msedge',headless:true})));
+before(async()=>browser=await (process.env.NEOUI_BROWSER_ENGINE==='webkit'?webkit.launch({headless:true}):chromium.launch({channel:process.env.CHROMIUM?undefined:'msedge',executablePath:process.env.CHROMIUM,headless:true})));
 after(async()=>browser?.close());
 async function setup(page) {
   await page.setContent('<button id="reference">Anchor</button><div id="floating">Menu</div>');
@@ -82,6 +82,14 @@ for(const mode of ['Blazor','Browser'])test(mode+' synchronizes translucent wrap
     await setup(page);
     await page.evaluate(async({source,browserFloatingSource,mode})=>{
       document.head.insertAdjacentHTML('beforeend','<style>.rounded-md{border-radius:6px}.rounded-3xl{border-radius:24px}[data-portal-content]{backdrop-filter:blur(18px)}</style>');
+      // Floating UI calls update during subscription. Browser keeps that
+      // initial pass, while Blazor showFloating already placed the wrapper.
+      const subscribe=window.FloatingUIDOM.autoUpdate;
+      window.FloatingUIDOM.autoUpdate=(reference,element,update)=>{
+        const cleanup=subscribe(reference,element,update);
+        update();
+        return cleanup;
+      };
       const wrapper=document.getElementById('floating');
       wrapper.setAttribute('data-portal-content','');wrapper.className='keep-wrapper-class';
       wrapper.innerHTML='<div id="content" data-state="closed" class="rounded-md" tabindex="-1">Menu</div>';
@@ -97,8 +105,11 @@ for(const mode of ['Blazor','Browser'])test(mode+' synchronizes translucent wrap
     for(const radius of ['6px','24px']){
       await page.evaluate(async radius=>{
         document.getElementById('content').className=radius==='6px'?'rounded-md':'rounded-3xl';
+        const start=window.updates;
         await openRadius();
+        window.openUpdates=window.updates-start;
       },radius);
+      assert.equal(await page.evaluate(()=>window.openUpdates),mode==='Browser'?3:1);
       // Inspect the settled opening in both modes. Browser opening is the regression;
       // a page/locator round trip can allow the legacy reveal frame to run.
       assert.equal(await page.locator('#floating').evaluate(el=>getComputedStyle(el).borderTopLeftRadius),radius);

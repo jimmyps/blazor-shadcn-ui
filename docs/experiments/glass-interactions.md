@@ -1,4 +1,4 @@
-# P6e and P6f · Liquid interactions under network latency
+# P6e through P6g · Liquid interactions under network latency
 
 Use the [shared demo](glass-demo.md) on both hosts. The [benchmark page](../../demo/NeoUI.Demo.Shared/Pages/Experiments/Studio/BenchmarkStudio.razor) accepts `?preset=liquid&interaction=browser` or `?preset=liquid&interaction=blazor`. This pins the measured controls in Application and Settings. Omitting the interaction parameter preserves the older rendering benchmarks and their mixed component defaults. The rest of the gallery keeps its existing policy.
 
@@ -153,3 +153,76 @@ NEOUI_DEMO_URL=http://127.0.0.1:4323 node --test tests/browser/materials-interac
 ```
 
 The fixture covers nested dismissal, simultaneous exits, reopening, delayed binding acknowledgements, retained editor state, lazy model cleanup, focus trapping, lock release and menu opening with keyboard, mouse and emulated touch. The demo tests issue Escape on first menu focus and exercise the Select trigger width, active option, keyboard cancel and commit, reopening and focus after an outside click. Physical iPhone and iPad testing remains outstanding.
+
+## P6g · Select focus and Liquid popup setup
+
+P6g keeps the P6f dialog lifecycle, AppBar Escape fix and persistent Blazor Select path. It leaves the default interaction policy unchanged.
+
+- Browser popups again use P6e's initial placement and synchronous Floating UI subscription callback, including when an open layer is repositioned. Blazor keeps the P6f behavior. A persistent Blazor Select already applied its placement before subscribing and needs no duplicate measurement.
+- Browser Select keeps DOM focus on the listbox as the active option changes. Navigation only calls focus if the listbox lost it. Re-entering an already active option with the pointer skips the repeated scroll. Keyboard commands still scroll to the active option. Blazor Select updates only changed focus attributes and drops two unused rectangle reads.
+- Native Liquid floating panels read current bounds, corner radius and resolved surface color together on mount. Decorative changes then use those readings for the first render only. No screenshot, geometry or filter is retained across closures. Later resizes and theme changes continue through the existing renderer. WebGL and CSS fallback still resolve their normal sources.
+
+### Isolating the cost
+
+The diagnostic used a warm WebAssembly Settings page with Browser interaction in Chromium. It timed the listbox focus call and the panel update from the start of theme inheritance through the end of renderer setup using the page clock. These timings include synchronous browser style and layout work. They are separate from the uninstrumented comparison below.
+
+| Diagnostic | Trials | Focus call | Material setup |
+| --- | ---: | ---: | ---: |
+| P6f | 10 | 46.2 ms | 30.4 ms |
+| Read bounds alone before decoration | 9 | 49.8 ms | 32.9 ms |
+| Read bounds, radius and color together | 9 | 48.7 ms | 10.8 ms |
+
+Reading only bounds shifted the layout cost to the corner style read. The combined read reduced setup time in this sample. Initial focus still takes time. Repeated navigation is where redundant focus calls were removed. These instrumented runs used different sessions and cannot establish a precise speedup for the whole interaction.
+
+Two additional runs held P6g positioning and focus handling constant on a single WebAssembly Settings page per run. Each discarded four warmups and measured 20 opens. The first used a repeating off, on, on, off pattern for grouped material reads and the second reversed that order. All opens used the native SVG filter. The visibility observer here checks option visibility after material setup. Its timing differs from the Release benchmark and does not measure presentation to the display.
+
+| Order | Samples per setting | Listbox focus | Material setup | Pointer down to visible option |
+| --- | ---: | ---: | ---: | ---: |
+| Off first | 10 | 31.15 → 43.85 | 25.10 → 8.25 | 123.60 → 131.60 |
+| On first | 10 | 35.15 → 33.85 | 30.40 → 9.15 | 139.90 → 111.90 |
+| Both | 20 | 34.50 → 35.70 | 27.70 → 8.65 | 132.85 → 121.45 |
+
+Values show medians in milliseconds with grouped reads off → on. Grouped reads reduced median setup by 69% across the two runs. Initial focus changed by 1.2 ms. The time to a visible option fell by 11.4 ms overall, but the direction varied by order. The result supports the smaller setup cost. It does not establish a reliable end-to-end gain from that change alone.
+
+### Release comparison
+
+Repeat the reproduction command at the top of this document. The benchmark reuses the archived P6e and P6f measurements and runs P6g sequentially on the same four configurations. All runs use the same five trials per action, scenario and round-trip delay, with the same Chromium version and viewport. Timings are warm DOM medians in milliseconds, in order **P6e → P6f → P6g**. Each All row pools 20 trials, with equal weight for each delay. Differences with delay on WebAssembly and the unchanged Switch give context for host variability.
+
+| Host | Interaction | RTT | Select open | Choice text | Menu open | Menu Escape | Switch |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Server | Blazor | 0 | 711.1 → 748.7 → 292.1 | 115 → 235.5 → 250.3 | 85.5 → 80.5 → 114.9 | 35.5 → 47.1 → 30 | 87 → 80.1 → 37.1 |
+| Server | Blazor | 50 | 848.4 → 360.4 → 338.7 | 128.3 → 171.8 → 196 | 162.6 → 196.9 → 192.1 | 79.9 → 77.8 → 85.1 | 97 → 105 → 84.5 |
+| Server | Blazor | 100 | 756.9 → 564 → 313 | 157.1 → 216.9 → 254 | 250.1 → 264.9 → 273.5 | 118.3 → 124.1 → 120.9 | 135.1 → 142.8 → 139.6 |
+| Server | Blazor | 200 | 846.8 → 437.1 → 407.9 | 274.1 → 347.4 → 260.2 | 432.4 → 452.8 → 457.5 | 221.4 → 221.1 → 221.6 | 227.5 → 261.1 → 229.8 |
+| Server | Blazor | All | 840 → 496.9 → 337.6 | 152.3 → 251.8 → 253.3 | 203.8 → 237.6 → 249.1 | 102.9 → 115.3 → 118.5 | 112.9 → 122.3 → 116.9 |
+| Server | Browser | 0 | 184 → 199.5 → 214 | 29.2 → 41.9 → 45.4 | 56.9 → 58.3 → 46.7 | 23.9 → 27.6 → 30 | 6 → 7.7 → 6.1 |
+| Server | Browser | 50 | 293.5 → 209.7 → 264.1 | 35.6 → 40.1 → 48.3 | 64.6 → 60.1 → 62.7 | 34.4 → 30.7 → 33.6 | 4.2 → 6.6 → 5.8 |
+| Server | Browser | 100 | 181.7 → 192.9 → 229.5 | 45.2 → 47.9 → 42.6 | 63.7 → 90 → 48.8 | 40.1 → 81.2 → 29.2 | 6 → 7.6 → 4.5 |
+| Server | Browser | 200 | 171.6 → 264.1 → 203.2 | 46.3 → 47.9 → 58.4 | 42.1 → 67.1 → 80.6 | 32.1 → 77.9 → 46.6 | 4.5 → 10.7 → 6.4 |
+| Server | Browser | All | 182.8 → 230.9 → 222.8 | 39.2 → 44.5 → 48.2 | 59.5 → 65.4 → 54 | 33.4 → 31.2 → 33.5 | 5.5 → 7.3 → 6 |
+| WebAssembly | Blazor | 0 | 238.7 → 263.3 → 268 | 132.5 → 105.2 → 158 | 166.1 → 72.9 → 90.7 | 64.5 → 56.6 → 85.8 | 97 → 76.2 → 67.5 |
+| WebAssembly | Blazor | 50 | 219.7 → 264.7 → 255 | 99.6 → 79.5 → 85.7 | 131.1 → 76.7 → 60.4 | 46.3 → 59.3 → 56.6 | 80.2 → 69.9 → 68.4 |
+| WebAssembly | Blazor | 100 | 244.5 → 199.4 → 220.3 | 74.3 → 88.6 → 138.1 | 103.4 → 67.4 → 66.4 | 44.3 → 57.4 → 58.4 | 71.9 → 50.2 → 64.6 |
+| WebAssembly | Blazor | 200 | 210.2 → 225.3 → 161 | 77 → 93.5 → 119.3 | 232.5 → 66.5 → 66.8 | 51 → 47.7 → 42.6 | 49.6 → 56.6 → 56 |
+| WebAssembly | Blazor | All | 222.5 → 227.1 → 195.7 | 89 → 91.6 → 113.2 | 143.3 → 70.2 → 68.8 | 49.8 → 53.3 → 57.5 | 73.7 → 62.2 → 65.6 |
+| WebAssembly | Browser | 0 | 230.3 → 263.4 → 142.1 | 44.7 → 67.1 → 44.6 | 49.2 → 61.4 → 55.4 | 68.6 → 81.3 → 67.7 | 40.2 → 70.4 → 36.7 |
+| WebAssembly | Browser | 50 | 249.9 → 229.3 → 170.4 | 45.2 → 41 → 44 | 57.2 → 43.3 → 44.7 | 74.6 → 68.8 → 91.1 | 47.4 → 70.2 → 42 |
+| WebAssembly | Browser | 100 | 183.4 → 310.7 → 211.9 | 40.7 → 48.4 → 49.7 | 49.4 → 47.1 → 46.3 | 63.9 → 77.7 → 80.4 | 57.8 → 46.5 → 57.7 |
+| WebAssembly | Browser | 200 | 208.4 → 265.2 → 201.6 | 35.3 → 55.9 → 36.2 | 47.6 → 45.5 → 51 | 94.1 → 89.2 → 114.5 | 43.6 → 59.4 → 44.5 |
+| WebAssembly | Browser | All | 208.8 → 260.4 → 180.1 | 43.3 → 47.3 → 43.5 | 49.3 → 48.2 → 48.6 | 76.4 → 82.6 → 89.1 | 46.7 → 48.3 → 44.4 |
+
+### Interpretation
+
+- **Browser interaction.** On WebAssembly the median Select opened 31% sooner than P6f and 14% sooner than P6e. Choice feedback was within 1 ms of P6e. On Server, opening improved only 3.5% against P6f and remained 22% slower than P6e. The trigger showed the choice 3.7 ms later than P6f, though the Server binding finished 10.3 ms earlier. Keep the current local focus behavior and profile the choice handler separately before making further Browser changes.
+- **Blazor interaction.** Median opening improved 32% on Server and 14% on WebAssembly against P6f. Choice feedback on Server was almost unchanged against P6f and still substantially slower than P6e. On WebAssembly it took 21.6 ms longer than P6f. A faster open does not imply a faster selection commit.
+- **Application.** AppBar Escape restored focus in all 80 P6g trials, matching P6f. The 16 scroll sweeps recorded no renderer switches over 384 steps and no outbound Server frames. Median frame callback gaps per sweep ranged from 50 to 133 ms on this software graphics host, compared with 50 to 108 ms in P6f. These checks establish renderer continuity. They do not establish device frame rates.
+
+The runs use separate sessions. Only the alternating diagnostic isolates one code change. The end-to-end differences include host variability, particularly in the zero-delay Server runs.
+
+### P6g regression coverage
+
+Run `node --test tests/browser/positioning-detach.spec.mjs` with CHROMIUM set, then repeat with `NEOUI_BROWSER_ENGINE=webkit`. The tests use the real controller with an instrumented Floating UI substitute. They check the placement calls on open and reopen, observer cleanup, detached anchors and corner styling. All 16 checks passed on each engine. WebKit used an explicit Playwright executable path on this host.
+
+The demo test above now covers Home and End, pointer movement in Browser mode, and the number of listbox focus calls during navigation. All four combinations passed in Chromium, including cancel, commit, reopen, focus restoration and outside-click handling. The separate visual check uses the published Server Settings page in Chromium. The first observable native Select filter and the settled filter 650 ms later agreed in both themes and both interaction modes over two opens each. All eight checks matched P6f for geometry, palette, color, clipping, renderer and SVG definitions after normalizing generated IDs. The four settled popup screenshots matched P6f pixel for pixel.
+
+This comparison covers Application and Settings. The P6f dialog timings above remain the latest separate lifecycle measurements. Physical iPhone and iPad interaction and first-frame rendering still need device verification.

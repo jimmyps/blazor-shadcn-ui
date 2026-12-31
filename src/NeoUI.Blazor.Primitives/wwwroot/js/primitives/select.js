@@ -47,9 +47,6 @@ function getFocusedIndex(container) {
 function scrollIntoContainerView(element, container, center = false) {
     if (!element || !container) return;
 
-    const containerRect = container.getBoundingClientRect();
-    const elementRect = element.getBoundingClientRect();
-
     // Calculate the element's position relative to the container's scroll position
     const elementTop = element.offsetTop;
     const elementHeight = element.offsetHeight;
@@ -81,12 +78,14 @@ function scrollIntoContainerView(element, container, center = false) {
 function setFocusedOption(container, index, center = false) {
     const items = getEnabledOptions(container);
 
-    // Remove focus from all items
-    items.forEach(item => item.setAttribute('data-focused', 'false'));
+    // Leave unchanged rows alone, including the active row on reopen.
+    for (const item of items) {
+        const value = item === items[index] ? 'true' : 'false';
+        if (item.getAttribute('data-focused') !== value) item.setAttribute('data-focused', value);
+    }
 
     // Set focus on target item
     if (index >= 0 && index < items.length) {
-        items[index].setAttribute('data-focused', 'true');
         if (items[index].id) container.setAttribute('aria-activedescendant', items[index].id);
         // Use container-aware scrolling to avoid scrolling the page
         scrollIntoContainerView(items[index], container, center);
@@ -381,7 +380,7 @@ export async function watchSelect(wrapper, bridge) {
             const result = await positioning.computePosition(anchor, wrapper, position);
             if (stale()) return;
             positioning.applyPosition(wrapper, result, false);
-            const handle = await positioning.autoUpdate(anchor, wrapper, position, true);
+            const handle = await positioning.autoUpdate(anchor, wrapper, position, { positioned: true });
             if (stale()) { handle.apply(); return; }
             placement = handle;
             clicks = outside.onClickOutsideByIds(list.id, bridge, 'HandleClickOutside', anchor.id);

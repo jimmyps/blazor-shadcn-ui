@@ -30,7 +30,8 @@ export function mountPanel(face, renderer, optics) {
         }
         inherited = applyTokens(panel.style, inherited, tokens);
         overrides = applyTokens(face.style, overrides, optics);
-        face.dataset.palette = palette(trigger);
+        const nextPalette = palette(trigger);
+        if (face.dataset.palette !== nextPalette) face.dataset.palette = nextPalette;
         face.neoParentFace = trigger.closest('[data-neo-chrome=panel]')?.querySelector(':scope > neo-material-face[data-panel]');
         face.neoAnchor = face.neoParentFace?.neoAnchor || trigger;
     }

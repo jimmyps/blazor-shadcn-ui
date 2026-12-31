@@ -33,6 +33,13 @@ for (const mode of ['blazor', 'browser']) {
             const trigger = page.locator('.store-settings [role=combobox]');
             const list = page.locator('[role=listbox]');
             await trigger.waitFor();
+            // Count imperative listbox focus calls independently of focus events.
+            // Calling focus on an already focused element can still force layout.
+            await list.evaluate(el=>{
+                const focus = el.focus.bind(el);
+                el.focusCalls = 0;
+                el.focus = options => { el.focusCalls++; focus(options); };
+            });
             await page.waitForFunction(()=>document.querySelector('[role=listbox]')?.getAttribute('aria-hidden')==='true');
             const active = async text => page.waitForFunction(expected=>{
                 const list = document.activeElement;
@@ -44,8 +51,18 @@ for (const mode of ['blazor', 'browser']) {
                 await active('Weekly');
                 const [anchor,popup] = await Promise.all([trigger.boundingBox(),list.boundingBox()]);
                 assert.ok(Math.abs(anchor.width-popup.width)<2,'listbox matches the trigger');
+                const calls = await list.evaluate(el=>el.focusCalls);
+                await page.keyboard.press('End');
+                await active('Off');
                 await page.keyboard.press('Home');
                 await active('Daily');
+                if (mode === 'browser') {
+                    await page.getByRole('option',{name:'Weekly',exact:true}).hover();
+                    await active('Weekly');
+                    await page.getByRole('option',{name:'Daily',exact:true}).hover();
+                    await active('Daily');
+                }
+                assert.equal(await list.evaluate(el=>el.focusCalls),calls,'navigation keeps listbox focus');
                 await page.keyboard.press(commit?'Enter':'Escape');
                 await list.waitFor({state:'hidden'});
                 await page.waitForFunction(()=>document.activeElement?.role==='combobox');
